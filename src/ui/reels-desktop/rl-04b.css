@@ -1,0 +1,57 @@
+/* RL-04b: the Reels column (C-W12 with C-W09 and C-W13), design 3 decision 2. EVERY button of Reels stands in this one column, 48 px wide, 24 px
+   from the stage's end edge, from 16 px below the stage's top to the top of the foot zone (height RH). Its places contain the stage's size only:
+   never the video's shape, never the frame, never the panel (the panel opens on the column's inner side). Three groups, each tied to a fixed point:
+     the list (Sort by, Filter)               the column's top
+     paging (Previous, Next)                  the column's middle
+     this reel (Fill, Sound, Like, Scene info) the column's bottom
+   Fill is the owner-kept button (amendment A: no existing feature is removed unless he asks); it stands above Sound, so Sound, Like and Scene info keep
+   the design's places (y = RH - 144, RH - 88, RH - 32). Buttons are b px round discs (48) with g px between two buttons (8). The middle group is centered
+   on the column's height by itself (Previous y = 16 + RH / 2 - 52); where the three groups would touch (RH under 552 px with the bottom group's four
+   buttons) it is lifted by a ramp (y = 16 + RH / 2 - 52 - clamp(0, 552 - RH, 56), equal to reelsMiddleGroupTop in stageFit.ts): at RH = 440 px, 8 px
+   stay between each.
+   COMPRESSION (owner ruling: the column never loses a button at 792 px wide or more, at any height). The eight buttons need 8 b + 7 g (five gaps inside
+   the groups, two between them). From RH = 440 down the column is exactly full at b = 48 and g = 8; below that it compresses in two steps that meet
+   with no snap: first the gaps (g = (RH - 384) / 7, from 8 px at RH = 440 to 4 px at RH = 412), then the buttons (b = (RH - 28) / 8, from 48 px at
+   RH = 412 to 40 px at RH = 348, gaps kept at 4 px). The three groups keep their order and stay packed: the middle group's top is then 2 b + 2 g. Below
+   RH = 348 px (a window lower than 444 px at 100 % text) the phone form takes over (stageFit.ts REELS_ROOM_MIN_H_PX). The formulas read RH only. */
+.ts-reels--desk > .ts-reel-rail { --rl-g: clamp(4px, calc((var(--rl-rh) - 384px) / 7), 8px); --rl-b: clamp(40px, calc((var(--rl-rh) - 28px) / 8), 48px);
+  --rl-rail-btn: var(--rl-b) /* 48 px, the kit's tonal icon button, the app's (owner look guideline 2026-11-14), compressed to 40 px only in a very low window */; position: absolute; inset-block-start: 16px; inset-inline-end: 24px; z-index: 4 /* above the details panel (z 3): the open capsule grows toward the start over the panel and must not hide behind it */; display: block; width: var(--rl-rail-btn); height: var(--rl-rh);
+  --rl-mid-shift: clamp(0px, calc(552px - var(--rl-rh)), 56px) /* a ramp: 0 at RH >= 552 px, 1 px per px of RH below that, 56 px at RH <= 496 px (the three groups' heights need it; no step, so a live resize never snaps the buttons) */; }
+.ts-reel-rail__group { position: absolute; inset-inline-start: 0; display: flex; flex-direction: column; gap: var(--rl-g, var(--ts-space-2)); }
+.ts-reel-rail__group--top { inset-block-start: 0; }
+/* the middle group: packed (2 b + 2 g) while the column is compressed or exactly full, else its centered place lifted by the ramp (the max() is 0 below RH = 440) */
+.ts-reel-rail__group--mid { inset-block-start: calc(2 * var(--rl-b, 48px) + 2 * var(--rl-g, 8px) + max(0px, 50% - 52px - var(--rl-mid-shift, 0px) - 112px)); }
+.ts-reel-rail__group--bot { inset-block-end: 0; }
+/* round, 48 px (owner 2026-11-14: only the video frame is square; the app's buttons are round) */
+.ts-reel-rail .ts-icon-btn { position: relative; width: var(--rl-rail-btn); height: var(--rl-rail-btn); border-radius: 50%; }
+/* R4 + design C (2026-11-14): the column stands on the page's wall, so it wears the look's own tonal icon button (the kit's, ui-01.css: disc --ts-fill,
+   glyph --ts-text, hover and press layers), the app's own quiet button; Light gets light discs with dark ink. On (Fill on, Scene info open, Sort by or
+   Filter while its window is open): the app's selected look, disc --ts-neutral-fill with --ts-on-neutral-fill. Like on: the filled heart in --ts-like
+   on the same disc. (The column never lies on media: the media disc is the phone form's, rl-06.css.)
+   CONTRAST (owner: "no offensive color usage"; review reels-stage3-1 Z2, numbers in the hand-back): the filled heart is --ts-like, except in the three looks
+   where that red is under 3 : 1 on the disc under the pointer (Classic 1.7, Graphite 2.5, Natural Dim 2.6): their token --ts-like-on-fill (tokens.css) mixes
+   it 55 / 45 with the look's ink, so the heart holds 3 : 1 and more in every look. */
+.ts-reel-rail .ts-icon-btn { background-color: var(--ts-fill); color: var(--ts-text); }
+.ts-reel-rail .ts-icon-btn[aria-pressed="true"]:not(.ts-like), .ts-reel-rail .ts-icon-btn[aria-expanded="true"] { background-color: var(--ts-neutral-fill); color: var(--ts-on-neutral-fill); }
+.ts-reel-rail .ts-icon-btn.ts-like { color: var(--ts-text); }
+.ts-reel-rail .ts-icon-btn.ts-like[aria-pressed="true"] { color: var(--ts-like-on-fill, var(--ts-like)); }
+/* R6 (2026-11-14): the Previous and Next chevrons fill only 12 x 8 of their 24 px box (the Fill arrows 18 x 18, the info glyph 20 x 20),
+   so they draw 1.5x larger (18 x 12 ink) to read as the same size. The box is centred in the disc; the disc is 48 px (40 px in a very low window). */
+.ts-reel-rail .ts-icon-btn[data-component="C-W09"] > .ts-icon { width: calc(var(--ts-icon-md) * 1.5); height: calc(var(--ts-icon-md) * 1.5); }
+/* the Filter disc carries the app's 7 px dot (the look's accent, a 1.5 px ring in the wall color) while a filter is on (decision 2c). The dot is --ts-link,
+   the accent's own darker step in the Light looks (the same color as --ts-accent in the dark looks): --ts-accent was 2.8 : 1 on the disc in Soft and 2.9 : 1 in Paper */
+.ts-reel-rail__dot { position: absolute; top: 6px; inset-inline-end: 6px; width: var(--ts-reel-filter-dot); height: var(--ts-reel-filter-dot); border-radius: 50%; background: var(--ts-link); box-shadow: 0 0 0 1.5px var(--ts-wall); pointer-events: none; }
+/* The Sort by and Filter windows open toward the start, level with their disc, 8 px from it (decision 3b): the window's anchor is this 1 px box, glued
+   to the disc (the kit places a window 6 px under its anchor with the window's end edge on the anchor's end edge): its bottom is 7 px above the disc's
+   top and its end edge 8 px before the disc's start edge. It moves with the disc, so no stand-in element can go stale. */
+.ts-reel-pill-host { position: relative; }
+.ts-reel-winanchor { position: absolute; inset-block-start: -7px; inset-inline-end: calc(100% + 8px); width: 1px; height: 1px; pointer-events: none; }
+/* the sound cell: the capsule (sound.css, layout "column") lies in it; the hint stands at the start side of the Sound disc, where a tooltip would be, in the kit tooltip's look */
+.ts-reel-rail__sound { position: relative; width: var(--rl-rail-btn); height: var(--rl-rail-btn); }
+.ts-reel-rail__sound.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+.ts-reel-mute--col { display: block; }
+/* The hint is drawn with the page's tokens like the capsule (Z14; owner: no dark box on a Light page, nothing dark behind text over a picture): ground --ts-fill,
+   ink --ts-text (12 : 1 and more), a 1 px --ts-outline ring so its edge reads over the wall and over a wide frame's end alike; it is as high as the capsule's
+   speaker allows (32 px, centered on the disc) and lies 12 px before the disc (the room's end edge). No place beside the column is always clear of a frame that fills
+   the room's width, so over such a frame it is an opaque tonal pill with its own ring, like the open capsule beside it. */
+.ts-reel-mute--col .ts-reel-hint { top: calc((var(--rl-rail-btn) - 32px) / 2); inset-inline-start: auto; inset-inline-end: calc(100% + 12px) /* the room's own gap: the hint ends where the widest frame ends, never past it */; height: 32px; min-height: 0; padding: 0 var(--ts-space-3); border-radius: var(--ts-radius-pill); background: var(--ts-fill); box-shadow: 0 0 0 1px var(--ts-outline); color: var(--ts-text); font: var(--ts-body-sm); line-height: 32px; text-shadow: none; width: max-content; max-width: none; z-index: 4; }

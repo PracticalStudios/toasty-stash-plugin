@@ -1,0 +1,14 @@
+/* UI-01: copied unchanged from the approved prototype components/base.css: the root's text and box rules (every component
+   is drawn border-box, as the prototype does) and the keyboard focus ring (C-W01). */
+.ts-root { font: var(--ts-body-md); color: var(--ts-text); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+.ts-root *, .ts-root *::before, .ts-root *::after { box-sizing: border-box; }
+/* RL-fix3 T2: Stash's own page style turns EVERY link blue and underlined on hover (`a:hover`, rgb(72, 175, 240)); the app has no blue links.
+   Inside our screens a link keeps its own color and has no underline on hover unless its own rule says so. :where() keeps this at the
+   specificity of Stash's rule (0,1,1), so it wins by coming after it and any rule of ours with a class (a link that wants a hover
+   color or an underline sets it on its own :hover) wins over it. A link whose rest look is its own color or underline sets that look on
+   :hover too (watch.css .ts-wd__link, .ts-watch-studio). */
+:where(.ts-root) a:hover, :where(.ts-root) a:active { color: inherit; text-decoration: none; }
+.ts-root :focus:not(:focus-visible) { outline: none; }
+.ts-root :focus-visible, .ts-root .is-focus { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: var(--ts-focus-ring-offset); }
+/* On pictures and video the ring gets a dark halo so it keeps 3:1 against any frame. */
+.ts-on-media :focus-visible, .ts-on-media .is-focus, .ts-on-media.is-focus { outline-color: var(--ts-media-accent); box-shadow: 0 0 0 var(--ts-focus-ring-offset) var(--ts-media-pill); }

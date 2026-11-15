@@ -1,0 +1,27 @@
+/* UI-12 (the fold). The prototype's rules from components/fold.css, unchanged, plus the wrapper and focus rules of src/ui/Fold.tsx (marked below). */
+/* family: fold; blocks: ts-fold, ts-fold-collapse
+   What takes a card's place after "Less like this" or "Never show" (C-Y40, C-H43, C-F54), and a card of a blocked
+   entity collapsing to nothing (C-Y41). C-Y42, the fold surface, has no look. App:
+   features/foryou/ui/foryou_card_feedback.dart (ForYouFoldable). */
+.ts-fold { display: flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-1) var(--ts-space-1) var(--ts-space-1) var(--ts-space-4); border-radius: var(--ts-radius-thumb); background: var(--ts-surface); color: var(--ts-text-muted); font: var(--ts-body-md); }
+.ts-fold__text { flex: 1; min-width: 0; overflow-wrap: anywhere; padding-block: var(--ts-space-2); }
+.ts-fold__undo { flex: none; }
+/* in a grid the fold fills the slot of its card, so the grid does not jump */
+/* m1 (review foryou-1): the app's fold is ONE row, text at the start and Undo at the end (foryou_card_feedback.dart:343-380); in a slot the row fills the
+   slot and is centered up and down. Undo goes under the text only when the two do not fit on one line (flex-wrap; the text's basis is its own width). */
+.ts-fold--slot { height: 100%; min-height: 100%; align-items: center; align-content: center; justify-content: space-between; flex-wrap: wrap; text-align: start; padding: var(--ts-space-2) var(--ts-space-2) var(--ts-space-2) var(--ts-space-4); }
+.ts-fold--slot .ts-fold__text { flex: 1 1 auto; }
+.ts-fold--slot .ts-fold__undo { margin-inline-start: auto; }
+/* when every card of a grid row is folded the row shrinks to compact folds that keep the grid's columns */
+.ts-fold--compact { min-height: var(--ts-pick-row-min-h); }
+/* C-Y41: 180 ms, size and fade to nothing, from the top; no message; takes no touches */
+/* M-036: the collapse runs 180 ms on Curves.easeInOut, size and fade on one controller (foryou_card_feedback.dart:332,401-431); Curves.easeInOut = cubic-bezier(0.42, 0, 0.58, 1). Token wanted: --ts-ease-in-out. */
+.ts-fold-collapse { --ts-fold-ease: cubic-bezier(0.42, 0, 0.58, 1); display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows var(--ts-dur-fold) var(--ts-fold-ease), opacity var(--ts-dur-fold) var(--ts-fold-ease); }
+.ts-fold-collapse > * { min-height: 0; overflow: hidden; }
+.ts-fold-collapse.is-collapsing { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+
+/* UI-12 additions (not in the prototype): the box the height animation runs on; a grid slot fills its cell; programmatic focus targets are not outlined; reduced motion: no transition. */
+.ts-fold-box { transition: height var(--ts-dur-fold) var(--ts-ease-sheet); }
+.ts-fold-box--fill { height: 100%; }
+.ts-fold-box [tabindex="-1"]:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .ts-fold-box, .ts-fold-collapse, .ts-fold-collapse > * { transition: none; } }

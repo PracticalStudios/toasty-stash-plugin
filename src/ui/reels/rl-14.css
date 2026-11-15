@@ -1,0 +1,39 @@
+/* RL-14: Reels filter window, the small editors (C-RF14 to C-RF22). Copied from the prototype's components/filter-editors.css
+   (blocks ts-rfe-cond, ts-rfe-menu, ts-rfe-title, ts-rfe-range, ts-rfe-rating) and components/filter.css (ts-rf-nav__fold, ts-rf-note),
+   the rules RL-12's rl-12.css names as not copied. The rows themselves are the kit's window rows (ts-window-row, rl-05 family).
+   Where the app differs from the drawing the app wins and the rule below says so:
+   - rating: the app draws the row "Value" with the stars at the end and no "N stars" line (reels_filter_editors.dart :513-545), so
+     .ts-rfe-rating is a row, not the prototype's column, and Clear rating is a plain accent-coloured row without an icon (:546-556).
+   - the floating menu has a barrier (reels_filter_menu.dart :106 reels-condition-barrier): .ts-rfe-barrier. */
+
+/* ---- condition field and its floating menu (C-RF21) ---- */
+.ts-rfe-cond { position: relative; flex: none; padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); }
+.ts-rfe-cond .ts-field__icon { color: var(--ts-text-muted); }
+.ts-rfe-menu { position: absolute; z-index: 2; top: calc(100% - var(--ts-space-2)); inset-inline: var(--ts-space-4); display: flex; flex-direction: column; padding: var(--ts-space-2) 0; border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-sm); background: var(--ts-raised); box-shadow: var(--ts-shadow-window); }
+.ts-rfe-menu--inline { position: static; margin-top: var(--ts-space-1); }
+.ts-rfe-menu .ts-window-row { min-height: var(--ts-touch); }
+.ts-rfe-menu__row.is-current { background-color: var(--ts-fill-strong); }
+/* a tap outside the menu closes it and does nothing else: a clear layer over the whole window, under the menu */
+.ts-rfe-barrier { position: absolute; z-index: 1; inset: 0; }
+
+/* ---- note line under a control (C-RF25 in the prototype; the Title and Resolution editors draw it) ---- */
+.ts-rf-note { margin: 0; padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+
+/* ---- fold row (C-RF22 fold form, "More sizes"): the arrow turns over ---- */
+.ts-rf-nav__fold { transition: transform var(--ts-dur-micro) var(--ts-ease-sheet); }
+.ts-rf-nav__fold.is-open { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { .ts-rf-nav__fold { transition: none; } }
+
+/* ---- title editor (C-RF14) ---- */
+.ts-rfe-title__field { flex: none; padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); }
+.ts-rfe-title__icon .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); color: var(--ts-text-muted); }
+
+/* ---- length editor (C-RF17): two digit-only fields ---- */
+.ts-rfe-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--ts-space-2) var(--ts-space-4); padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-3); }
+.ts-rfe-range__cell { min-width: 0; }
+.ts-rfe-range__cell .ts-field__input { min-width: 0; font-variant-numeric: tabular-nums; }
+
+/* ---- rating editor (C-RF18): the label "Value", the five stars at the end of the same row ---- */
+.ts-rfe-rating { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--ts-space-2); min-height: var(--ts-touch); padding: 0 var(--ts-space-2) 0 var(--ts-space-4); }
+.ts-rfe-rating__label { font: var(--ts-body-lg); }
+.ts-rfe-clear .ts-window-row__label { color: var(--ts-link); }

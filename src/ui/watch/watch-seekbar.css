@@ -1,0 +1,61 @@
+/* PLAYER P3 (WATCH-PLAYER-DESKTOP-DESIGN.md decision 3): the watch page's seek bar, its chapters, the buffered stretch, the whole knob and the hover card.
+   Loaded after watch-controls.css (path order) and with higher specificity where it replaces a rule there: the old single-rail look of the bar
+   (the one track as the rail, the cut-off knob, the 48 px hidden zone) is superseded here. Sizes: rest 2 px, controls shown 4 px, the chapter under
+   the pointer 6 px, the chapter being dragged 8 px; knob 12 px (18 px dragging) always a whole circle; zone 24 px always (design 1.10, 1.11, 3.10). */
+.ts-wc {
+  --ts-wc-lift: 0px;                         /* design 3.10: 6 px where nothing hangs below the edge (the Feed pager; full screen and the mini player later) */
+  --ts-wc-buf-color: rgba(255, 255, 255, 0.45); /* L3: the loaded stretch, the app's seekBuffered (white at 45 %, drawn over the rail as the app's painter does) */
+  --ts-wc-ghost-color: rgba(255, 255, 255, 0.55); /* design 3.3: from the played end to the pointer (desktop only: the app has no hover; one step above the loaded stretch) */
+  --ts-wc-track-hot: 6px;                    /* design 1.11: the chapter under the pointer */
+}
+.ts-feedplay .ts-wc { --ts-wc-lift: 6px; }
+/* the stage may not cut the knob's lower part (design 3.10): it hangs 4 px (5 dragging) below the video's edge over the page's gap. `clip` with a margin
+   keeps the picture, the cover and the layers clipped to the stage and lets only the 6 px next to its edge show. */
+.ts-watch-stage-wrap .ts-watch-stage { overflow: clip; overflow-clip-margin: 6px; }
+.ts-wc .ts-wc__casing { bottom: var(--ts-wc-lift); }
+
+/* the zone: 24 px, the same with the controls hidden */
+.ts-wc .ts-wc-bar { height: var(--ts-wc-zone); }
+/* focus that came from a mouse press has no ring (design 2.14); leaving the bar brings the ring back for the next keyboard focus */
+.ts-wc .ts-wc-bar.is-mouse-focus { outline: none; }
+/* the track is only the box that the pieces stand on; the rail is each piece's own background */
+.ts-wc .ts-wc-bar__track { bottom: var(--ts-wc-lift); background: transparent; }
+.ts-wc-seg { position: absolute; bottom: 0; height: var(--ts-wc-rail); overflow: hidden; background: var(--ts-wc-rail-color);
+  transition: height var(--ts-dur-controls-fade) var(--ts-wc-out); }
+.ts-wc.is-shown .ts-wc-seg, .ts-wc .ts-wc-bar:focus-visible .ts-wc-seg { height: var(--ts-wc-track); transition-timing-function: var(--ts-wc-in); }
+.ts-wc .ts-wc-bar.is-hover .ts-wc-seg.is-hot { height: var(--ts-wc-track-hot); }
+.ts-wc .ts-wc-bar.is-dragging .ts-wc-seg.is-hot { height: var(--ts-wc-track-active); }
+.ts-wc-seg__buf, .ts-wc-seg__ghost { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; transform-origin: left center; }
+.ts-wc-seg__buf { background: var(--ts-wc-buf-color); transform: scaleX(var(--ts-wc-buf, 0)); transition: transform 250ms linear; }
+.ts-wc-seg__ghost { background: var(--ts-wc-ghost-color); transform: scaleX(var(--ts-wc-ghost, 0)); }
+.ts-wc-seg .ts-wc-bar__fill { transform: scaleX(var(--ts-wc-played, 0)); }
+/* right to left: the whole track is mirrored (the pieces are placed from the left, the played part grows from the left of the mirrored track), the knob
+   is placed from the right; SeekBar.tsx puts the hover card at the pointer's real place */
+[dir="rtl"] .ts-wc .ts-wc-bar__track { transform: scaleX(-1); }
+[dir="rtl"] .ts-wc .ts-wc-bar__thumb { left: auto; right: clamp(6px, calc(var(--ts-wc-frac) * 100%), calc(100% - 6px)); margin: 0 calc(var(--ts-wc-thumb) / -2) 0 0;
+  /* W2-11: glides like the left-to-right knob (that one animates `left`; this one `right`) */
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), width 180ms var(--ts-wc-out), height 180ms var(--ts-wc-out), margin 180ms var(--ts-wc-out), bottom 180ms var(--ts-wc-out), right 250ms linear; }
+[dir="rtl"] .ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumb { left: auto; right: clamp(9px, calc(var(--ts-wc-frac) * 100%), calc(100% - 9px)); margin: 0 calc(var(--ts-wc-thumb-drag) / -2) 0 0; }
+
+/* the knob: centered on the line, a whole circle; sideways its center stops one radius inside the stage */
+.ts-wc .ts-wc-bar__thumb { bottom: calc(var(--ts-wc-lift) - 4px); left: clamp(6px, calc(var(--ts-wc-frac) * 100%), calc(100% - 6px)); width: var(--ts-wc-thumb); height: var(--ts-wc-thumb);
+  margin: 0 0 0 calc(var(--ts-wc-thumb) / -2); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), width 180ms var(--ts-wc-out), height 180ms var(--ts-wc-out), margin 180ms var(--ts-wc-out), bottom 180ms var(--ts-wc-out), left 250ms linear; }
+.ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumb { bottom: calc(var(--ts-wc-lift) - 5px); left: clamp(9px, calc(var(--ts-wc-frac) * 100%), calc(100% - 9px)); width: var(--ts-wc-thumb-drag); height: var(--ts-wc-thumb-drag);
+  margin: 0 0 0 calc(var(--ts-wc-thumb-drag) / -2);
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), width 180ms var(--ts-wc-out), height 180ms var(--ts-wc-out), margin 180ms var(--ts-wc-out), bottom 180ms var(--ts-wc-out); }
+
+/* the hover card (SeekBubble.tsx), L2: the app's media pill (player_stage_preview.dart _timeBubble: mediaPill, black at 60 %, radiusSm, 8 x 4 padding, labelLarge in
+   the media ink with tabular digits; no outline, no shadow), 12 px above the line, kept 8 px inside the stage by the piece */
+.ts-wc-bub { position: absolute; bottom: calc(var(--ts-wc-lift) + 16px); left: 0; transform: translateX(-50%); display: flex; flex-direction: column; align-items: stretch;
+  pointer-events: none; background: var(--ts-media-pill); color: var(--ts-media-ink); border-radius: var(--ts-radius-sm); overflow: hidden; z-index: 2; animation: ts-wc-bub-in var(--ts-dur-bubble) var(--ts-wc-in) both; }
+.ts-wc-bub__pic { display: block; width: 160px; height: 90px; margin: 0 auto; background-color: #000; background-repeat: no-repeat; }
+.ts-wc-bub__foot { box-sizing: border-box; min-width: 64px; max-width: 160px; margin: 0 auto; padding: var(--ts-space-1) var(--ts-space-2); text-align: center; }
+.ts-wc-bub__chapter { font: var(--ts-body-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-wc-bub__time { font: var(--ts-label-lg); font-variant-numeric: tabular-nums; white-space: nowrap; }
+@keyframes ts-wc-bub-in { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-wc-seg, .ts-wc-seg__buf, .ts-wc .ts-wc-bar__thumb, [dir="rtl"] .ts-wc .ts-wc-bar__thumb { transition: none; }
+  .ts-wc-bub { animation: none; }
+}

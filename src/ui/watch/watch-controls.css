@@ -1,0 +1,272 @@
+/* WATCH-02A: the watch page's own controls layer over the video (src/watch/Controls.tsx, SeekBar.tsx) and the first-frame cover
+   (src/watch/Stage.tsx). The app's values, each with its Dart constant:
+   P1 (WATCH-PLAYER-DESKTOP-DESIGN.md): one bottom row 48 px high (buttons 40, glyphs 24, gap 4, side padding 8) 24 px above the stage's edge,
+   a bottom gradient in place of the full dim (1.12), the bar's casing and opaque rail (1.13), one center disc (72 px, the pill color).
+   Controls fade 100 ms (StashTokens.durControlsFade, token --ts-dur-controls-fade) with the sheet curve in
+   and the ease-out curve out (player_stage_controls.dart:48-52, :195-200), rise 6 px (controlsRise), seek rail 2 / 4 / 8 px (seekRestTrack,
+   seekTrack, seekTrackActive), thumb 12 / 18 (seekThumb, seekThumbDragging), touch zone 24 / 48 (inlineBarHeight, inlineBarTouchHeight),
+   poster fade 220 ms with the sheet curve (durPosterFade, player_poster.dart:96-100). Tokens only; the values the token file does not name
+   are the local properties below (tokens wanted). */
+.ts-wc {
+  --ts-wc-row: 48px;                        /* design 1.1 */
+  --ts-wc-btn: 40px;
+  --ts-wc-glyph: 24px;
+  --ts-wc-disc: 72px;                       /* the app's play size, on the pill color (design 1.6) */
+  /* design 1.12: stops from the stage's bottom edge (black); tokens wanted for these two */
+  --ts-wc-gradient: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.74) 48px, rgba(0, 0, 0, 0.66) 72px, rgba(0, 0, 0, 0.3) 112px, rgba(0, 0, 0, 0) 152px);
+  --ts-wc-casing: linear-gradient(to top, rgba(0, 0, 0, 0.66) 0, rgba(0, 0, 0, 0.66) 3px, rgba(0, 0, 0, 0) 8px); /* design 1.13 */
+  --ts-wc-rail-color: rgba(255, 255, 255, 0.28); /* L3: the app's seek rail (tokens.dart seekRail, white at 28 %); the casing under it carries the contrast over a light frame */
+  --ts-wc-rise: 6px;                        /* controlsRise */
+  --ts-wc-rail: 2px;                        /* seekRestTrack */
+  --ts-wc-track: var(--ts-seek-track);      /* seekTrack 4 */
+  --ts-wc-track-active: var(--ts-seek-track-active); /* seekTrackActive 8 */
+  --ts-wc-thumb: 12px;                      /* seekThumb */
+  --ts-wc-thumb-drag: 18px;                 /* seekThumbDragging */
+  --ts-wc-zone: 24px;                       /* inlineBarHeight */
+  --ts-wc-in: var(--ts-ease-sheet);
+  --ts-wc-out: var(--ts-ease-out);
+  position: absolute; inset: 0; color: var(--ts-media-ink); user-select: none; -webkit-user-select: none;
+  font: var(--ts-label-lg);
+}
+.ts-wc.is-idle { cursor: none; }
+/* the gradient and the casing: no input; the gradient fades with the controls, the casing is always there (the bar shows at rest) */
+.ts-wc__gradient { position: absolute; left: 0; right: 0; bottom: 0; height: 152px; background: var(--ts-wc-gradient); pointer-events: none; opacity: 0;
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out); }
+.ts-wc.is-shown .ts-wc__gradient { opacity: 1; transition-timing-function: var(--ts-wc-in); }
+.ts-wc__casing { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--ts-wc-casing); pointer-events: none; }
+
+/* the parts fade (and the panel rises 6 px) with the controls; while the bar is dragged everything but the bar and the time fades */
+.ts-wc__center, .ts-wc__panel { pointer-events: none; opacity: 0;
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), transform var(--ts-dur-controls-fade) var(--ts-wc-out); }
+.ts-wc__panel { transform: translateY(var(--ts-wc-rise)); }
+.ts-wc.is-shown .ts-wc__center, .ts-wc.is-shown .ts-wc__panel { opacity: 1;
+  transition-timing-function: var(--ts-wc-in); }
+.ts-wc.is-shown .ts-wc__panel { transform: none; }
+.ts-wc.is-scrubbing .ts-wc__center, .ts-wc.is-scrubbing .ts-wc__row > *:not(.ts-wc__time) { opacity: 0; }
+/* the row's parts take the pointer only while the controls show (the empty row and the spacer let clicks through to the video) */
+.ts-wc.is-shown .ts-wc__row > *:not(.ts-wc__spacer) { pointer-events: auto; }
+.ts-wc.is-scrubbing .ts-wc__row > *:not(.ts-wc__time) { pointer-events: none; }
+
+.ts-wc__spacer { flex: 1 1 0; min-width: 0; }
+/* the center: only the disc (before the first play of a video that did not start; at the end) */
+.ts-wc__center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+.ts-wc.is-shown .ts-wc__center .ts-wc__disc { pointer-events: auto; }
+.ts-wc__disc { display: inline-grid; place-items: center; width: var(--ts-wc-disc); height: var(--ts-wc-disc); padding: 0; margin: 0; border: 0; border-radius: 50%;
+  background: var(--ts-media-pill); color: var(--ts-media-ink); cursor: pointer; }
+.ts-wc__disc:hover { background: var(--ts-media-pill-hover); }
+.ts-wc__disc .ts-icon { width: 56px; height: 56px; } /* W2-9: the app's play glyph, 56 in 72 */
+/* the text flash: top center, one short line (design 1.15, 2.7); the pointer group reuses it for volume, speed and the rest */
+.ts-wc__tf { position: absolute; top: var(--ts-space-4); left: 50%; transform: translateX(-50%); max-width: 80%; padding: var(--ts-space-1) var(--ts-space-3);
+  border-radius: var(--ts-radius-sm); background: var(--ts-media-pill); color: var(--ts-media-ink); font: var(--ts-label-md); white-space: nowrap; pointer-events: none;
+  opacity: 0; transition: opacity 160ms ease; }
+.ts-wc__tf.is-shown { opacity: 1; }
+/* the row: above the bar's pointer zone; one line, never wraps, never scrolls (rowFold.ts folds it) */
+.ts-wc__panel { position: absolute; left: 0; right: 0; bottom: var(--ts-wc-zone); }
+.ts-wc__row { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; height: var(--ts-wc-row); padding: 0 8px; white-space: nowrap; overflow: visible; }
+.ts-wc__row[data-fold~="chapter"] .ts-wc__chapter, .ts-wc__row[data-fold~="theater"] [data-testid="watch-theater"],
+.ts-wc__row[data-fold~="autoplay"] .ts-wc-autoplay { display: none; }
+
+/* the row's ONE tooltip (src/watch/RowTip.tsx, design 2.11 / 2.12): the dark "cinema" surface in both looks (the dark look's raised surface and ink, as local
+   properties: tokens wanted), above the row, kept 8 px inside the stage by the piece (left is set by it), after the kit's tooltip delay. It wraps inside the
+   stage's width at 200 % text. The Next card: the picture 160 x 90, the title in two lines at most, the wording with its key in the muted ink. */
+.ts-wc { --ts-wc-win: #302A24; --ts-wc-win-ink: #F4EEE5; --ts-wc-win-muted: #B5AB9F; }
+.ts-wc__tip { position: absolute; left: 8px; bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 4px); z-index: var(--ts-z-tooltip); box-sizing: border-box;
+  width: max-content; max-width: calc(100% - 16px); padding: 4px 8px; border-radius: 6px; background: var(--ts-wc-win); color: var(--ts-wc-win-ink);
+  font: var(--ts-body-sm); overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  animation: ts-tooltip-in var(--ts-dur-micro) var(--ts-dur-tooltip-delay) both; }
+.ts-wc__tip--card { width: 172px; padding: 6px; }
+.ts-wc__tip-pic { display: block; width: 160px; height: 90px; border-radius: 4px; object-fit: cover; background: var(--ts-media-bg); }
+.ts-wc__tip-title { margin: 4px 2px 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-wc__tip-key { margin: 0 2px; color: var(--ts-wc-win-muted); }
+@media (prefers-reduced-motion: reduce) { .ts-wc__tip { animation: none; } }
+
+/* buttons: the kit's pressable; round, no border; 40 x 40 with a 24 px glyph */
+.ts-wc-btn { display: inline-grid; place-items: center; flex: none; width: var(--ts-wc-btn); height: var(--ts-wc-btn); padding: 0; margin: 0;
+  border: 0; border-radius: 50%; background: transparent; color: var(--ts-media-ink); cursor: pointer; font: inherit; }
+.ts-wc-btn:hover:not(:disabled) { background: var(--ts-media-hover-layer); }
+.ts-wc-btn:disabled { cursor: default; opacity: 0.45; }
+.ts-wc-btn .ts-icon { width: var(--ts-wc-glyph); height: var(--ts-wc-glyph); }
+.ts-wc-btn[aria-pressed="true"] .ts-icon { color: var(--ts-media-accent); }
+.ts-wc-btn .ts-icon { filter: drop-shadow(var(--ts-media-shadow)); }
+/* L1: Previous / Play / Next keep the app's round backing (player_stage_preview.dart _CircleButton: mediaShadow, black, at PlayerTokens.transportCircleAlpha 0.35,
+   a circle; the glyph has no shadow of its own then). The app's sizes are 56 (glyph 40) and, for Play, 72 (glyph 56); here the row is 48 high: 40 (glyph 24) and 48 (glyph 32). */
+.ts-wc-btn--circle { background: rgba(0, 0, 0, 0.35); }
+.ts-wc-btn--circle:hover:not(:disabled) { background: linear-gradient(var(--ts-media-hover-layer), var(--ts-media-hover-layer)), rgba(0, 0, 0, 0.35); }
+.ts-wc-btn--circle .ts-icon { filter: none; }
+.ts-wc-btn--play { width: 48px; height: 48px; }
+/* W2-9: the glyph fills its circle as the app's do (player_tokens.dart:66-76: Previous / Next 40 in 56 = 0.71, Play 56 in 72 = 0.78): 29 in 40, 37 in 48 */
+.ts-wc-btn--circle .ts-icon { width: 29px; height: 29px; }
+.ts-wc-btn--play .ts-icon { width: 37px; height: 37px; }
+/* W2-10: a swapped glyph (play / pause, captions on / off) fades and scales 0.75 -> 1 over durMicro with the sheet curve (player_stage_preview.dart:240-252) */
+.ts-wc-btn .ts-icon.is-swap { animation: ts-wc-swap var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+@keyframes ts-wc-swap { from { opacity: 0; transform: scale(0.75); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ts-wc-btn .ts-icon.is-swap { animation: none; } }
+
+.ts-wc__time { display: inline-flex; align-items: center; flex: none; height: var(--ts-wc-btn); padding: 0 8px; border: 0; border-radius: var(--ts-radius-sm);
+  background: transparent; color: var(--ts-media-ink); font: var(--ts-label-md); font-variant-numeric: tabular-nums; cursor: pointer; text-shadow: var(--ts-media-shadow); }
+.ts-wc__time:hover { background: var(--ts-media-hover-layer); }
+.ts-wc__chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; font: var(--ts-label-md); color: var(--ts-media-ink);
+  text-shadow: var(--ts-media-shadow); }
+
+/* volume: the mute button; the slider shows on hover and on keyboard focus of the group (desktop form: the app has no volume control) */
+.ts-wc-volume { display: flex; align-items: center; }
+/* the slider's rules (open on hover / keyboard focus, 120 px, media rail) are the shared control's now: src/ui/sound/sound.css (layout "inline") */
+.ts-wc-hint { padding: 0 var(--ts-space-2); font: var(--ts-label-md); color: var(--ts-media-ink); text-shadow: var(--ts-media-shadow); }
+
+/* the seek bar: on the video's bottom edge, always there */
+.ts-wc-bar { position: absolute; left: 0; right: 0; bottom: 0; cursor: pointer; touch-action: none; outline-offset: -2px;
+  --ts-wc-frac: 0; }
+.ts-wc-bar.is-unknown, .ts-wc-bar.is-disabled { cursor: default; } /* the app's bar is only inert until ready (player_seek_bar.dart _enabled): no other change of look */
+.ts-wc-bar__track { position: absolute; left: 0; right: 0; bottom: 0; height: var(--ts-wc-rail); overflow: visible;
+  transition: height var(--ts-dur-controls-fade) var(--ts-wc-out); }
+.ts-wc.is-shown .ts-wc-bar__track, .ts-wc-bar:focus-visible .ts-wc-bar__track { height: var(--ts-wc-track); transition-timing-function: var(--ts-wc-in); }
+.ts-wc-bar.is-dragging .ts-wc-bar__track { height: var(--ts-wc-track-active); }
+.ts-wc-bar__fill { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--ts-media-accent); transform-origin: left center;
+  transform: scaleX(var(--ts-wc-frac)); transition: transform 250ms linear; }
+.ts-wc-bar.is-dragging .ts-wc-bar__fill { transition: none; }
+/* the knob's place, size and motion are watch-seekbar.css's; here only what it never changes */
+.ts-wc-bar__thumb { position: absolute; border-radius: 50%; background: var(--ts-media-accent); opacity: 0; pointer-events: none; }
+.ts-wc.is-shown .ts-wc-bar__thumb, .ts-wc-bar:focus-visible .ts-wc-bar__thumb { opacity: 1; }
+
+/* reduced motion: the bar moves in steps, the controls change at once (the tokens' duration is 1 ms), the volume slider opens at once */
+@media (prefers-reduced-motion: reduce) {
+  .ts-wc-bar__fill, .ts-wc-bar__thumb { transition: none; }
+  .ts-wc__gradient, .ts-wc__center, .ts-wc__panel, .ts-wc__tf, .ts-wc-bar__track { transition-duration: 1ms; }
+  .ts-wc__panel { transform: none; }
+}
+
+/* the autoplay switch in the row (design 6.4): its app look (36 x 20 track, 16 px play / pause thumb) in a 44 x 40 box; the off track is the
+   pill color with a thin ink ring so it reads over any frame (5.08 on white); the rules in watch.css that still name the old top row are dead */
+.ts-wc .ts-wc-autoplay { width: 44px; height: var(--ts-wc-btn); border-radius: var(--ts-radius-sm); }
+.ts-wc .ts-wc-autoplay:hover { background: var(--ts-media-hover-layer); }
+.ts-wc .ts-wc-autoplay__track { background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-ink-muted); }
+.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent-soft); box-shadow: inset 0 0 0 1px var(--ts-media-accent); }
+
+/* FULL SCREEN (P6, design 5 / acceptance 45): the stage element is full screen, so these sizes are CSS alone: row 56, buttons 48, glyphs 28, the time and the
+   chapter name one text step up, the bar's zone 28, the gradient 1.2 times as tall (every stop scaled). Previous / Next are 48 circles with a 34 glyph and Play
+   a 56 circle with a 44 glyph (the app's ratios, 0.71 and 0.78); the center disc is unchanged. The Feed pager's full screen is its own (the pager root). */
+.ts-watch-stage:fullscreen .ts-wc { --ts-wc-row: 56px; --ts-wc-btn: 48px; --ts-wc-glyph: 28px; --ts-wc-zone: 28px;
+  --ts-wc-gradient: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.74) 58px, rgba(0, 0, 0, 0.66) 86px, rgba(0, 0, 0, 0.3) 134px, rgba(0, 0, 0, 0) 182px); }
+.ts-watch-stage:fullscreen .ts-wc__gradient { height: 182px; }
+.ts-watch-stage:fullscreen .ts-wc-btn--circle .ts-icon { width: 34px; height: 34px; }
+.ts-watch-stage:fullscreen .ts-wc-btn--play { width: 56px; height: 56px; }
+.ts-watch-stage:fullscreen .ts-wc-btn--play .ts-icon { width: 44px; height: 44px; }
+.ts-watch-stage:fullscreen .ts-wc__time, .ts-watch-stage:fullscreen .ts-wc__chapter { font: var(--ts-label-lg); }
+/* D179: entering or leaving full screen changes the controls at once, with no fade (Controls.tsx sets .is-instant for a moment) */
+.ts-wc.is-instant .ts-wc__gradient, .ts-wc.is-instant .ts-wc__center, .ts-wc.is-instant .ts-wc__panel, .ts-wc.is-instant .ts-wc__top, .ts-wc.is-instant .ts-wc-bar__track,
+.ts-wc.is-instant .ts-wc-seg { transition: none; }
+/* the top bar (src/watch/TopBar.tsx; app: player_stage_timeline.dart _topBar, `if (full)`): the title (titleMedium, weight 500) and "studio · performers"
+   under it (bodySmall) with the media shadow, a gradient from the top edge, the page's Like and O-count at the end in the on-video form of the Feed pager's actions
+   (bare glyph and label, no fill, the media shadow); it fades with the controls like the row */
+.ts-wc__top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: var(--ts-space-3); box-sizing: border-box;
+  padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-8, 32px); pointer-events: none; opacity: 0;
+  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0, rgba(0, 0, 0, 0.4) 60%, rgba(0, 0, 0, 0) 100%);
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out); }
+.ts-wc.is-shown .ts-wc__top { opacity: 1; transition-timing-function: var(--ts-wc-in); }
+.ts-wc__top-titles { flex: 1 1 0; min-width: 0; padding-top: var(--ts-space-2); text-shadow: var(--ts-media-text-shadow, 0 1px 3px rgb(0 0 0 / 0.6)); }
+.ts-wc__top-title { font: var(--ts-title-md); font-weight: 500; color: var(--ts-media-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-wc__top-sub { font: var(--ts-body-sm); color: var(--ts-media-ink); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-wc__top-acts { flex: none; display: flex; align-items: center; filter: drop-shadow(0 0 3.464px #000); }
+.ts-wc.is-shown .ts-wc__top-acts { pointer-events: auto; }
+.ts-wc__top-acts .ts-chip, .ts-wc__top-acts .ts-like--pill { box-sizing: border-box; min-height: var(--ts-touch); padding: 0 var(--ts-space-4); gap: var(--ts-space-2); border: 0;
+  border-radius: calc(var(--ts-touch) / 2); background: transparent; background-image: none; color: var(--ts-media-ink); font: var(--ts-label-lg); line-height: 1; white-space: nowrap; }
+.ts-wc__top-acts .ts-chip::after { display: none; }
+.ts-wc__top-acts .ts-chip .ts-chip__icon, .ts-wc__top-acts .ts-like--pill .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); color: inherit; }
+.ts-wc__top-acts .ts-chip .ts-chip__label { font: var(--ts-label-lg); line-height: 1; color: inherit; }
+.ts-wc__top-acts .ts-like--pill[aria-pressed="true"], .ts-wc__top-acts .ts-like--pill[aria-pressed="true"] .ts-icon { color: var(--ts-media-like); }
+@media (hover: hover) and (pointer: fine) { .ts-wc__top-acts .ts-chip:hover, .ts-wc__top-acts .ts-like--pill:hover { background-color: var(--ts-media-hover-layer); background-image: none; } }
+@media (prefers-reduced-motion: reduce) { .ts-wc__top { transition-duration: 1ms; } }
+
+/* the picture over the video until its first frame (src/watch/Stage.tsx, src/watch/firstFrame.ts): comes back at once (a stream switch),
+   fades out over the poster fade when the first frame is on the screen; the hold canvas keeps the last frame of the old stream */
+.ts-watch-cover { position: absolute; inset: 0; background: var(--ts-media-bg); opacity: 1; pointer-events: none; }
+.ts-watch-cover__img, .ts-watch-cover__hold { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
+.ts-watch-cover[data-state="poster"] .ts-watch-cover__hold, .ts-watch-cover[data-state="hold"] .ts-watch-cover__img { display: none; }
+.ts-watch-cover[data-state="open"] { opacity: 0; transition: opacity var(--ts-dur-poster-fade) var(--ts-ease-sheet); }
+.ts-watch-stage:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: calc(var(--ts-focus-ring-w) * -1); }
+/* a focus the page gave the stage (on open, after a click on the video) paints no ring; Tab clears the mark (Controls.tsx, design 2.14) */
+.ts-watch-stage[data-ts-quiet]:focus-visible { outline: none; }
+/* the plain error line (the quiet retry and failure line are G-WATCH-029): on a pill so it reads on any picture; the picture stays */
+.ts-watch-stage > .ts-watch-stage__error { position: absolute; inset: var(--ts-space-4) 0 auto 0; display: flex; justify-content: center; pointer-events: none; z-index: 2; }
+.ts-watch-stage__error .ts-quiet-line { pointer-events: auto; padding: var(--ts-space-1) var(--ts-space-3); border-radius: var(--ts-radius-pill); background: var(--ts-media-pill);
+  color: var(--ts-media-ink); }
+.ts-watch-stage__error .ts-quiet-line span, .ts-watch-stage__error .ts-quiet-line .ts-btn { color: var(--ts-media-ink); }
+
+/* P7: the gear window (src/watch/GearWindow.tsx) and the Up next panel in full screen (src/watch/UpNextPanel.tsx). Both open from the stage, so (design 9, row G-WATCH-030
+   "cinema") both use the dark look's surface in every look: the tokens below are the Toasty dark values set locally, so a light look cannot turn the text dark on it. They are
+   drawn inside the controls layer (visible in full screen). The window: the app's anchored window (player_settings_menu.dart maxWidth 300, rows 48 / 40, a value in the muted
+   small text, a chevron for a list, a back row on a list), grown from the gear's corner; the panel: the app's side panel (player_side_sheet.dart: raised surface, rounded, 400 wide, close at the top end). */
+.ts-wc__dark { color-scheme: dark; --ts-raised: #302A24; --ts-surface: #25211D; --ts-card: #25211D; --ts-wall: #171614; --ts-text: #F4EEE5; --ts-text-muted: #B5AB9F; --ts-text-tertiary: #B1A58F;
+  --ts-outline: #38322B; --ts-outline-variant: #302A24; --ts-accent: #E8B56A; --ts-link: #E8B56A; --ts-on-accent: #171614; --ts-accent-soft: rgba(232, 181, 106, 0.18);
+  --ts-hover-layer: rgba(244, 238, 229, 0.08); --ts-press-layer: rgba(244, 238, 229, 0.12); --ts-fill: #302A24; --ts-fill-strong: #38322B; --ts-fill-raised: #38322B;
+  --ts-card-hover: #1E1B18; --ts-skeleton: #38322B; --ts-skeleton-highlight: rgba(255, 255, 255, 0.06); --ts-shadow-window: 0 8px 28px rgba(0, 0, 0, 0.45);
+  background: var(--ts-raised); color: var(--ts-text); }
+.ts-wc__win, .ts-wc__up { position: absolute; z-index: 3; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ts-outline-variant);
+  box-shadow: var(--ts-shadow-window); font: var(--ts-body-md); pointer-events: auto; user-select: none; -webkit-user-select: none; cursor: default; }
+.ts-wc__win { inset-inline-end: var(--ts-wc-win-end, 8px); bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); width: min(max(300px, 18.75rem), calc(100% - 16px));
+  max-height: 60%; border-radius: var(--ts-radius-thumb); transform-origin: bottom right; animation: ts-wc-win-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+[dir="rtl"] .ts-wc__win, .ts-wc__win:dir(rtl) { transform-origin: bottom left; }
+@keyframes ts-wc-win-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+.ts-wc-gear__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ts-space-2) 0; }
+.ts-wc-gear__page { animation: ts-wc-gear-in 220ms var(--ts-ease-sheet) both; }
+@keyframes ts-wc-gear-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+[dir="rtl"] .ts-wc-gear__page { animation-name: ts-wc-gear-in-rtl; }
+@keyframes ts-wc-gear-in-rtl { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
+.ts-wc__win .ts-window-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: 2.5rem; box-sizing: border-box; padding: var(--ts-space-1) var(--ts-space-4); border: 0; border-radius: 0;
+  background: transparent; color: var(--ts-text); font: var(--ts-body-md); text-align: start; cursor: pointer; }
+.ts-wc__win .ts-window-row:hover { background: var(--ts-hover-layer); }
+.ts-wc__win .ts-window-row:focus-visible { outline-offset: -2px; background: var(--ts-hover-layer); }
+.ts-wc__win .ts-window-row__lead { flex: none; display: inline-grid; place-items: center; color: var(--ts-text); }
+.ts-wc__win .ts-window-row__lead .ts-icon { width: 20px; height: 20px; }
+.ts-wc__win .ts-window-row__text { flex: 1; min-width: 0; }
+.ts-wc__win .ts-window-row__label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ts-wc__win .ts-window-row.is-selected .ts-window-row__label { font-weight: var(--ts-weight-semibold, 600); }
+.ts-wc-gear__detail { flex: none; max-width: 116px; padding-inline-start: var(--ts-space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-wc-gear__chev, .ts-wc-gear__check { flex: none; width: 20px; height: 20px; color: var(--ts-text-muted); }
+.ts-wc-gear__check { color: var(--ts-accent); }
+[dir="rtl"] .ts-wc-gear__chev { transform: scaleX(-1); }
+.ts-wc-gear__back { font-weight: var(--ts-weight-semibold, 600); }
+.ts-wc__win .ts-window__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-outline); }
+.ts-wc-gear__stepper { padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); }
+.ts-wc-gear__stepper-label { font: var(--ts-label-md); color: var(--ts-text-muted); }
+.ts-wc-gear__stepper-row { display: flex; align-items: center; }
+.ts-wc-gear__value { flex: 1; text-align: center; font: var(--ts-title-md); font-variant-numeric: tabular-nums; color: var(--ts-text); }
+.ts-wc-gear__step { display: inline-grid; place-items: center; flex: none; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ts-text); cursor: pointer; }
+.ts-wc-gear__step:hover:not(:disabled) { background: var(--ts-hover-layer); }
+.ts-wc-gear__step:disabled { opacity: var(--ts-disabled-opacity, 0.6); cursor: default; }
+.ts-wc-gear__step .ts-icon { width: 24px; height: 24px; }
+.ts-wc-gear__range { display: block; width: 100%; margin: var(--ts-space-1) 0 0; accent-color: #E8B56A; cursor: pointer; }
+
+.ts-wc__up { top: 72px; bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); inset-inline-end: 8px; width: min(400px, calc(100% - 16px)); border-radius: var(--ts-radius-lg, 16px);
+  opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out); }
+.ts-wc.is-shown .ts-wc__up { opacity: 1; pointer-events: auto; transition-timing-function: var(--ts-wc-in); }
+.ts-wc.is-instant .ts-wc__up { transition: none; }
+.ts-wc__up-head { flex: none; display: flex; justify-content: flex-end; padding: var(--ts-space-1) var(--ts-space-1) 0; }
+.ts-wc__up-close { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ts-text); cursor: pointer; }
+.ts-wc__up-close:hover { background: var(--ts-hover-layer); }
+.ts-wc__up-close .ts-icon { width: 24px; height: 24px; }
+.ts-wc__up-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--ts-space-4) var(--ts-space-4); user-select: text; -webkit-user-select: text; }
+.ts-wc__up .ts-watch-upnext__empty { margin: 0; padding: var(--ts-space-2) 0; font: var(--ts-body-md); color: var(--ts-text-muted); }
+@media (prefers-reduced-motion: reduce) { .ts-wc__win, .ts-wc-gear__page { animation: none; } .ts-wc__up { transition-duration: 1ms; } }
+
+.ts-icon--w-queue { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z'/%3E%3C/svg%3E"); }
+.ts-icon--w-close { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E"); }
+.ts-icon--w-chevron-right { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 6 8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z'/%3E%3C/svg%3E"); }
+.ts-icon--w-chevron-left { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z'/%3E%3C/svg%3E"); }
+.ts-icon--w-check { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z'/%3E%3C/svg%3E"); }
+.ts-icon--w-loop { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z'/%3E%3C/svg%3E"); }
+.ts-icon--w-zoom { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M15 3l2.3 2.3-2.89 2.87 1.42 1.42L18.7 6.7 21 9V3zM3 9l2.3-2.3 2.87 2.89 1.42-1.42L6.7 5.3 9 3H3zm6 12l-2.3-2.3 2.89-2.87-1.42-1.42L5.3 17.3 3 15v6zm12-6l-2.3 2.3-2.87-2.89-1.42 1.42 2.89 2.87L15 21h6z'/%3E%3C/svg%3E"); }
+.ts-icon--w-speed { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M20.38 8.57l-1.23 1.85a8 8 0 0 1-.22 7.58H5.07A8 8 0 0 1 15.58 6.85l1.85-1.23A10 10 0 0 0 3.35 19a2 2 0 0 0 1.72 1h13.85a2 2 0 0 0 1.74-1 10 10 0 0 0-.27-10.44zm-9.79 6.84a2 2 0 0 0 2.83 0l5.66-8.49-8.49 5.66a2 2 0 0 0 0 2.83z'/%3E%3C/svg%3E"); }
+.ts-icon--w-minus { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 13H5v-2h14z'/%3E%3C/svg%3E"); }
+.ts-icon--w-plus { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z'/%3E%3C/svg%3E"); }
+.ts-icon--w-autoplay { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M10 16.5l6-4.5-6-4.5v9zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z'/%3E%3C/svg%3E"); }
+
+/* the glyphs of the controls that the kit's icon list does not have (Material paths, as the app's Icons.*_rounded) */
+.ts-icon--w-skip-previous { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 6h2v12H6zm3.5 6l8.5 6V6z'/%3E%3C/svg%3E"); }
+.ts-icon--w-skip-next { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z'/%3E%3C/svg%3E"); }
+.ts-icon--w-theater { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6H5c-1.1 0-2 .9-2 2v8c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm0 10H5V8h14v8z'/%3E%3C/svg%3E"); }
+.ts-icon--w-fullscreen { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z'/%3E%3C/svg%3E"); }
+.ts-icon--w-fullscreen-exit { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z'/%3E%3C/svg%3E"); }
+.ts-icon--w-settings { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'/%3E%3C/svg%3E"); }
+.ts-icon--w-closed-caption { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z'/%3E%3C/svg%3E"); }
+.ts-icon--w-closed-caption-off { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H5V6h14v12zM11 11H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z'/%3E%3C/svg%3E"); }

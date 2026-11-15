@@ -1,0 +1,24 @@
+/* family: scroller (HM-02); block: ts-scroller (C-W15). Rules copied unchanged from the prototype's components/scroller.css. */
+.ts-scroller { position: relative; min-width: 0; --ts-scroller-y: 50%; }
+.ts-scroller::before, .ts-scroller::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 56px /* typed: the fade at the scroller's edge is 56 dp wide; no token */; pointer-events: none; opacity: 0; transition: opacity var(--ts-dur-micro); }
+.ts-scroller::before { inset-inline-start: 0; background: linear-gradient(to right, var(--ts-wall) 30%, transparent); }
+.ts-scroller::after { inset-inline-end: 0; background: linear-gradient(to left, var(--ts-wall) 30%, transparent); }
+.ts-scroller__btn { position: absolute; z-index: 2; top: var(--ts-scroller-y); display: none; place-items: center; width: var(--ts-button-h); height: var(--ts-button-h); margin-top: calc(var(--ts-button-h) / -2); padding: 0; border: 1px solid var(--ts-outline); border-radius: 50%;
+  background: var(--ts-raised); color: var(--ts-text); box-shadow: var(--ts-shadow-raised); cursor: pointer; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop), background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+[dir="rtl"] .ts-scroller::before { background: linear-gradient(to left, var(--ts-wall) 30%, transparent); }
+[dir="rtl"] .ts-scroller::after { background: linear-gradient(to right, var(--ts-wall) 30%, transparent); }
+[dir="rtl"] .ts-scroller__btn .ts-icon { transform: scaleX(-1); }
+.ts-scroller__btn--prev { inset-inline-start: var(--ts-space-1); }
+.ts-scroller__btn--next { inset-inline-end: var(--ts-space-1); }
+.ts-scroller__btn .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
+@media (hover: hover) and (pointer: fine) {
+  .ts-scroller.is-scrolled::before, .ts-scroller.is-more::after { opacity: 1; }
+  .ts-scroller.is-scrolled > .ts-scroller__btn--prev, .ts-scroller.is-more > .ts-scroller__btn--next { display: grid; }
+  .ts-scroller__btn:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+}
+/* pinned for a test or the index, whatever the pointer */
+.ts-scroller--pin.is-scrolled::before, .ts-scroller--pin.is-more::after { opacity: 1; }
+.ts-scroller--pin.is-scrolled > .ts-scroller__btn--prev, .ts-scroller--pin.is-more > .ts-scroller__btn--next { display: grid; }
+.ts-scroller__btn.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-scroller__btn:active, .ts-scroller__btn.is-pressed { transform: scale(var(--ts-press-scale)); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); transition-duration: var(--ts-dur-press-min), var(--ts-dur-micro); transition-timing-function: var(--ts-ease-out), var(--ts-ease-emphasized); } /* M-020 / M-021 (pressable.dart:170-188) */
+@media (prefers-reduced-motion: reduce) { .ts-scroller__btn:active, .ts-scroller__btn.is-pressed { transform: none; } }

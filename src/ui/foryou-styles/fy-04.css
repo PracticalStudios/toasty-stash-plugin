@@ -1,0 +1,47 @@
+/* FY-04: the For you styles (C-Y24 to C-Y30): style list, "Your styles" heading, "New style" row, name dialog parts, style editor and
+   footer. Copied from prototype components/foryou-styles.css (blocks ts-fys-list, ts-fys-heading, ts-fys-new, ts-fys-dialog, ts-fys-editor,
+   ts-fys-footer) unchanged in substance. The radio card, slider rows, Auto badge, window, sheet, dialog, field, toast and menu come from the kit
+   (foryou / fy-02, forms, window, sheet, toast, menu). Blocks of the Never show page and the card feedback (ts-fys-never, -mark, -search,
+   -result, -hold, -frame) are not this piece's and are not copied. Rules marked "FY-04 addition" are not in the prototype (reason on each). */
+
+/* ---- style list (C-Y24): built-in cards, "Your styles" heading, own cards, then the New style button ---- */
+.ts-fys-list { display: flex; flex-direction: column; gap: var(--ts-space-2); min-width: 0; }
+/* FY-04 addition: the radio group holds the cards and the heading with the list's own spacing; the New style row sits after it, outside the group
+   (a button inside a radio group is not a radio). Same gap as the prototype's single column. */
+.ts-fys-group { display: flex; flex-direction: column; gap: var(--ts-space-2); min-width: 0; }
+/* FY-04 addition: the wrapper of one card (it hears the right-click and the Menu key for the card's menu); it adds no box of its own */
+.ts-fys-item { min-width: 0; }
+
+/* ---- "Your styles" heading (C-Y25): bold, upper case, muted, small letter spacing ---- */
+.ts-fys-heading { margin: 0; padding: var(--ts-space-3) 0 var(--ts-space-1); font: var(--ts-label-sm); font-weight: var(--ts-weight-bold); letter-spacing: var(--ts-tracking-caps); text-transform: uppercase; color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fys-heading.is-hidden { display: none; }
+
+/* ---- "New style" row (C-Y26): the text button sits at the start, its text lined up with the cards' edge ---- */
+.ts-fys-new { display: flex; justify-content: flex-start; padding-top: var(--ts-space-1); }
+.ts-fys-new > .ts-btn { margin-inline-start: calc(var(--ts-space-3) * -1); }
+
+/* ---- name dialog (C-Y27): optional line under the title, the field, the character counter ---- */
+.ts-fys-dialog__line { margin: 0 0 var(--ts-space-3); font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fys-dialog__field { display: block; margin: 0; }
+.ts-fys-dialog__field .ts-field__input { text-overflow: ellipsis; }
+.ts-fys-dialog__field .ts-field__input.is-selected { background: var(--ts-accent-soft); }
+
+/* ---- style editor (C-Y29): the style name in muted text, then the slider rows ---- */
+.ts-fys-editor { display: flex; flex-direction: column; min-width: 0; }
+.ts-fys-editor__name { margin: 0; padding: 0 0 var(--ts-space-2); font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fys-editor__list { display: flex; flex-direction: column; gap: var(--ts-space-1); }
+.ts-fys-editor.is-hidden { visibility: hidden; }
+
+/* ---- editor footer (C-Y30): the reset button and, for a built-in, the change count; wraps at large text ---- */
+.ts-fys-footer.ts-sheet__footer { align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: var(--ts-space-1) var(--ts-space-3); }
+.ts-fys-footer__count { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+
+/* ---- FY-04 addition: the editor as a page of its own (the prototype draws it as a tall sheet with the same header, body and footer; the
+   plugin opens it at its own address, so the sheet's header, body and footer classes are used inside a plain column instead of the fixed
+   sheet). The column is as wide as the For you controls page; the footer stays at the bottom of the window. ---- */
+.ts-fys-page { display: flex; flex-direction: column; width: 100%; max-width: var(--ts-readable); min-height: 100%; margin-inline: auto; min-width: 0; color: var(--ts-text); }
+.ts-fys-page > .ts-sheet__body { flex: 1 1 auto; overflow: visible; }
+.ts-fys-page > .ts-sheet__footer { position: sticky; bottom: 0; margin-top: auto; background: var(--ts-wall); }
+
+/* FU1 (200 % text): the style menu's row labels wrap to two lines instead of ending with an ellipsis ("Reset to default") */
+[data-component="C-Y28"] .ts-window-row__label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow: hidden; overflow-wrap: anywhere; text-overflow: clip; }

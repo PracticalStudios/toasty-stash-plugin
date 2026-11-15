@@ -1,0 +1,29 @@
+/* family: editor (HM-06); blocks: ts-editor (C-H33, C-H34, C-H35)
+   Rules copied unchanged from the prototype's components/editor.css (same class names, same tokens). The lines after the
+   copies are HM-06's additions: the row's own position for a lifted row, no sliding of the lifted row while a pointer drags
+   it, the hidden live region, the "none left" text of the add sheet. The sheet, footer buttons, option rows and toast are the kit's. */
+.ts-editor { display: flex; flex-direction: column; gap: var(--ts-space-1); margin: 0; padding: 0; list-style: none; }
+.ts-editor__row { display: flex; align-items: center; gap: var(--ts-space-1); min-height: var(--ts-touch); background: var(--ts-surface); border-radius: var(--ts-radius-md); color: var(--ts-text);
+  transition: transform var(--ts-dur-micro) var(--ts-ease-sheet), box-shadow var(--ts-dur-micro) var(--ts-ease-sheet), opacity var(--ts-dur-fold) var(--ts-ease-sheet); }
+.ts-editor__handle { cursor: grab; touch-action: none; color: var(--ts-text-muted); }
+.ts-editor__title { flex: 1; min-width: 0; padding-block: var(--ts-space-2); font: var(--ts-body-lg); overflow-wrap: anywhere; }
+.ts-editor__title--muted { color: var(--ts-text-muted); }
+.ts-editor__remove { flex: none; }
+/* lifted by the reorder list: raised fill, the window shadow, a slight scale */
+.ts-editor__row.is-dragging { background: var(--ts-raised); box-shadow: var(--ts-shadow-window); transform: scale(1.03); position: relative; z-index: 1; }
+.ts-editor__row.is-dragging .ts-editor__handle { cursor: grabbing; }
+/* the row leaves: it fades and shrinks while the list closes the gap */
+.ts-editor__row.is-removing { opacity: 0.4; transform: scale(0.97); pointer-events: none; }
+.ts-editor__empty { margin: 0; padding: var(--ts-space-5) var(--ts-space-4); text-align: center; font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-editor__add { margin-top: var(--ts-space-3); }
+@media (prefers-reduced-motion: reduce) { .ts-editor__row { transition: none; } }
+
+/* ---- HM-06 additions ---- */
+/* a row under the pointer follows it at once: only the shadow and fade are eased, never the move */
+.ts-editor__row[data-pointer] { transition: box-shadow var(--ts-dur-micro) var(--ts-ease-sheet), opacity var(--ts-dur-fold) var(--ts-ease-sheet); }
+.ts-editor.is-reordering { user-select: none; -webkit-user-select: none; }
+.ts-editor.is-reordering .ts-editor__handle { cursor: grabbing; }
+/* the polite live region: read out, never seen */
+.ts-editor__live { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* "All saved filters are on Home" under the Saved filters label (aligned with the label above, as the prototype draws it; the app uses space 4 at the sides) */
+.ts-editor__none { margin: 0; padding: 0 var(--ts-sheet-body-side) var(--ts-space-4); }

@@ -1,0 +1,12 @@
+/* UI-11 windowed list (src/ui/VirtualList.tsx): the cells of C-F09 / C-F10 / C-H15. Screens stylesheet.
+   The prototype has no windowed list of its own (it draws the lists whole); these are the structural rules the windowing
+   needs, with the grid's gap from card.css (.ts-grid: gap var(--ts-card-gap)). A screen sets --ts-vlist-gap (space between
+   rows, and between the cards of a masonry column; the Feed's --ts-feed-card-gap) and --ts-vlist-col-gap on a parent; both
+   default to --ts-card-gap. The cells are one flat list under the window (a column change moves a card, never remounts
+   it): the rows form draws them with this grid (a row as tall as its tallest cell); the masonry form (.ts-vlist--masonry,
+   C-F10) places each cell absolutely (left and width of its column, translateY), inline. The list's height, the window's
+   offset and the column count are set inline by the component (they change while scrolling). */
+.ts-vlist { position: relative; overflow-anchor: none; min-width: 0; }
+.ts-vlist__probe { position: absolute; top: 0; left: 0; right: 0; height: 0; visibility: hidden; pointer-events: none; }
+.ts-vlist__window { position: absolute; top: 0; left: 0; right: 0; display: grid; align-items: start; column-gap: var(--ts-vlist-col-gap, var(--ts-card-gap)); row-gap: var(--ts-vlist-gap, var(--ts-card-gap)); }
+.ts-vlist__cell { min-width: 0; box-sizing: border-box; }

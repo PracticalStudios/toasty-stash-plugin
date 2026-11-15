@@ -1,0 +1,187 @@
+/* WATCH-03: the video watch page's layout and information (src/watch/Shell.tsx, Facts.tsx, PerformerRow.tsx, ActionRow.tsx, UpNext.tsx).
+   The app's values, each with its Dart line:
+   - two columns: the video column + a 24 gap + the 360 Up next column, the video at most 72 % of the window's height, 16:9
+     (player_layout.dart:58 _wideVideoMaxShare, :83-98 and :529-640; player_tokens.dart:133-134 sidePanelWidth, surroundGap);
+   - stacked: the stage, the information, Up next under them; a video taller than wide is fitted up to 75 % of the window's height
+     (player_video_fit.dart:25 playerFitMaxShare, :31-42), centered on the black stage;
+   - the title block 16 px under the video, the title in titleLarge weight 500, three lines then an ellipsis, the facts line muted
+     under it with 4 px between (player_panels.dart:100-125), the performer / action row 4 px under the facts, 12 px above what follows
+     (player_layout.dart:645-660), the least gap between performers and pills 16 (player_watch_row.dart:51).
+   The page area (not the window) decides the form: Shell.tsx sets data-layout="two" from 1024 px of page area, "stacked" under it.
+   THEATER: the attribute `data-theater` on `.ts-watch__page` (present = on, "false" = off) makes the video column the full width with the
+   information and Up next below it; a later group adds the button. The app has no theater mode and no maximum content width: the
+   content's widest is what the video cap gives (stage at most cap x 16/9 wide), so lines stay readable on very wide windows.
+   Tokens only; the numbers the token file does not name are written with their app source. */
+.ts-watch { padding: 0; }
+.ts-watch__page { --ts-watch-cap: 72dvh; --ts-watch-fit-cap: 75dvh; --ts-watch-col: 360px; --ts-watch-gap: 24px; width: 100%; box-sizing: border-box; }
+.ts-watch__page[data-theater]:not([data-theater="false"]) { --ts-watch-cap: 85dvh; }
+.ts-watch__grid { display: grid; grid-template-columns: minmax(0, 1fr); box-sizing: border-box; }
+.ts-watch__main { min-width: 0; }
+
+/* the stage: a black ground over the video column's width, a 16:9 box centered in it, at most --ts-watch-cap of the window's height */
+.ts-watch-stage-wrap { width: 100%; background: var(--ts-media-bg); display: flex; justify-content: center; container-type: inline-size; }
+.ts-watch-stage { position: relative; width: min(100%, calc(var(--ts-watch-cap) * 16 / 9)); aspect-ratio: 16 / 9; background: var(--ts-media-bg); overflow: hidden; }
+/* a video taller than wide: the box fits it (width / aspect, never under 16:9, at most 75 % of the window's height), the picture centered */
+.ts-watch__page[data-fit="portrait"] .ts-watch-stage { width: 100%; aspect-ratio: var(--ts-watch-aspect); max-height: max(var(--ts-watch-fit-cap), 56.25cqw); }
+.ts-watch-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--ts-media-bg); display: block; }
+/* full screen (P6): the stage element itself goes full screen and fills the screen; the picture stays fitted, the controls come along. Z: the picture fills the stage (cropped). */
+.ts-watch-stage:fullscreen { width: 100vw; height: 100vh; max-width: none; max-height: none; aspect-ratio: auto; }
+.ts-watch-stage[data-fill] .ts-watch-video, .ts-watch-stage[data-fill] .ts-watch-cover__img { object-fit: cover; }
+/* a controls layer is a child of the stage box: it sits over the video */
+.ts-watch-stage > .ts-watch-controls-slot { position: absolute; inset: 0; }
+
+/* the information under the video */
+.ts-watch__info { padding: var(--ts-space-4) var(--ts-gutter) 0; box-sizing: border-box; }
+.ts-watch-facts { color: var(--ts-text); }
+.ts-watch-title { margin: 0; font: var(--ts-title-lg); font-weight: 500; color: var(--ts-text); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-watch-facts__line { margin: var(--ts-space-1) 0 0; font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-watch-studio { display: inline; margin: 0; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+.ts-watch-studio:hover { color: var(--ts-text); text-decoration: underline; }
+
+/* the performers and the actions: one row (performers at the start, actions at the end, 16 apart at the least); with no room beside
+   the performers the actions go on their own line under them (the app folds Details into More here; More is not built) */
+.ts-watch__row { display: flex; flex-wrap: wrap; align-items: center; column-gap: 16px /* PlayerWatchRow.gap */; row-gap: var(--ts-space-1); margin-top: var(--ts-space-1); padding-bottom: var(--ts-space-3); }
+.ts-wp { flex: 1 1 0; min-width: 0; position: relative; }
+.ts-watch__row[data-stacked="true"] .ts-wp { flex-basis: 100%; }
+.ts-wp__list { display: flex; align-items: center; min-width: 0; }
+.ts-wp__item { display: flex; flex: none; min-width: 0; padding-inline-end: var(--ts-space-3); }
+.ts-wp__list > .ts-wp__item:only-child { flex: 0 1 auto; }
+.ts-wp-chip { display: inline-flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-touch); min-width: 0; max-width: 100%; margin: 0; padding: 0; border: 0;
+  background: none; color: var(--ts-text); font: var(--ts-body-md); text-decoration: none; cursor: pointer; border-radius: calc(var(--ts-touch) / 2); }
+.ts-wp-chip__face { display: inline-flex; flex: none; }
+.ts-wp-chip__name { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (hover: hover) { .ts-wp-chip:hover .ts-wp-chip__name { text-decoration: underline; } }
+.ts-wp__measure { position: absolute; left: 0; top: 0; width: max-content; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; display: flex; white-space: nowrap; }
+.ts-wp__measure .ts-wp__item { flex: none; }
+.ts-wp__measure .ts-wp-chip { max-width: none; }
+.ts-wp__plus-host { display: inline-flex; flex: none; }
+.ts-wp__plus { display: grid; place-items: center; width: var(--ts-touch); height: var(--ts-touch); margin: 0; padding: 0; border: 0; background: none; color: var(--ts-text); cursor: pointer; border-radius: calc(var(--ts-touch) / 2); }
+.ts-wp__plus-face { display: grid; place-items: center; width: calc(var(--ts-touch) - 2 * var(--ts-space-2)); height: calc(var(--ts-touch) - 2 * var(--ts-space-2)); border-radius: 50%; background: var(--ts-fill); font: var(--ts-label-md); white-space: nowrap; }
+/* the window's rows follow the shared window-row rule (ui-05.css: 48 on touch, 40 with a fine pointer); the picture is the size the row allows:
+   40 px on touch (player_watch_row.dart:258-300), 32 px with a fine pointer (40 high row, 4 px above and below) */
+.ts-wp-row .ts-avatar { width: var(--ts-avatar-lg); height: var(--ts-avatar-lg); }
+@media (hover: hover) and (pointer: fine) { .ts-wp-row .ts-avatar { width: var(--ts-avatar-md); height: var(--ts-avatar-md); } }
+.ts-wp-row__face { display: inline-flex; flex: none; }
+.ts-wp-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.ts-watch__actions { flex: none; max-width: 100%; margin-inline-start: auto; }
+.ts-watch__row[data-stacked="true"] .ts-watch__actions { margin-inline-start: 0; }
+.ts-wa { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ts-space-2); }
+.ts-wa > span { display: inline-flex; }
+.ts-wa .ts-chip, .ts-wa .ts-like--pill { min-height: var(--ts-chip-h); }
+.ts-wa .ts-chip__icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+/* L5: the icon-only More pill has the app's pill padding (12 each side, player_action_row.dart), like the labelled pills. */
+.ts-wa .ts-chip--icon-only { padding-inline: var(--ts-space-3); align-self: stretch; } /* at 200 % text the labelled pills grow: More grows with them */
+.ts-icon--w-water-drop { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8zm0 18c-3.35 0-6-2.57-6-6.2 0-2.34 1.95-5.44 6-9.14 4.05 3.7 6 6.79 6 9.14 0 3.63-2.65 6.2-6 6.2z'/%3E%3C/svg%3E"); }
+
+/* the Up next column (the slot) */
+.ts-watch-upnext { min-width: 0; align-self: start; color: var(--ts-text); box-sizing: border-box; padding: var(--ts-space-3) var(--ts-gutter) var(--ts-space-6); }
+.ts-watch-upnext__title { margin: 0 0 var(--ts-space-3); font: var(--ts-title-md); color: var(--ts-text); }
+.ts-watch-upnext__empty { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); }
+
+/* stacked, and theater at every width: the information and Up next under the full-width stage, in a readable measure */
+.ts-watch__page[data-layout="stacked"] .ts-watch__info, .ts-watch__page[data-layout="stacked"] .ts-watch-upnext,
+.ts-watch__page[data-theater]:not([data-theater="false"]) .ts-watch__info, .ts-watch__page[data-theater]:not([data-theater="false"]) .ts-watch-upnext {
+  width: 100%; max-width: calc(var(--ts-watch-cap) * 16 / 9 + 2 * var(--ts-gutter)); margin-inline: auto; }
+
+/* two columns: the video column, 24 apart, the 360 column; the whole centered at its widest (the stage's widest + 24 + 360 + the 24 sides) */
+.ts-watch__page[data-layout="two"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid {
+  grid-template-columns: minmax(0, 1fr) var(--ts-watch-col); column-gap: var(--ts-watch-gap);
+  padding: var(--ts-space-3) var(--ts-watch-gap) 0; /* W2-16: the 24 sides at every width (no side rail on this page: at 1024 the stage must not touch the window's edge; the video column is 592 there) */
+  max-width: calc(var(--ts-watch-cap) * 16 / 9 + 3 * var(--ts-watch-gap) + var(--ts-watch-col)); margin-inline: auto; }
+.ts-watch__page[data-layout="two"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__info { padding-inline: 0; }
+.ts-watch__page[data-layout="two"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch-upnext { padding-inline: 0; padding-top: 0; }
+
+/* loading: the stage's shape, the title block's two lines, the performer row's circle and name, the Up next column */
+.ts-watch__skeleton-text { display: flex; flex-direction: column; }
+.ts-watch__skeleton-text > div { display: flex; flex-direction: column; gap: var(--ts-space-1); }
+.ts-watch__skeleton-text .ts-skeleton--text:nth-child(1) { width: 90%; }
+.ts-watch__skeleton-text .ts-skeleton--text:nth-child(2) { width: 55%; }
+.ts-watch__row--skeleton { flex-wrap: nowrap; column-gap: var(--ts-space-2); min-height: var(--ts-touch); }
+.ts-watch__row--skeleton > div:last-child { width: 96px; }
+.ts-watch-stage .ts-skeleton { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.ts-watch-stage > div { position: absolute; inset: 0; }
+
+/* not found and error: centered in the room under the strip */
+.ts-watch__state { display: flex; align-items: center; justify-content: center; min-height: 60dvh; padding: var(--ts-space-4) var(--ts-gutter); }
+
+/* WATCH-04: the Up next list (player_up_next_list.dart). The side column holds one big card per row as wide as the column; under the video
+   (stacked, theater) Home's grid columns. A card is the Home card (RowCard); the card's own menu button is a seam (SEAMS.md), so it is hidden. */
+.ts-upnext { position: relative; }
+.ts-upnext__list { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ts-card-gap) var(--ts-card-gap); align-items: start; }
+.ts-watch__page[data-layout="stacked"] .ts-upnext__list, .ts-watch__page[data-theater]:not([data-theater="false"]) .ts-upnext__list {
+  grid-template-columns: repeat(auto-fill, minmax(min(var(--ts-grid-min-card, 280px), 100%), 1fr)); }
+.ts-upnext__slot { min-width: 0; }
+.ts-upnext .ts-card__more, .ts-upnext__list .ts-card__more { display: none; }
+.ts-upnext__slot.is-playing .ts-card__media { outline: 2px solid var(--ts-accent); outline-offset: -2px; }
+.ts-upnext__ghost { position: absolute; inset: 0 auto auto 0; width: 100%; pointer-events: none; animation: ts-upnext-out 250ms ease-out forwards; }
+.ts-upnext__list[data-swap="a"]:not(.ts-upnext__ghost) { animation: ts-upnext-in-a 250ms ease-out; }
+.ts-upnext__list[data-swap="b"]:not(.ts-upnext__ghost) { animation: ts-upnext-in-b 250ms ease-out; }
+.ts-upnext__list.is-still:not(.ts-upnext__ghost) { animation: none; } /* the page remounted for the next scene: the list is already there */
+@keyframes ts-upnext-in-a { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ts-upnext-in-b { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ts-upnext-out { from { opacity: 1; } to { opacity: 0; } }
+/* the loading row at the end: the spinner shows only after 0.3 s (the app's spinner rule, D172 Q4 C) */
+.ts-upnext__more { display: flex; justify-content: center; min-height: var(--ts-space-4); padding: var(--ts-space-3) 0; opacity: 0; animation: ts-upnext-show 0s linear 300ms forwards; }
+@keyframes ts-upnext-show { to { opacity: 1; } }
+.ts-upnext__sentinel { height: 1px; }
+@media (prefers-reduced-motion: reduce) {
+  .ts-upnext__list, .ts-upnext__ghost { animation: none !important; }
+  .ts-upnext__ghost { display: none; }
+}
+
+/* the autoplay switch (player_stage_autoplay.dart: a 36 x 20 track, a 16 px thumb); its box and track colors are set by watch-controls.css (row, P1);
+   its hint is the text flash (P2). */
+.ts-wc-autoplay { display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 0;
+  background: transparent; border-radius: 999px; cursor: pointer; color: inherit; }
+.ts-wc-autoplay__track { display: flex; align-items: center; justify-content: flex-start; box-sizing: border-box; width: 36px; height: 20px; padding: 2px; border-radius: 10px;
+  transition: background 160ms ease; }
+.ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent-soft); justify-content: flex-end; }
+.ts-wc-autoplay__thumb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ts-media-ink); color: var(--ts-wall, #000); }
+.ts-wc-autoplay.is-on .ts-wc-autoplay__thumb { background: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-wc-autoplay__thumb .ts-icon { width: 12px; height: 12px; }
+
+/* DL-18: the description box under the video (src/watch/Description.tsx). Ground --ts-surface, radius --ts-radius-thumb, padding 12 x 16, 24 under it
+   (the 12 above is the performer row's own bottom padding). Closed: facts line, the text clamped to 3 lines with the opener at its end, one tag line.
+   The whole closed box is one pointer target (hover layer, pointer cursor). Links in running text are underlined (rule C-20). */
+.ts-wd { box-sizing: border-box; margin-bottom: var(--ts-space-5); padding: var(--ts-space-3) var(--ts-space-4); border-radius: var(--ts-radius-thumb);
+  background: var(--ts-surface); color: var(--ts-text); position: relative; }
+.ts-wd:not(.is-open) { cursor: pointer; }
+@media (hover: hover) { .ts-wd:not(.is-open):hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-wd__facts { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--ts-space-3); margin: 0; font: var(--ts-label-lg); color: var(--ts-text); }
+.ts-wd__rating { display: inline-flex; align-items: center; }
+.ts-wd__textrow { display: flex; align-items: flex-end; column-gap: var(--ts-space-3); margin-top: var(--ts-space-1); }
+.ts-wd__textrow--bare { justify-content: flex-start; }
+/* W5: the Details panel (the kit sheet) holds the open box without a box of its own */
+.ts-wd--panel { margin: 0; padding: 0; background: none; border-radius: 0; cursor: default; }
+.ts-wd__text { margin: 0; flex: 1 1 0; min-width: 0; font: var(--ts-body-md); color: var(--ts-text); white-space: pre-line; overflow-wrap: anywhere; }
+.ts-wd__text--clamp { flex: 0 1 auto; /* W9: the opener follows a short text; a long one takes the line and the opener sits at its end */ white-space: normal; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-wd__toggle { flex: none; margin: 0; padding: 0; border: 0; background: none; font: var(--ts-label-lg); color: var(--ts-text); cursor: pointer; text-decoration: underline; }
+.ts-wd__toggle--close { margin-top: var(--ts-space-3); align-self: flex-start; }
+.ts-wd__tags { display: flex; flex-wrap: wrap; column-gap: var(--ts-space-3); row-gap: var(--ts-space-1); margin-top: var(--ts-space-1); font: var(--ts-body-md); }
+.ts-wd__tags--line { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; }
+.ts-wd__link { color: var(--ts-link); text-decoration: underline; background: none; border: 0; padding: 0; margin: 0; font: inherit; cursor: pointer; }
+.ts-wd__link:hover { color: var(--ts-link); text-decoration: underline; }
+.ts-wd__link--url { overflow-wrap: anywhere; white-space: normal; }
+.ts-wd__more { color: var(--ts-text-muted); font: var(--ts-body-md); }
+.ts-wd__measure { position: absolute; left: 0; top: 0; height: 0; width: max-content; overflow: hidden; visibility: hidden; pointer-events: none; display: flex; column-gap: var(--ts-space-3); white-space: nowrap; font: var(--ts-body-md); }
+.ts-wd__body { display: flex; flex-direction: column; margin-top: var(--ts-space-1); }
+.ts-wd__body .ts-wd__text { max-width: calc(var(--ts-measure-prose) * 2); flex: none; }
+.ts-wd__field { margin-top: var(--ts-space-3); }
+.ts-wd__label { margin: 0 0 var(--ts-space-1); font: var(--ts-label-lg); color: var(--ts-text-muted); }
+.ts-wd__value { margin: 0; font: var(--ts-body-md); overflow-wrap: anywhere; }
+.ts-wd__stack { display: flex; flex-direction: column; row-gap: var(--ts-space-1); font: var(--ts-body-md); }
+.ts-wd__markers { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ts-wd__marker { display: flex; align-items: baseline; column-gap: var(--ts-space-3); width: 100%; margin: 0; padding: var(--ts-space-1) var(--ts-space-2); border: 0; border-radius: var(--ts-radius-sm, 8px);
+  background: none; color: var(--ts-text); font: var(--ts-body-md); text-align: start; cursor: pointer; }
+@media (hover: hover) { .ts-wd__marker:hover { background: var(--ts-hover-layer); } }
+.ts-wd__marker-time { flex: none; min-width: 3.5em; color: var(--ts-link); font-variant-numeric: tabular-nums; text-decoration: underline; }
+.ts-wd__marker-title { min-width: 0; overflow-wrap: anywhere; }
+.ts-wd__marker-tag { margin-inline-start: auto; color: var(--ts-text-muted); }
+.ts-wd__files { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); /* two columns while each is 20rem wide: at 200 % text (rem doubles) one column */
+  column-gap: var(--ts-space-5); margin: var(--ts-space-4) 0 0; }
+.ts-wd__file { display: grid; grid-template-columns: minmax(80px, 38%) minmax(0, 1fr); column-gap: var(--ts-space-3); padding: var(--ts-space-1) 0; border-bottom: 1px solid var(--ts-outline-variant); }
+.ts-wd__file-label { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-wd__file-value { margin: 0; font: var(--ts-body-md); color: var(--ts-text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; user-select: text; }
+.ts-wd__file-value.is-missing { color: var(--ts-text-tertiary); }

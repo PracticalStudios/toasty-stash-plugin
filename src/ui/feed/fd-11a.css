@@ -1,0 +1,20 @@
+/* FD-11a: the outer part of the Feed filter window (C-F45, C-F46, C-F47, C-F81 to C-F84, C-F87). The sheet frame (title, X, body,
+   footer, scrim) is the kit's (src/ui/sheet/ui-04.css); the search field and the segmented control are the kit's (forms).
+   Rules copied from prototype/components/feed-sheets.css (block ts-fs-filter: top) and sheet.css (the footer's short-window
+   rule), plus the footer's wrapper (ts-fs-foot) that carries the two buttons. */
+
+/* ---- body (C-F81): search field, then the Scenes / Galleries control; the panel follows ---- */
+.ts-fs-filter { min-width: 0; }
+.ts-fs-filter__top { display: flex; flex-direction: column; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-2) var(--ts-sheet-body-side) var(--ts-space-3); }
+.ts-fs-filter__top .ts-field { align-self: stretch; }
+
+/* ---- footer (C-F84): two equal halves; a pair that does not fit (large text, narrow window) stacks, each button full width ---- */
+.ts-fs-foot { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); flex: 1 1 auto; min-width: 0; }
+.ts-fs-foot > * { flex: 1 1 0; min-width: max-content; }
+/* a short window (under 480 px tall): the buttons keep their own width and the footer scrolls sideways */
+.ts-fs-foot.is-short { flex-wrap: nowrap; overflow-x: auto; }
+.ts-fs-foot.is-short > * { flex: 0 0 auto; }
+@media (max-height: 479px) {
+  .ts-fs-foot { flex-wrap: nowrap; overflow-x: auto; }
+  .ts-fs-foot > * { flex: 0 0 auto; }
+}

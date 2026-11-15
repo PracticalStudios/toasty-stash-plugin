@@ -1,0 +1,20 @@
+/* family: feed-sheets (FD-10); blocks: ts-fs-settings (C-F42 body, C-F43 row, C-F44 action). Rules copied from the prototype's
+   components/feed-sheets.css, the Feed settings block. Not here: the ts-fs-settings__group and __foot rules (the "More
+   Feed settings" row is not drawn: scope correction 1), the sheets (UI-04), the option rows (UI-04), the segmented control
+   (UI-13), the outline button (UI-01) and the quiet line (ts-quiet-line, states/quiet-line.css). */
+.ts-fs-settings__row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--ts-space-2) var(--ts-space-4); min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-sheet-body-side); }
+.ts-fs-settings__label { flex: 1 1 160px /* typed: C-F42 label basis before the control wraps, no app token */; min-width: 0; font: var(--ts-body-lg); overflow-wrap: anywhere; }
+.ts-fs-settings__control { flex: none; max-width: 100%; }
+.ts-fs-settings__action { padding: var(--ts-space-2) var(--ts-sheet-body-side); }
+.ts-fs-settings__body { display: flex; flex-direction: column; }
+
+/* DL-05: the settings as a small window hanging from the settings button (kit AnchoredWindow, 320 px). A setting row is one 44 px line:
+   the label at the start (14 px), the segmented control at the end (items 32 px, the chip height); when they do not fit one line
+   (200 % text) the control goes under the label, start-aligned. */
+.ts-window .ts-fs-settings__row { min-height: 2.75rem; padding: 3px var(--ts-space-4) /* typed: 3 + 38 (the 32 px items in their frame) + 3 = the 44 px row */; gap: var(--ts-space-1) var(--ts-space-3); }
+/* A long label (Gallery images per page): its control always sits under it, at every text size, so the label stays on one line. */
+.ts-window .ts-fs-settings__row--stack { flex-direction: column; align-items: flex-start; justify-content: center; padding-block: var(--ts-space-2); }
+.ts-window .ts-fs-settings__row--stack .ts-fs-settings__label { flex: none; }
+.ts-window .ts-fs-settings__label { flex: 1 1 6rem; font: var(--ts-body-md); }
+.ts-window .ts-fs-settings__row .ts-segmented__item { min-height: var(--ts-chip-h); min-width: var(--ts-chip-h); padding-inline: var(--ts-space-2); }
+.ts-window .ts-fs-settings__line { margin: 0; padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); }

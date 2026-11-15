@@ -1,0 +1,8 @@
+/* UI-10: the gallery waiting placeholder (C-F32). Rules copied from the prototype's components/feed.css; the collage itself (FD-08) is not here. */
+/* waiting placeholder: no words, the exact final box; the collage fades in under it when every picture is decoded */
+.ts-feed-collage__wait { position: absolute; inset: 0; z-index: 2; background: var(--ts-skeleton); opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
+.ts-feed-collage.is-waiting .ts-feed-collage__wait { opacity: 1; pointer-events: auto; animation: ts-feed-wait var(--ts-dur-breath) ease-in-out infinite; }
+.ts-feed-collage.is-revealing .ts-feed-collage__wait { opacity: 0.5; }
+@keyframes ts-feed-wait { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(0.85); } }
+@keyframes ts-feed-breath { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .ts-feed-collage.is-waiting .ts-feed-collage__wait { animation: none; } }

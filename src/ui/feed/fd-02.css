@@ -1,0 +1,36 @@
+/* family: feed (FD-02); blocks: ts-feed-toolbar (C-F03, with the sort forms of C-F05). Rules copied from the prototype's
+   components/feed.css. Not here: the refresh button (C-W11, its own piece), the segmented control (C-F04, kit), the icon
+   buttons (C-F06, C-F07, kit) and the paused line (C-F08, the shared quiet line: states/quiet-line.css). The width rule for
+   the sort form is the prop sortForm (the Feed logic decides from the window width), so the prototype's width toggles of
+   the sort controls are not copied. */
+
+/* ---- header toolbar (C-F03): inside ts-top-bars; on phones it is the screen header, no logo ---- */
+.ts-feed-toolbar__lane { --ts-feed-bar-pad: var(--ts-gutter); }
+/* owner 2026-11-14 (Home's rule applied to the Feed): the toolbar stays directly under the top strip while the list scrolls, on the wall color it already has, full width of the Feed's area; no new line or shadow. Sticky in the page's own flow, the same offset as Home's pin (hm-02.css). */
+.ts-feed-toolbar { position: sticky; top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); z-index: var(--ts-z-bars); --ts-feed-bar-pad: var(--ts-gutter); display: flex; align-items: center; min-height: var(--ts-header-h); background: var(--ts-wall); border-bottom: 1px solid var(--ts-outline-variant); }
+/* DL-03: the bar keeps its full-width ground and hairline; its controls sit in one inner box with the list's own width rule (760 px in one
+   column, both columns and the gap in two) and side padding, so the mode control starts at the card's start edge and the end group ends at its end edge */
+.ts-feed-toolbar__inner, .ts-feed-toolbar__lane { box-sizing: border-box; width: 100%; margin-inline: auto; padding-inline: var(--ts-feed-bar-pad); max-width: calc(var(--ts-feed-card-max) + 2 * var(--ts-feed-bar-pad)); }
+.ts-feed__body:has(.ts-feed-list--two) .ts-feed-toolbar__inner, .ts-feed__body:has(.ts-feed-list--two) .ts-feed-toolbar__lane { max-width: calc(2 * var(--ts-feed-card-max) + var(--ts-feed-card-gap) + 2 * var(--ts-feed-bar-pad)); }
+.ts-feed-toolbar__inner { display: flex; flex-wrap: wrap; align-items: center; min-width: 0; row-gap: var(--ts-space-1); }
+/* G1: no label breaks inside a word, and when the mode control (with the sort) and the end group do not fit one line (a narrow window at large text) the row wraps: the mode control gets its own line */
+.ts-feed-toolbar .ts-segmented__label, .ts-feed-toolbar .ts-btn__label { white-space: nowrap; }
+.ts-feed-toolbar__strip { min-width: max-content; max-width: 100%; }
+.ts-feed-toolbar__end { margin-inline-start: auto; }
+/* G1: a toolbar that would take more than a quarter of the window's height is not pinned: it scrolls with the list (src/feed/index.tsx sets data-feed-pin) */
+.ts-feed[data-feed-pin="off"] .ts-feed-toolbar { position: static; }
+.ts-feed-toolbar__strip { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-2); padding: 0 var(--ts-space-2) 0 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+.ts-feed-toolbar__strip::-webkit-scrollbar { display: none; }
+.ts-feed-toolbar__strip > * { flex: none; }
+.ts-feed-toolbar__end { flex: none; display: flex; align-items: center; }
+.ts-feed-toolbar__sort--labelled .ts-btn__label { white-space: nowrap; }
+@media (min-width: 600px) {
+  .ts-feed-toolbar { --ts-feed-bar-pad: var(--ts-gutter-roomy); }
+  .ts-feed-toolbar__lane { --ts-feed-bar-pad: var(--ts-gutter-roomy); }
+}
+.ts-feed-toolbar__lane:empty { display: none; }
+/* every control waits until the Feed leaves its idle phase */
+.ts-feed-toolbar.is-idle .ts-feed-toolbar__strip, .ts-feed-toolbar.is-idle .ts-feed-toolbar__end { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+
+/* a Tab-focused card scrolls into view below the strip and the pinned toolbar, not under them (--ts-feed-pin-h is written from the toolbar's height in src/feed/index.tsx) */
+.ts-feed [data-vl-key], .ts-feed .ts-feed-card, .ts-feed [data-feed-key] :is(a, button, [tabindex]) { scroll-margin-top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + var(--ts-feed-pin-h, 0px) + var(--ts-space-2)); }

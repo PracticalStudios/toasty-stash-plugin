@@ -1,0 +1,47 @@
+/* UI-06 (ref/BRIEF-UI-PIECE.md): rules of the prototype's components/states.css for the blocks UI-06 builds:
+   state block (C-H25, C-H26, C-F57, C-F59, C-F60, C-RF32), spinner (C-Y22), buffering ring (C-F19, C-R31), skeleton
+   (C-H24, C-F55, C-RF29). Copied unchanged in substance; the centered wrapper, list end, notice, quiet line and progress
+   rules are not here (other rows). Icon glyphs (.ts-icon) and the text button (.ts-btn) are other pieces' rules. */
+
+/* ---- state block: icon, title, body, action ---- */
+.ts-state { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-2); width: 100%; max-width: var(--ts-readable); margin-inline: auto; padding: var(--ts-space-5) var(--ts-space-4); text-align: center; }
+.ts-state__icon { width: var(--ts-icon-state); height: var(--ts-icon-state); color: var(--ts-text-muted); opacity: 0.8; margin-bottom: var(--ts-space-1); }
+.ts-state__title { margin: 0; font: var(--ts-title-md); color: var(--ts-text); overflow-wrap: anywhere; }
+.ts-state__body { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-state__action { margin-top: var(--ts-space-3); }
+.ts-state--compact { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: var(--ts-space-2) var(--ts-space-3); padding: var(--ts-space-4); text-align: start; }
+.ts-state--compact .ts-state__action { margin-top: 0; }
+.ts-state--compact .ts-state__title { font: var(--ts-body-md); color: var(--ts-text-muted); }
+/* the quiet placeholder: no words, no red; a dim mark and (with a mouse) the refresh button */
+.ts-state--quiet .ts-state__icon { opacity: 0.35; }
+/* on the black ground of Reels (always dark, both looks) */
+.ts-state--on-media { color: var(--ts-media-ink); }
+.ts-state--on-media .ts-state__title { color: var(--ts-media-ink); }
+.ts-state--on-media .ts-state__body, .ts-state--on-media .ts-state__icon { color: var(--ts-media-ink-muted); }
+
+/* ---- spinner (shown after 0.3 s, kept at least 0.5 s: the timing is the caller's) ---- */
+.ts-spinner { display: inline-flex; flex-direction: column; align-items: center; gap: var(--ts-space-3); color: var(--ts-text-muted); font: var(--ts-body-md); }
+.ts-spinner::before { content: ""; width: var(--ts-buffering-inline); height: var(--ts-buffering-inline); border-radius: 50%; border: var(--ts-buffering-stroke) solid var(--ts-fill-strong); border-top-color: var(--ts-accent); animation: ts-spinner-turn var(--ts-dur-spinner) linear infinite; }
+.ts-spinner--sm::before { width: var(--ts-icon-xs); height: var(--ts-icon-xs); border-width: 2px; }
+.ts-spinner--row { flex-direction: row; }
+.ts-spinner.is-delayed { animation: ts-spinner-in var(--ts-dur-fade) var(--ts-dur-spinner-delay) both; }
+@keyframes ts-spinner-turn { to { transform: rotate(360deg); } }
+@keyframes ts-spinner-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---- buffering ring, on media ---- */
+.ts-buffering { position: absolute; top: 50%; left: 50%; width: var(--ts-buffering); height: var(--ts-buffering); margin: calc(var(--ts-buffering) / -2) 0 0 calc(var(--ts-buffering) / -2); border-radius: 50%;
+  border: var(--ts-buffering-stroke) solid var(--ts-media-rail); border-top-color: var(--ts-media-ink); animation: ts-spinner-turn var(--ts-dur-buffering) linear infinite, ts-spinner-in var(--ts-dur-buffering-in) var(--ts-dur-spinner-delay) both; pointer-events: none; }
+.ts-buffering--inline { --ts-buffering: var(--ts-buffering-inline); --ts-buffering-stroke: var(--ts-buffering-inline-stroke); }
+.ts-buffering--static { position: static; margin: 0; display: block; }
+@media (prefers-reduced-motion: reduce) { .ts-spinner::before { animation: none; } .ts-buffering { animation: ts-spinner-in 1ms var(--ts-dur-spinner-delay) both; } }
+
+/* ---- skeleton: breathing grey boxes in the final shape; no words ---- */
+.ts-skeleton { display: block; background: var(--ts-skeleton); border-radius: var(--ts-radius-sm); animation: ts-skeleton-breath var(--ts-dur-breath) ease-in-out var(--ts-dur-breath-delay) infinite; }
+.ts-skeleton--text { height: 0.75em /* typed: a skeleton text line is a fraction of the text size; no token */; border-radius: var(--ts-radius-sm); width: 60%; }
+.ts-skeleton--circle { border-radius: 50%; }
+.ts-skeleton--media { border-radius: var(--ts-radius-thumb); aspect-ratio: 16 / 9; width: 100%; }
+.ts-skeleton--chip { width: 88px /* typed: C-H12, 88 dp chip skeleton; no app token */; height: var(--ts-chip-h); border-radius: var(--ts-radius-md); flex: none; }
+.ts-skeleton--still { animation: none; }
+@keyframes ts-skeleton-breath { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .ts-skeleton { animation: none; } }
+

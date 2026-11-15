@@ -1,0 +1,3 @@
+/* family: feed-sheets; FD-03: the end-of-list row with a control (C-F61 "couldn't load more" + Retry), from the prototype's
+   components/feed-sheets.css, unchanged. */
+.ts-fs-end__row { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: var(--ts-space-2) var(--ts-space-3); }

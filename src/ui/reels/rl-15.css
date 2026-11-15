@@ -1,0 +1,37 @@
+/* RL-15: Reels filter window, the Saved view (C-RF26 to C-RF32). Copied from the prototype's components/filter.css (ts-rf-ask and its
+   actions) and components/filter-editors.css (ts-rfe-saved*, ts-rfe-form*), the rules RL-12's rl-12.css names as not copied.
+   The note line (ts-rf-note, C-RF25) is rl-14.css's; the section heading (ts-window-section, C-RF23) is rl-12.css's.
+   Where the app differs from the drawing the app wins and the rule below says so:
+   - a saved row is not one radio element holding two buttons (the drawing's markup): the radio is the name area, the rename and
+     delete buttons are beside it (reels_picks_saved.dart :152-203), so the row is a flex box and the name area fills it.
+   - the question has no heading for save, rename and replace; only delete has one (reels_filter_saved.dart :402-440).
+   - the empty text is a plain muted line, not a state block (criterion_id_picker.dart :561-566); the write messages are plain text
+     (red) under the field or the question, without the drawing's icon (reels_filter_saved.dart :425-431, :437-443). */
+
+/* ---- saved filter row (C-RF28): radio mark, name (two lines at most), "Active", then rename and delete ---- */
+.ts-rfe-saved { gap: 0; padding: 0 var(--ts-space-2) 0 0; }
+.ts-rfe-saved__main { flex: 1; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: var(--ts-space-3); padding: var(--ts-space-2) 0 var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.ts-rfe-saved__main:focus-visible, .ts-rfe-saved__main.is-focus { outline-offset: -2px; }
+.ts-rfe-saved__radio { flex: none; display: inline-grid; place-items: center; width: var(--ts-icon-md); height: var(--ts-icon-md); }
+.ts-rfe-saved__actions { flex: none; display: inline-flex; align-items: center; margin-inline-end: calc(-1 * var(--ts-space-2)); }
+.ts-rfe-saved__active { color: var(--ts-link); /* C-13 */ }
+.ts-rfe-saved .ts-window-row__text { min-width: 0; }
+/* the row takes the hover layer on the whole box; the drawing's markup is one element, ours is two buttons beside the name */
+.ts-rfe-saved.is-hover { background-color: var(--ts-hover-layer); }
+.ts-rfe-saved__more { height: 0; margin: 0; padding: 0; }
+
+/* ---- loading placeholder (C-RF29): six rows, a circle and a line (the line is 55 % or 40 % of what is left, as the app) ---- */
+.ts-rfe-saved__skel { display: flex; align-items: center; gap: var(--ts-space-3); min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-2) var(--ts-space-4); }
+.ts-rfe-saved__skel > .ts-skeleton--circle { flex: none; width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
+.ts-rfe-saved__skel-line { flex: 1; min-width: 0; }
+.ts-rfe-saved__skel-line > .ts-skeleton--text { display: block; height: var(--ts-icon-xs); }
+
+/* ---- empty text (C-RF32) ---- */
+.ts-rfe-saved__empty { margin: 0; padding: var(--ts-space-4); font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+
+/* ---- the question in place (C-RF30): the card is ts-rf-ask, these are its parts ---- */
+.ts-rf-ask { display: flex; flex-direction: column; gap: var(--ts-space-2); margin: var(--ts-space-2) var(--ts-space-4); padding: var(--ts-space-3); border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-md); font: var(--ts-body-md); }
+.ts-rf-ask__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ts-space-2); }
+.ts-rfe-form__title { margin: 0; font: var(--ts-reel-info-title); overflow-wrap: anywhere; }
+.ts-rfe-form__body { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-rfe-form__msg { margin: 0; font: var(--ts-body-sm); color: var(--ts-danger-ink); overflow-wrap: anywhere; }

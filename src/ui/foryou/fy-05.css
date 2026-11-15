@@ -1,0 +1,63 @@
+/* FY-05: the For you Never show page, entry chips and marks, search window, result rows, placeholder and picker (C-Y31 to C-Y37, C-Y39).
+   Copied from prototype components/foryou-styles.css (blocks ts-fys-never, ts-fys-mark, ts-fys-search, ts-fys-result, ts-fys-hold) in substance.
+   The chip, field, sheet, window, window row, button, spinner and toast come from the kit. The frame pins (ts-fys-frame, C-Y44) are not copied (not this piece's).
+   Rules marked "FY-05 addition" are not in the prototype (reason on each). Rules marked "app" follow the app's code where it differs from the drawing. */
+
+/* ---- Never show page (C-Y31, C-Y32): intro, then three groups of entry chips ---- */
+.ts-fys-never { display: flex; flex-direction: column; gap: var(--ts-space-4); min-width: 0; }
+/* FY-05 addition: the page at its own address is a centered column, as the controls page (fy-02 ts-fy-page--column) */
+.ts-fys-never--column { width: 100%; max-width: var(--ts-readable); margin-inline: auto; padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-5); }
+.ts-fys-never__intro { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fys-never__group { display: flex; flex-direction: column; gap: var(--ts-space-2); min-width: 0; }
+.ts-fys-never__head { display: flex; align-items: baseline; gap: var(--ts-space-2); margin: 0; font: 700 0.9375rem/1.4 var(--ts-font) /* typed: 15 sp Never show group heading (C-Y31); no type token */; color: var(--ts-text); }
+.ts-fys-never__count { font: 600 0.8125rem/1.4 var(--ts-font) /* typed: 13 sp entry count (C-Y31); no type token */; color: var(--ts-text-muted); font-variant-numeric: tabular-nums; }
+.ts-fys-never__chips { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); min-width: 0; }
+.ts-fys-never__none { margin: 0; font: var(--ts-body-md); color: var(--ts-text-tertiary); }
+/* entry chip (C-Y32): a static kit chip; the mark sits close to the start edge */
+.ts-fys-never__chips .ts-chip { padding-inline-start: var(--ts-space-2); }
+/* FY-05 addition: the page's loading look (the store has no state yet) */
+.ts-fys-never__loading { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-4); min-height: 160px /* typed: same height as the search placeholder (C-Y37) */; }
+.ts-fys-never__skel { display: flex; flex-direction: column; gap: var(--ts-space-3); width: 100%; }
+.ts-fys-never__skel-head { width: 30%; height: 1.125rem /* typed: a group heading line; no token */; }
+.ts-fys-never__skel-chips { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); }
+/* FY-05 addition: the wrapper that lets the page find an entry's x; it draws nothing */
+.ts-fyn-chipwrap { display: contents; }
+
+/* ---- entry mark (C-Y33): circle with initials (performer), rounded square with initials (studio), "#" square (tag).
+   Size 24 on the page, 38 in results; initials are 42 % of the size and do not scale with text ---- */
+.ts-fys-mark { --ts-fys-mark-size: 24px; display: inline-grid; place-items: center; flex: none; width: var(--ts-fys-mark-size); height: var(--ts-fys-mark-size); border-radius: 50%; background: var(--ts-fill-strong); color: var(--ts-text);
+  font: 700 calc(var(--ts-fys-mark-size) * 0.42)/1 var(--ts-font) /* typed: initials are 42 % of the mark size (C-Y33), so they scale with the mark; no type token */; letter-spacing: 0; text-transform: uppercase; overflow: hidden; user-select: none; }
+.ts-fys-mark--lg { --ts-fys-mark-size: 38px; }
+.ts-fys-mark--studio, .ts-fys-mark--tag { border-radius: var(--ts-radius-sm); }
+.ts-fys-mark--tag { background: var(--ts-accent-soft); color: var(--ts-link); text-transform: none; }
+/* app (foryou_never_show_page.dart:84-93): performer and studio marks are the accent at 35 %, the tag mark is the strong fill; the studio and tag corner is a quarter of the size.
+   The prototype draws the tag mark in the accent and the studio mark in the strong fill. The first declaration is the fallback for a browser without color-mix. */
+.ts-fys-mark--performer, .ts-fys-mark--studio { background: var(--ts-accent-soft); background: color-mix(in srgb, var(--ts-accent) 35%, transparent); color: var(--ts-text); }
+.ts-fys-mark--tag { background: var(--ts-fill-strong); color: var(--ts-text); }
+.ts-fys-mark--studio, .ts-fys-mark--tag { border-radius: calc(var(--ts-fys-mark-size) / 4); }
+
+/* ---- search window (C-Y34): the sheet body is a column; field and chips stay, the results scroll.
+   FY-05 addition: the kit's Sheet draws its own body element, so the column is a child of it (the prototype put the classes on the body itself) ---- */
+.ts-sheet__body--flush:has(> .ts-fys-search) { padding: 0; display: flex; flex-direction: column; overflow: hidden; }
+.ts-fys-search { flex: 1 1 auto; display: flex; flex-direction: column; min-height: 0; height: 100%; overflow: hidden; padding: 0; }
+.ts-fys-search__top { flex: none; display: flex; flex-direction: column; gap: var(--ts-space-1); padding: var(--ts-space-1) var(--ts-sheet-body-side) 0; }
+.ts-fys-search__chips { margin-inline: calc(-1 * var(--ts-sheet-body-side)); padding-inline: var(--ts-sheet-body-side); }
+.ts-fys-search__results { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-bottom: var(--ts-space-4); }
+
+/* ---- search result row (C-Y36): mark, name over a sub-line, the Add / Added button; 56 px at least ---- */
+.ts-fys-result { display: flex; align-items: center; gap: var(--ts-space-3); min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-1) var(--ts-sheet-body-side) var(--ts-space-1) var(--ts-sheet-body-side) /* FU1: the Add button ends on the search field's edge (was space-3: 8 px past it) */; color: var(--ts-text); }
+.ts-fys-result__text { flex: 1 1 5rem; min-width: 0; display: flex; flex-direction: column; }
+.ts-fys-result__name { font: var(--ts-body-lg); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; /* FU1: two lines, no ellipsis (the app: one line, C-Y36) */ }
+.ts-fys-result__sub { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fys-result__action { flex: none; margin-inline-start: auto; }
+/* FY-05 addition (200 % text and narrow frames): when the name column would get narrower than 5 rem the button drops under it instead of squeezing the words to one letter per line (not in the prototype) */
+.ts-fys-result { flex-wrap: wrap; row-gap: var(--ts-space-1); }
+@media (hover: hover) { .ts-fys-result:hover { background-color: var(--ts-hover-layer); } }
+.ts-fys-result.is-hover { background-color: var(--ts-hover-layer); }
+
+/* ---- search placeholder (C-Y37): centered muted text, or the spinner alone ---- */
+.ts-fys-hold { display: grid; place-items: center; min-height: 160px /* typed: C-Y37 search placeholder height (160 dp); no app token */; padding: var(--ts-space-5) var(--ts-space-4); text-align: center; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fys-hold__text { margin: 0; max-width: var(--ts-measure-prose); }
+
+/* ---- picker (C-Y39): FY-05 addition: where the Feed gives no anchor, the window opens beside this invisible point near the top of the page ---- */
+.ts-fyn-anchor { position: fixed; left: 50%; top: 20%; width: 1px; height: 1px; pointer-events: none; visibility: hidden; }

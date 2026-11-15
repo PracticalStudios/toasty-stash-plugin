@@ -1,0 +1,54 @@
+/* family: chips; blocks: ts-chip, ts-chip-row
+   Home chip pill (C-H10), link chips (C-F38), search filter chips (C-Y35), Never show entry chip (C-Y32), tag chips
+   (C-R26), Reels filter chips (C-RF07, C-RF10, C-RF11). App: lib/ui/chips/stash_chip.dart,
+   features/home/ui/home_chip_bar.dart (_Chip), features/reels/ui/reels_filter_chips.dart. */
+.ts-chip { display: inline-flex; align-items: center; gap: var(--ts-space-2); flex: none; min-height: var(--ts-chip-h); max-width: 100%; padding: var(--ts-space-1) var(--ts-space-3); border: 1px solid transparent;
+  border-radius: var(--ts-radius-md); background: var(--ts-fill); color: var(--ts-text); font: var(--ts-label-lg); text-decoration: none; cursor: pointer; position: relative; user-select: none;
+  transition: background-color var(--ts-dur-state) var(--ts-ease-emphasized), border-color var(--ts-dur-state) var(--ts-ease-emphasized), color var(--ts-dur-state) var(--ts-ease-emphasized), transform var(--ts-dur-press-release) var(--ts-spring-pop); }
+/* the touch target is 48 px tall even though the pill is 32 */
+.ts-chip::after { content: ""; position: absolute; inset: calc((var(--ts-touch) - var(--ts-chip-h)) / -2) 0; }
+.ts-chip__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12.5rem /* typed: the longest chip label before it ends in an ellipsis (200 dp at 100 % text); in rem so the cap grows with the text size; no token */; }
+.ts-chip__icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); color: var(--ts-text-muted); flex: none; }
+.ts-chip--outline { background: transparent; border-color: var(--ts-outline); }
+.ts-chip--sm { min-height: var(--ts-chip-h-sm); padding: 2px var(--ts-space-2); font: var(--ts-label-md); }
+.ts-chip--icon-only { padding-inline: var(--ts-space-2); }
+.ts-chip--static { cursor: default; }
+/* selected: the inverse fill with dark text (Home, Never show search) */
+.ts-chip.is-selected, .ts-chip[aria-pressed="true"], .ts-chip[aria-selected="true"] { background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); }
+.ts-chip.is-selected .ts-chip__icon, .ts-chip[aria-pressed="true"] .ts-chip__icon, .ts-chip[aria-selected="true"] .ts-chip__icon { color: inherit; }
+/* lit: an active filter chip of the Reels filter window */
+.ts-chip--lit { background: var(--ts-accent-soft); border-color: var(--ts-accent); }
+.ts-chip--dashed { background: transparent; border: 1px dashed var(--ts-outline); }
+/* the mark of a filter chip: a letter in a small filled circle (it does not scale with text), or an icon */
+.ts-chip__mark { display: inline-grid; place-items: center; width: var(--ts-icon-sm); height: var(--ts-icon-sm); border-radius: 50%; background: var(--ts-fill-strong); color: var(--ts-text); font: 600 11px/1 var(--ts-font) /* typed: a fixed 11 px letter that must not scale with text; no token */; flex: none; }
+.ts-chip--lit .ts-chip__mark { background: var(--ts-accent); color: var(--ts-on-accent); }
+/* the cross of a chip: its own tap area, as tall as the chip */
+.ts-chip__remove { display: inline-grid; place-items: center; align-self: stretch; width: 28px /* typed: the cross's tap area is 28 dp wide; no token */; margin: calc(-1 * var(--ts-space-1)) calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-1)) 0; padding: 0; border: 0; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text-muted); cursor: pointer; position: relative; z-index: 1; }
+.ts-chip__remove--wide { width: var(--ts-button-h-sm); min-height: var(--ts-chip-h); }
+.ts-chip__remove .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+/* C-RF11: the ring around the chip added last (ChipProps.lastAdded) */
+.ts-chip.is-last-added { outline: 2px solid var(--ts-accent); outline-offset: 2px; }
+/* the entry mark of C-Y33 inside the never-show chip (C-Y32): the For you family's rules (prototype components/foryou-styles.css
+   lines 49-53), copied here because ChipProps draws it; delete this block when the For you family's own file ships them */
+.ts-fys-mark { --ts-fys-mark-size: 24px; display: inline-grid; place-items: center; flex: none; width: var(--ts-fys-mark-size); height: var(--ts-fys-mark-size); border-radius: 50%; background: var(--ts-fill-strong); color: var(--ts-text);
+  font: 700 calc(var(--ts-fys-mark-size) * 0.42)/1 var(--ts-font) /* typed: initials are 42 % of the mark size (C-Y33), so they scale with the mark; no type token */; letter-spacing: 0; text-transform: uppercase; overflow: hidden; user-select: none; }
+.ts-fys-mark--lg { --ts-fys-mark-size: 38px; }
+.ts-fys-mark--studio, .ts-fys-mark--tag { border-radius: var(--ts-radius-sm); }
+.ts-fys-mark--tag { background: var(--ts-accent-soft); color: var(--ts-link); text-transform: none; }
+@media (hover: hover) {
+  .ts-chip:not(.ts-chip--static):hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+  .ts-chip.is-selected:hover, .ts-chip[aria-pressed="true"]:hover, .ts-chip[aria-selected="true"]:hover { background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }
+  .ts-chip__remove:hover { background: var(--ts-hover-layer); color: var(--ts-text); }
+}
+.ts-chip.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-chip.is-selected.is-hover { background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }
+.ts-chip:not(.ts-chip--static):active, .ts-chip.is-pressed { transform: scale(var(--ts-press-scale)); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); transition-duration: var(--ts-dur-state), var(--ts-dur-state), var(--ts-dur-state), var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-emphasized), var(--ts-ease-emphasized), var(--ts-ease-emphasized), var(--ts-ease-out); } /* M-020 / M-021: press 90 ms easeOut, release 180 ms springPop (pressable.dart:180-188) */
+.ts-chip:disabled, .ts-chip.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+/* C-H13: a chip that joins after the first showing grows in (width and the gap before it), then settles */
+.ts-chip.is-joining { animation: ts-chip-join var(--ts-dur-state) var(--ts-ease-emphasized) both; overflow: hidden; }
+@keyframes ts-chip-join { from { max-width: 0; padding-inline: 0; margin-inline-start: calc(-1 * var(--ts-space-2)); opacity: 0; } to { max-width: 260px /* typed: room the joined chip grows into; no app token */; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ts-chip.is-joining { animation: none; } .ts-chip:not(.ts-chip--static):active, .ts-chip.is-pressed { transform: none; } } /* the app turns the press scale off (pressable.dart:181) */
+
+/* a row of chips: scrolls sideways, never wraps (Home, link chips, search filter chips) */
+.ts-chip-row { display: flex; align-items: center; gap: var(--ts-space-2); overflow-x: auto; scrollbar-width: none; padding-block: var(--ts-space-2); }
+.ts-chip-row::-webkit-scrollbar { display: none; }

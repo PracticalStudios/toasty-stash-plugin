@@ -1,0 +1,137 @@
+/* family: forms; blocks: ts-switch, ts-slider, ts-segmented, ts-field, ts-check, ts-radio, ts-stars
+   Switch (C-Y11, C-R30, C-RF22, C-RF24), sliders (C-Y06, C-Y08, C-Y09, C-Y10, C-Y16), segmented control (C-F04,
+   C-F43, C-F47), text fields (C-F46, C-RF03, C-RF14, C-RF17, C-RF21, C-Y27, C-Y34), checkbox (C-Y39), radio (C-Y04,
+   C-RF28), stars (C-R23, C-RF18). App: features/reels/ui/reels_sheets.dart (ReelsSwitch, 44 x 26),
+   lib/ui/chips/stash_segmented.dart, features/foryou/ui/foryou_controls.dart. */
+
+/* ---- switch: 44 x 26, 20 px thumb ---- */
+.ts-switch { display: inline-flex; align-items: center; flex: none; width: 44px /* typed: the app's ReelsSwitch is 44 x 26; no token */; height: 26px /* typed: the app's ReelsSwitch is 44 x 26; no token */; padding: 3px /* typed: (26 - 20) / 2 inside the 44 x 26 switch; no token */; border: 0; border-radius: var(--ts-radius-pill); background: var(--ts-star-empty) /* C-11: the off track is the 3:1 edge value (the thumb alone carried the state) */; cursor: pointer; position: relative;
+  transition: background-color var(--ts-dur-micro) var(--ts-ease-sheet); }
+.ts-switch::before { content: ""; position: absolute; inset: calc(-1 * var(--ts-space-3)) -2px; }
+.ts-switch__thumb { display: grid; place-items: center; width: var(--ts-icon-sm); height: var(--ts-icon-sm); border-radius: 50%; background: var(--ts-text); color: var(--ts-wall); transition: transform var(--ts-dur-micro) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
+.ts-switch__thumb .ts-icon { width: 12px /* typed: glyph inside the 20 px thumb; no token */; height: 12px /* typed: glyph inside the 20 px thumb; no token */; }
+.ts-switch[aria-checked="true"] { background: var(--ts-accent); }
+.ts-switch[aria-checked="true"] .ts-switch__thumb { transform: translateX(18px) /* typed: thumb travel, 44 - 2 x 3 - 20; no token */; background: var(--ts-on-accent); color: var(--ts-accent); }
+.ts-switch:disabled, .ts-switch.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+.ts-switch--inert { pointer-events: none; }
+@media (hover: hover) { .ts-switch:hover .ts-switch__thumb { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); } }
+.ts-switch.is-hover .ts-switch__thumb { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); }
+.ts-switch:active .ts-switch__thumb, .ts-switch.is-pressed .ts-switch__thumb { box-shadow: 0 0 0 var(--ts-space-2) var(--ts-press-layer); }
+
+/* ---- slider: position from --ts-slider-value (0 to 1) ---- */
+.ts-slider { --ts-slider-value: 0.5; --ts-slider-color: var(--ts-accent); display: block; position: relative; height: var(--ts-touch); min-width: 120px /* typed: narrowest slider; no token */; cursor: pointer; touch-action: none; border-radius: var(--ts-radius-sm); }
+.ts-slider__track { position: absolute; left: calc(var(--ts-icon-sm) / 2); right: calc(var(--ts-icon-sm) / 2); top: 50%; height: var(--ts-seek-track); margin-top: -2px; border-radius: calc(var(--ts-seek-track) / 2); background: var(--ts-star-empty) /* C-11: the unfilled rail is the 3:1 edge value */; }
+.ts-slider__fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--ts-slider-value) * 100%); border-radius: calc(var(--ts-seek-track) / 2); background: var(--ts-slider-color); }
+.ts-slider__stops { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; }
+.ts-slider__stops > i { width: var(--ts-seek-track); height: var(--ts-seek-track); border-radius: 50%; background: var(--ts-text-muted); opacity: 0.7; }
+.ts-slider__thumb { position: absolute; top: 50%; left: calc(var(--ts-icon-sm) / 2 + (100% - var(--ts-icon-sm)) * var(--ts-slider-value)); width: var(--ts-icon-sm); height: var(--ts-icon-sm); margin: calc(var(--ts-icon-sm) / -2) 0 0 calc(var(--ts-icon-sm) / -2); border-radius: 50%; background: var(--ts-slider-color);
+  transition: transform var(--ts-dur-micro) var(--ts-ease-sheet), box-shadow var(--ts-dur-micro); }
+.ts-slider__bubble { position: absolute; bottom: var(--ts-space-5); left: 50%; transform: translateX(-50%); padding: 2px var(--ts-space-2); border-radius: var(--ts-radius-sm); background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); font: var(--ts-label-md); white-space: nowrap; display: none; }
+.ts-slider.is-dragging .ts-slider__thumb, .ts-slider:active .ts-slider__thumb { transform: scale(1.35); box-shadow: 0 0 0 var(--ts-space-2) var(--ts-press-layer); }
+.ts-slider.is-dragging .ts-slider__bubble { display: block; transform: translateX(-50%) scale(0.74); }
+/* on Auto (C-Y08): grey track and value, the thumb is a hollow ring (radius 9, ring 2 px) */
+.ts-slider--auto { --ts-slider-color: var(--ts-text-muted); }
+.ts-slider--auto .ts-slider__thumb { width: calc(var(--ts-icon-sm) - 2px); height: calc(var(--ts-icon-sm) - 2px); margin: calc((var(--ts-icon-sm) - 2px) / -2) 0 0 calc((var(--ts-icon-sm) - 2px) / -2); background: var(--ts-wall); border: 2px solid var(--ts-text-muted); }
+.ts-slider--warn { --ts-slider-color: var(--ts-queued); }
+.ts-slider:disabled, .ts-slider.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+@media (hover: hover) { .ts-slider:hover .ts-slider__thumb { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); } }
+.ts-slider.is-hover .ts-slider__thumb { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); }
+.ts-slider__ends { display: flex; justify-content: space-between; gap: var(--ts-space-3); padding-inline: calc(var(--ts-icon-sm) / 2); margin-top: calc(-1 * var(--ts-space-1)); font: var(--ts-label-md); color: var(--ts-text-muted); }
+.ts-slider__ends > :last-child { text-align: end; }
+/* [desktop] the vertical option (Slider orientation="vertical"): the track runs top to bottom, the value rises from the bottom; the default slider above is unchanged. --ts-slider-thumb is the knob size (a style may set it). */
+.ts-slider--vertical { --ts-slider-thumb: var(--ts-icon-sm); width: var(--ts-touch); height: auto; min-width: 0; min-height: 120px /* typed: shortest vertical slider; no token */; }
+.ts-slider--vertical .ts-slider__track { left: 50%; right: auto; top: calc(var(--ts-slider-thumb) / 2); bottom: calc(var(--ts-slider-thumb) / 2); width: var(--ts-seek-track); height: auto; margin: 0 0 0 calc(var(--ts-seek-track) / -2); }
+.ts-slider--vertical .ts-slider__fill { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: calc(var(--ts-slider-value) * 100%); }
+.ts-slider--vertical .ts-slider__thumb { left: 50%; top: calc(var(--ts-slider-thumb) / 2 + (100% - var(--ts-slider-thumb)) * (1 - var(--ts-slider-value))); width: var(--ts-slider-thumb); height: var(--ts-slider-thumb); margin: calc(var(--ts-slider-thumb) / -2) 0 0 calc(var(--ts-slider-thumb) / -2); }
+
+/* ---- segmented control ---- */
+.ts-segmented { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); background: transparent; max-width: 100%; }
+.ts-segmented--hug { display: inline-flex; }
+.ts-segmented__item { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-2); min-height: var(--ts-button-h-sm); min-width: var(--ts-icon-state); padding: var(--ts-space-1) var(--ts-space-3); border: 0; border-radius: var(--ts-radius-sm);
+  background: transparent; color: var(--ts-text-muted); font: var(--ts-label-lg); cursor: pointer; white-space: nowrap; position: relative;
+  transition: background-color var(--ts-dur-state) var(--ts-ease-emphasized), color var(--ts-dur-state) var(--ts-ease-emphasized); }
+.ts-segmented__item::after { content: ""; position: absolute; inset: calc((var(--ts-touch) - var(--ts-button-h-sm)) / -2) 0; }
+.ts-segmented--hug .ts-segmented__item { flex: 0 0 auto; }
+.ts-segmented__item[aria-pressed="true"], .ts-segmented__item[aria-checked="true"], .ts-segmented__item.is-selected { background: var(--ts-fill); color: var(--ts-text); }
+@media (hover: hover) { .ts-segmented__item:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-segmented__item.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-segmented__item:active, .ts-segmented__item.is-pressed { background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }
+.ts-segmented.is-disabled, .ts-segmented:disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+
+/* ---- text field ---- */
+.ts-field { display: flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-touch); padding: var(--ts-space-1) var(--ts-space-3); border: 1px solid var(--ts-star-empty) /* C-04: the field edge is the 3:1 edge value */; border-radius: var(--ts-radius-md); background: var(--ts-fill); color: var(--ts-text); cursor: text; }
+.ts-field--pill { border-radius: var(--ts-radius-pill); padding-inline: var(--ts-space-4) var(--ts-space-1); }
+.ts-field--outline { background: transparent; border-color: var(--ts-star-empty); /* C-04 */ }
+.ts-field__icon { color: var(--ts-text-muted); width: var(--ts-icon-sm); height: var(--ts-icon-sm); flex: none; }
+.ts-field { min-width: 0; }
+.ts-field-group { min-width: 0; }
+.ts-field__input { flex: 1; min-width: 0; width: 100%; padding: 0; border: 0; outline: 0; background: transparent; font: var(--ts-body-lg); color: var(--ts-text); }
+.ts-field__input::placeholder { color: var(--ts-text-muted); opacity: 1; }
+.ts-field__input:focus-visible { outline: 0; }
+.ts-field:focus-within, .ts-field.is-focus { border-color: var(--ts-accent); outline: 1px solid var(--ts-accent); outline-offset: 0; }
+.ts-field__clear { margin-block: calc(-1 * var(--ts-space-1)); }
+.ts-field__label { display: block; font: var(--ts-label-md); color: var(--ts-text-muted); margin-bottom: var(--ts-space-1); }
+.ts-field__help { display: block; font: var(--ts-body-sm); color: var(--ts-text-muted); margin-top: var(--ts-space-1); }
+.ts-field__error { display: block; font: var(--ts-body-sm); color: var(--ts-danger-ink); margin-top: var(--ts-space-1); }
+.ts-field__counter { font: var(--ts-label-md); color: var(--ts-text-tertiary); font-variant-numeric: tabular-nums; flex: none; }
+.ts-field.is-invalid { border-color: var(--ts-danger); }
+@media (hover: hover) { .ts-field:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-field.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+/* the underlined select-like field (C-RF21): a small label over the value, a drop arrow */
+.ts-field--select { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; width: 100%; min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-2) var(--ts-space-1) var(--ts-space-2) 0; border: 0; border-bottom: 1px solid var(--ts-text-muted); border-radius: 0; background: transparent; text-align: start; cursor: pointer; }
+.ts-field--select .ts-field__label { grid-column: 1 / -1; margin: 0; }
+.ts-field__value { font: var(--ts-body-lg); color: var(--ts-text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ts-field--select.is-open, .ts-field--select:focus-visible { border-bottom-color: var(--ts-accent); outline: 0; box-shadow: 0 1px 0 var(--ts-accent); }
+.ts-field--select.is-focus { border-bottom-color: var(--ts-accent); box-shadow: 0 1px 0 var(--ts-accent); outline: var(--ts-focus-ring-w) solid var(--ts-accent); }
+
+/* ---- checkbox and radio (drawn marks; the control itself is the row or a real input) ---- */
+.ts-check { display: inline-grid; place-items: center; flex: none; width: var(--ts-icon-sm); height: var(--ts-icon-sm); border: 2px solid var(--ts-text-muted); border-radius: var(--ts-radius-sm); color: transparent; transition: background-color var(--ts-dur-micro), border-color var(--ts-dur-micro); }
+.ts-check .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+.ts-check.is-checked, .ts-check[aria-checked="true"] { background: var(--ts-accent); border-color: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-radio { display: inline-block; flex: none; width: var(--ts-icon-sm); height: var(--ts-icon-sm); border: 2px solid var(--ts-text-muted); border-radius: 50%; position: relative; transition: border-color var(--ts-dur-fade); }
+.ts-radio::after { content: ""; position: absolute; inset: 3px /* typed: the dot is 10 of the 16 px inside the ring; no token */; border-radius: 50%; background: var(--ts-accent); transform: scale(0); transition: transform var(--ts-dur-fade) var(--ts-ease-sheet); }
+.ts-radio.is-checked, .ts-radio[aria-checked="true"] { border-color: var(--ts-accent); }
+.ts-radio.is-checked::after, .ts-radio[aria-checked="true"]::after { transform: scale(1); }
+
+/* ---- stars: read-only row (C-R23) or five buttons (C-RF18) ---- */
+.ts-stars { display: inline-flex; align-items: center; gap: 2px; color: var(--ts-star-empty); }
+/* C-06: an empty star is drawn as an outline, a filled star solid: the shape, not only the color, tells them apart (the light look's filled and empty stars are 1.10:1 apart) */
+.ts-stars__star:not(.is-on) > .ts-icon--star, .ts-stars__star.is-half > .ts-icon--star:not(.ts-stars__half) { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z'/%3E%3C/svg%3E"); }
+.ts-stars__star { display: inline-grid; place-items: center; padding: 0; border: 0; background: transparent; color: inherit; }
+.ts-stars__star.is-on { color: var(--ts-star); }
+.ts-stars--input .ts-stars__star { width: var(--ts-touch); height: var(--ts-touch); border-radius: var(--ts-radius-lg); cursor: pointer; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop), background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+.ts-stars--input .ts-stars__star .ts-icon { width: 32px /* typed: the star of C-RF18 is 32 dp; no token */; height: 32px /* typed: the star of C-RF18 is 32 dp; no token */; }
+.ts-stars--input { gap: 0; }
+.ts-stars__label { margin-inline-start: var(--ts-space-2); font: var(--ts-body-md); color: var(--ts-text-muted); }
+@media (hover: hover) { .ts-stars--input .ts-stars__star:hover { background: var(--ts-hover-layer); } }
+.ts-stars--input .ts-stars__star.is-hover { background: var(--ts-hover-layer); }
+.ts-stars--input .ts-stars__star:active, .ts-stars--input .ts-stars__star.is-pressed { transform: scale(var(--ts-press-scale)); transition-duration: var(--ts-dur-press-min), var(--ts-dur-micro); transition-timing-function: var(--ts-ease-out), var(--ts-ease-emphasized); } /* M-020 / M-021 (pressable.dart:170-188) */
+@media (prefers-reduced-motion: reduce) { .ts-stars--input .ts-stars__star { transition: none; } .ts-stars--input .ts-stars__star:active, .ts-stars--input .ts-stars__star.is-pressed { transform: none; } }
+
+/* ---- UI-13 additions (not in the prototype's forms.css; each is needed by the behavior or the native markup) ---- */
+/* a long option text ends in an ellipsis instead of running out of the control */
+.ts-segmented__item { overflow: hidden; }
+/* 200 % text: a cell's label wraps (the control grows downward; the cells stay level) instead of ending in an ellipsis */
+.ts-segmented__label { min-width: 0; overflow: hidden; overflow-wrap: anywhere; text-align: center; }
+.ts-segmented__item { white-space: normal; }
+.ts-segmented--hug .ts-segmented__item { flex: 0 1 auto; }
+/* the slider is dragged with a mouse: dragging must not select text on the page */
+.ts-slider { user-select: none; -webkit-user-select: none; }
+/* the search type draws its own cross in WebKit: the field draws its own clear button (same rule as the prototype's search.css) */
+.ts-field__input::-webkit-search-cancel-button, .ts-field__input::-webkit-search-decoration { display: none; -webkit-appearance: none; }
+/* a disabled field cannot be focused or changed */
+.ts-field.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; cursor: default; }
+.ts-field__input:disabled { cursor: default; }
+/* checkbox / radio: a real input, visually hidden, in front of the drawn mark; the label text sits beside the mark */
+.ts-check-wrap { display: inline-flex; align-items: center; gap: var(--ts-space-3); position: relative; cursor: pointer; font: var(--ts-body-md); color: var(--ts-text); }
+.ts-check-wrap.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; cursor: default; }
+.ts-check-wrap__input { position: absolute; inset-inline-start: 0; top: 0; width: var(--ts-icon-sm); height: var(--ts-icon-sm); margin: 0; opacity: 0; cursor: inherit; }
+.ts-check-wrap__label { min-width: 0; overflow-wrap: anywhere; }
+/* the focus ring goes round the drawn mark when the hidden input has keyboard focus  */
+.ts-check-wrap__input:focus-visible + .ts-check, .ts-check-wrap__input:focus-visible + .ts-radio { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: var(--ts-focus-ring-offset); }
+.ts-check-wrap__input:checked + .ts-radio { border-color: var(--ts-accent); }
+.ts-check-wrap__input:checked + .ts-radio::after { transform: scale(1); }
+@media (hover: hover) { .ts-check-wrap:hover > .ts-check, .ts-check-wrap:hover > .ts-radio { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); } }
+.ts-check-wrap.is-hover > .ts-check, .ts-check-wrap.is-hover > .ts-radio { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); }
+.ts-check-wrap.is-pressed > .ts-check, .ts-check-wrap.is-pressed > .ts-radio, .ts-check-wrap:active > .ts-check, .ts-check-wrap:active > .ts-radio { box-shadow: 0 0 0 var(--ts-space-2) var(--ts-press-layer); }
+.ts-stars__star:disabled { opacity: var(--ts-disabled-opacity); cursor: default; }

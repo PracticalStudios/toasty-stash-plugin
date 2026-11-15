@@ -1,0 +1,16 @@
+/* FD-09 (C-F39, C-F40): the Feed's info sheet. Rules copied from the prototype's components/feed-sheets.css (the Info block),
+   unchanged in substance. The specimen-only notes (.ts-fs-info__sample, .ts-fs-info__rule) are not copied: they annotate
+   the prototype's drawing and are not part of the product. The link chips (C-F38) use the kit's chip rules. */
+
+/* ---- Info sheet (C-F39, C-F40): link chips, then a table of label and value rows ---- */
+.ts-fs-info__chips { padding-bottom: var(--ts-space-2); }
+.ts-fs-info__table { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.ts-fs-info__row { display: grid; grid-template-columns: minmax(96px /* typed: C-F39 label column minimum is 96 dp, no app token */, 34%) minmax(0, 1fr); gap: var(--ts-space-3); padding: var(--ts-space-3) 0; border-bottom: 1px solid var(--ts-outline-variant); }
+.ts-fs-info__row:last-child { border-bottom: 0; }
+.ts-fs-info__label { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fs-info__value { margin: 0; font: var(--ts-body-md); color: var(--ts-text); overflow-wrap: anywhere; user-select: text; font-variant-numeric: tabular-nums; }
+.ts-fs-info__value--missing { color: var(--ts-text-tertiary); }
+/* the waiting and failed areas fill the room under the chips */
+.ts-fs-info__wait { display: grid; place-items: center; min-height: 200px /* typed: C-F39 wait area is 200 dp tall, no app token */; padding: var(--ts-space-5) 0; }
+@container (max-width: 340px) { .ts-fs-info__row { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+.ts-fs-info { container-type: inline-size; }

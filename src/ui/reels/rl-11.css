@@ -1,0 +1,16 @@
+/* family: reels; RL-11: the list state pages (C-R32, prototype components/reels.css block ts-reel-state) and the Sort window's
+   own rule. The window, its rows and the switch row are the kit's (src/ui/window/ui-05.css). */
+.ts-reel-state-swap { position: absolute; inset: 0; z-index: 1; }
+/* Design 3 (section 9): the state pages draw on the wall in --ts-text, not light on black (nothing on the Reels screen is black). */
+.ts-reel-state { position: absolute; inset: 0; display: grid; place-items: center; background: var(--ts-wall); color: var(--ts-text); transition: opacity var(--ts-dur-fade); z-index: 1; }
+.ts-reel-state__text { margin: 0; padding: 0 var(--ts-space-4); font: var(--ts-body-lg); color: var(--ts-text); text-align: center; overflow-wrap: anywhere; }
+.ts-reel-state > .ts-buffering { border-color: color-mix(in srgb, var(--ts-text) 28%, transparent); border-top-color: var(--ts-text); }
+/* the error block's action: the kit button, in the page's colors */
+.ts-reel-state .ts-state__action { background: transparent; border-color: color-mix(in srgb, var(--ts-text) 28%, transparent); color: var(--ts-text); }
+@media (hover: hover) { .ts-reel-state .ts-state__action:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-reel-state .ts-state__action.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+/* crossfade (D182 Q2 A): the new state sits at full strength under the old one, which fades off on top; no touches on it */
+.ts-reel-state.is-fading { opacity: 0.5; pointer-events: none; }
+.ts-reel-state.is-leaving { pointer-events: none; animation: ts-reel-state-out var(--ts-dur-pane-fade) linear forwards; }
+@keyframes ts-reel-state-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ts-reel-state.is-leaving { animation: none; opacity: 0; } }

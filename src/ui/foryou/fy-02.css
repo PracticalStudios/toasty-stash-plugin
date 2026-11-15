@@ -1,0 +1,137 @@
+/* family: foryou; blocks: ts-fy-page, ts-fy-heading, ts-fy-divider, ts-fy-style, ts-fy-tag, ts-fy-slider-row, ts-fy-auto, ts-fy-row, ts-fy-note, ts-fy-switch-row, ts-fy-paused, ts-fy-loading
+   For you settings (C-Y01 to C-Y13, C-Y15 to C-Y23): page column, section heading, divider, style radio card, "Edited" tag,
+   slider row with Auto badge, list-tile rows, switch row, paused note, one-kind note, loading. The slider, switch, radio,
+   window, sheet, dialog, quiet line and spinner come from the kit (forms, window, sheet, states).
+   App: features/foryou/ui/foryou_controls.dart, foryou_settings_panel.dart, foryou_quick_window.dart. */
+
+/* ---- page column (C-Y01): the body of a tall sheet, or the page at /plugins/toasty/for-you ---- */
+.ts-fy-page { display: flex; flex-direction: column; min-width: 0; }
+/* DL-07: the page frame (shared with DL-08): a 1040 px box centered in the page area, 24 px sides, 16 px top, 32 px bottom */
+.ts-fy-page--column { width: 100%; max-width: 1040px /* typed: DL-07 content box; no token */; margin-inline: auto; padding: var(--ts-space-4) var(--ts-space-5) var(--ts-space-6); }
+/* DL-07: the page's header (back arrow at the start, then the title), 48 px, the same box as the page; not sticky */
+.ts-fy-frame { width: 100%; max-width: 1040px /* typed: DL-07 content box; no token */; margin-inline: auto; padding: var(--ts-space-4) var(--ts-space-5) 0; min-width: 0; }
+.ts-fy-head { display: flex; align-items: center; gap: var(--ts-space-2); min-height: 48px /* typed: DL-07 header row */; }
+.ts-fy-head__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-lg); overflow-wrap: anywhere; }
+.ts-fy-head .ts-icon-btn { width: var(--ts-button-h); height: var(--ts-button-h); } /* DL-07: the back button is 40 px */
+/* DL-07: two columns from 1000 px of page area (the host is 48 px narrower than the area; rem, so 200 % text falls back to one column) */
+.ts-fy-cols { container-type: inline-size; width: 100%; min-width: 0; }
+.ts-fy-grid { display: flex; flex-direction: column; min-width: 0; }
+.ts-fy-col { display: flex; flex-direction: column; min-width: 0; }
+.ts-fy-page--column .ts-fy-grid { max-width: 640px /* typed: DL-07 one-column width; no token */; }
+@container (min-width: 59.5rem) {
+  .ts-fy-page--column .ts-fy-grid { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px /* typed: DL-07 column gap; no token */; align-items: start; max-width: none; }
+  .ts-fy-page--column .ts-fy-divider--stacked { display: none; }
+}
+.ts-fy-page .ts-fy-row { margin-inline: calc(-1 * var(--ts-sheet-body-side)); width: calc(100% + 2 * var(--ts-sheet-body-side)); }
+.ts-fy-page--column .ts-fy-row { margin-inline: calc(var(--ts-space-4) * -1); width: calc(100% + var(--ts-space-4) * 2); padding-inline: var(--ts-space-4); }
+.ts-fy-page--column .ts-fy-page__actions .ts-btn { min-width: 200px /* typed: DL-07 Reset button own width; no token */; }
+.ts-fy-page__list { display: flex; flex-direction: column; gap: var(--ts-space-2); }
+.ts-fy-page__section { display: flex; flex-direction: column; gap: var(--ts-space-3); }
+.ts-fy-page__actions { padding-top: var(--ts-space-3); }
+
+/* the kit's section label ("Your styles") sits in the page column, not in a sheet body: no side padding of its own (FY-02 addition, not in the prototype) */
+.ts-fy-page .ts-section-label { padding-inline: 0; }
+
+/* ---- section heading (C-Y02): icon, bold title, optional muted sub-line; the title wraps ---- */
+.ts-fy-heading { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2); }
+.ts-fy-heading__icon { flex: none; width: var(--ts-icon-md); height: var(--ts-icon-md); margin-top: 2px; color: var(--ts-accent); }
+.ts-fy-heading__text { flex: 1; min-width: 0; }
+.ts-fy-heading__title { margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-140); overflow-wrap: anywhere; }
+.ts-fy-heading__sub { margin: 2px 0 0; font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+
+/* ---- divider (C-Y03) ---- */
+.ts-fy-divider { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-outline); flex: none; }
+
+/* ---- style radio card (C-Y04): mark, name, "Edited" tag, one-line description, optional "more" button ---- */
+.ts-fy-style { display: flex; align-items: center; gap: var(--ts-space-1); min-height: 64px /* typed: C-Y04 style card is 64 dp tall, no app token */; padding: 0 var(--ts-space-1) 0 0; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text);
+  transition: background-color var(--ts-dur-fade) linear /* m2: the app's AnimatedContainer, default (linear) curve, 220 ms: foryou_controls.dart:166-167 */, border-color var(--ts-dur-fade) linear, transform var(--ts-dur-press-release) var(--ts-ease-sheet), opacity var(--ts-dur-fade); }
+.ts-fy-style--no-more { padding-inline-end: 0; }
+.ts-fy-style__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-3); min-height: 62px /* typed: C-Y04 card height 64 dp minus its 1 dp borders */; padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: inherit; }
+.ts-fy-style__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ts-fy-style__line { display: flex; align-items: center; gap: var(--ts-space-2); min-width: 0; }
+.ts-fy-style__name { flex: 0 1 auto; min-width: 0; font: var(--ts-reel-info-title); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-140); overflow-wrap: anywhere; }
+/* FU1 (200 % text): an own style's name and description wrap to two lines instead of ending with an ellipsis (the app cuts them to one line, C-Y04) */
+.ts-fy-style--own .ts-fy-style__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ts-fy-style__desc { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fy-style--own .ts-fy-style__desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ts-fy-style.is-selected { background: var(--ts-accent-soft); border-color: var(--ts-accent); border-width: 1.5px; }
+.ts-fy-style.is-dimmed { opacity: 0.6; }
+@media (hover: hover) { .ts-fy-style:hover:not(.is-selected) { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-fy-style.is-hover:not(.is-selected) { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-fy-style:active, .ts-fy-style.is-pressed { transform: scale(var(--ts-press-scale-card)); }
+.ts-fy-style__main:focus-visible { outline-offset: -2px; }
+
+/* ---- "Edited" tag (C-Y05) ---- */
+.ts-fy-tag { flex: none; display: inline-flex; align-items: center; padding: 1px var(--ts-space-2); border-radius: var(--ts-radius-pill); background: var(--ts-accent-soft); color: var(--ts-link); font: var(--ts-label-sm); font-weight: var(--ts-weight-bold); }
+
+/* ---- slider row (C-Y06, C-Y10, C-Y16): label, Auto badge and value at the end, slider, end labels, hint ---- */
+.ts-fy-slider-row { display: flex; flex-direction: column; padding: var(--ts-space-1) 0 var(--ts-space-2); }
+.ts-fy-slider-row__head { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: var(--ts-space-1) var(--ts-space-3); min-height: var(--ts-chip-h); }
+.ts-fy-slider-row__label { flex: 1 1 auto; min-width: 0; font: var(--ts-title-sm); overflow-wrap: anywhere; }
+.ts-fy-slider-row__end { display: inline-flex; align-items: center; gap: var(--ts-space-2); margin-inline-start: auto; }
+.ts-fy-slider-row__value { font: var(--ts-body-md); font-weight: var(--ts-weight-bold); color: var(--ts-link); font-variant-numeric: tabular-nums; text-align: end; }
+.ts-fy-slider-row--auto .ts-fy-slider-row__value { color: var(--ts-text-muted); }
+.ts-fy-slider-row--warn .ts-fy-slider-row__value { color: var(--ts-queued); }
+.ts-fy-slider-row__hint { margin: 0; padding-top: var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fy-slider-row .ts-slider__ends { margin-top: -2px; }
+/* the kit places the thumb on the slider edge, but the track is inset 10 px: keep the thumb on the track */
+.ts-fy-slider-row .ts-slider__thumb { left: calc(10px + (100% - 20px) * var(--ts-slider-value)) /* typed: the kit track inset is 10 dp, no app token */; }
+.ts-fy-slider-row .ts-slider__bubble { left: 50%; }
+
+/* ---- Auto badge (C-Y07): filled on Auto, outlined with the undo icon once set; 32 px tall, label fixed at 12 px ---- */
+.ts-fy-auto { display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-1); min-height: var(--ts-chip-h); min-width: var(--ts-touch); padding: 0 var(--ts-space-3); border: 1px solid var(--ts-accent); border-radius: var(--ts-radius-pill);
+  background: var(--ts-accent); color: var(--ts-on-accent); font: 700 12px/16px var(--ts-font) /* typed: C-Y07 label is fixed at 12 dp and does not scale */; cursor: pointer; position: relative;
+  transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
+.ts-fy-auto::after { content: ""; position: absolute; inset: calc(var(--ts-space-2) * -1) -2px; }
+.ts-fy-auto .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+.ts-fy-auto--set { background: transparent; border-color: var(--ts-outline); color: var(--ts-text); }
+@media (hover: hover) { .ts-fy-auto:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-fy-auto.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-fy-auto:active, .ts-fy-auto.is-pressed { transform: scale(var(--ts-press-scale)); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }
+
+/* ---- list-tile rows (C-Y17, C-Y18, C-Y19): icon, title, subtitle, chevron or text button; 56 px at least ---- */
+.ts-fy-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-2) var(--ts-sheet-body-side); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; text-decoration: none; cursor: pointer;
+  transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
+.ts-fy-row--static { cursor: default; }
+.ts-fy-row__icon { flex: none; color: var(--ts-text-muted); }
+.ts-fy-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ts-fy-row__title { overflow-wrap: anywhere; }
+.ts-fy-row__sub { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fy-row__end { flex: none; display: inline-flex; align-items: center; color: var(--ts-text-muted); }
+@media (hover: hover) { .ts-fy-row:not(.ts-fy-row--static):hover { background-color: var(--ts-hover-layer); } }
+.ts-fy-row.is-hover { background-color: var(--ts-hover-layer); }
+.ts-fy-row:not(.ts-fy-row--static):active, .ts-fy-row.is-pressed { background-color: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); }
+.ts-fy-row:focus-visible, .ts-fy-row.is-focus { outline-offset: -2px; }
+
+/* ---- switch row (C-Y11): title, optional sub-line, switch at the end; locked shows the lock icon ---- */
+.ts-fy-switch-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-2) 0; border: 0; background: transparent; color: var(--ts-text); text-align: start; cursor: pointer; }
+.ts-fy-switch-row__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ts-fy-switch-row__title { font: var(--ts-body-lg); overflow-wrap: anywhere; }
+.ts-fy-switch-row__sub { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-fy-switch-row--locked { cursor: default; }
+/* DL-07: on the page a switch row is 44 px with one line, 56 px with a sub-line (a page row, not a window row) */
+.ts-fy-page--column .ts-fy-switch-row { min-height: 44px /* typed: DL-07 */; }
+.ts-fy-page--column .ts-fy-switch-row--sub { min-height: var(--ts-pick-row-min-h); }
+@media (hover: hover) { .ts-fy-switch-row:hover .ts-switch__thumb { box-shadow: 0 0 0 var(--ts-space-1) var(--ts-hover-layer); } }
+.ts-fy-switch-row.is-hover .ts-switch__thumb { box-shadow: 0 0 0 var(--ts-space-1) var(--ts-hover-layer); }
+.ts-fy-switch-row:active .ts-switch__thumb, .ts-fy-switch-row.is-pressed .ts-switch__thumb { box-shadow: 0 0 0 var(--ts-space-2) var(--ts-press-layer); }
+.ts-fy-switch-row:focus-visible, .ts-fy-switch-row.is-focus { outline-offset: 2px; border-radius: var(--ts-radius-sm); }
+
+/* ---- paused note (C-Y12): amber box, pause icon in the queued color, normal text ---- */
+.ts-fy-paused { display: flex; align-items: flex-start; gap: var(--ts-space-2); padding: var(--ts-space-3); border-radius: var(--ts-radius-md); background: var(--ts-warn-fill); color: var(--ts-text); font: var(--ts-body-sm); }
+.ts-fy-paused__icon { flex: none; width: var(--ts-icon-xs); height: var(--ts-icon-xs); margin-top: 1px; color: var(--ts-queued); }
+.ts-fy-paused__text { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+
+/* ---- one-kind note (C-Y23) ---- */
+.ts-fy-note { margin: 0; padding: var(--ts-space-1) 0 var(--ts-space-2); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+
+/* ---- loading (C-Y22): the page's rows as kit skeleton boxes, drawn at once; the spinner (after its delay) under them ---- */
+.ts-fy-loading { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-4); min-height: 240px /* typed: C-Y22 loading area is 240 dp tall, no app token */; padding: var(--ts-space-3) 0; }
+.ts-fy-skel { display: flex; flex-direction: column; gap: var(--ts-space-3); width: 100%; }
+.ts-fy-skel__head { width: 40%; height: 1.25rem /* typed: a section heading line; no token */; }
+.ts-fy-skel__card { height: 64px /* typed: C-Y04 style card is 64 dp tall, no app token */; border-radius: var(--ts-radius-md); }
+.ts-fy-skel__row { height: var(--ts-pick-row-min-h); }
+
+
+/* B7: a For you page's title takes focus when the page arrives (tabindex -1, set by src/foryou/index.tsx); it is not a control, so no ring is drawn on it. */
+.ts-foryou .ts-sheet__title:focus, .ts-foryou .ts-fy-head__title:focus { outline: none; }

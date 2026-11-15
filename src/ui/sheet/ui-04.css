@@ -1,0 +1,64 @@
+/* UI-04: the rules of C-H36 (sheet frame), C-H37 (option row, section label) and the scrim, copied from prototype/components/sheet.css unchanged. The centered dialog block (ts-dialog, C-Y21, C-Y27) is not this piece and is left out; the shared ".ts-sheet, .ts-dialog" fill rule keeps both names so the dialog needs no copy of it.
+   Sheet forms by window width (the prototype's): under 600 px a sheet rises from the bottom (a tall sheet is a full page); from 600 px a tall sheet is a side panel at the end edge and a normal sheet a centered card. */
+.ts-scrim { position: fixed; inset: 0; z-index: var(--ts-z-scrim); background: var(--ts-scrim); opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-sheet) var(--ts-ease-sheet); }
+.ts-scrim.is-open { opacity: 1; pointer-events: auto; }
+.ts-scrim--clear { background: transparent; }
+/* behind a card menu: dimmed while the menu is a sheet, clear while it is a small window (from 600 px with a mouse) */
+@media (min-width: 600px) and (hover: hover) { .ts-scrim--menu { background: transparent; } }
+
+.ts-sheet { position: fixed; z-index: var(--ts-z-sheet); left: 0; right: 0; bottom: 0; display: flex; flex-direction: column; max-height: min(90%, 720px /* typed: the sheet height cap; no token */); padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--ts-raised); color: var(--ts-text); border-radius: var(--ts-radius-lg) var(--ts-radius-lg) 0 0; box-shadow: var(--ts-shadow-window);
+  transform: translateY(105%); visibility: hidden; transition: transform var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
+.ts-sheet.is-open { transform: none; visibility: visible; transition-delay: 0s; }
+.ts-sheet--tall { top: 0; max-height: none; border-radius: 0; background: var(--ts-wall); transform: translateY(6%); opacity: 0; transition: transform var(--ts-dur-sheet) var(--ts-ease-out), opacity var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
+.ts-sheet--tall.is-open { opacity: 1; }
+/* On a raised layer the chips, tonal buttons, fields and skeletons take the stronger fill: in the dark look the plain
+   fill is the same color as the layer, and they would vanish. */
+.ts-sheet, .ts-dialog { --ts-fill: var(--ts-fill-raised); --ts-skeleton: var(--ts-fill-strong); }
+.ts-sheet__handle { flex: none; width: var(--ts-sheet-handle-w); height: var(--ts-sheet-handle-h); margin: var(--ts-space-2) auto 0; border-radius: calc(var(--ts-sheet-handle-h) / 2); background: var(--ts-fill-strong); }
+.ts-sheet--tall .ts-sheet__handle { display: none; }
+.ts-sheet__header { flex: none; display: flex; align-items: flex-start; gap: var(--ts-space-2); min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-2) var(--ts-space-1) var(--ts-space-2) var(--ts-sheet-body-side); }
+.ts-sheet__titles { flex: 1; min-width: 0; padding-block: var(--ts-space-2); }
+.ts-sheet__title { margin: 0; font: 600 1.125rem/1.33 var(--ts-font) /* typed: the sheet title is 18 sp (C-R20); no token */; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-sheet__subtitle { margin: 2px 0 0; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--ts-sheet-body-side) var(--ts-space-4); }
+.ts-sheet__body--flush { padding-inline: 0; }
+.ts-sheet__footer { flex: none; display: flex; justify-content: flex-end; gap: var(--ts-space-2); padding: var(--ts-space-3) var(--ts-sheet-body-side); border-top: 1px solid var(--ts-outline); }
+.ts-sheet__footer--split > * { flex: 1 1 0; }
+/* a short window: the footer buttons keep their own width and scroll sideways */
+@media (max-height: 479px) { .ts-sheet__footer--split { overflow-x: auto; justify-content: flex-start; } .ts-sheet__footer--split > * { flex: 0 0 auto; } }
+.ts-sheet__footer--split.is-short { overflow-x: auto; justify-content: flex-start; }
+.ts-sheet__footer--split.is-short > * { flex: 0 0 auto; }
+@media (min-width: 600px) {
+  .ts-sheet { left: 50%; right: auto; bottom: auto; top: 50%; width: min(480px /* typed: the sheet window is 480 dp wide; no token */, calc(100% - 2 * var(--ts-space-5))); max-height: min(80%, var(--ts-window-tall-max-h)); border-radius: var(--ts-radius-lg); padding-bottom: 0; transform: translate(-50%, -46%); opacity: 0;
+    transition: transform var(--ts-dur-sheet) var(--ts-ease-out), opacity var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
+  .ts-sheet.is-open { transform: translate(-50%, -50%); opacity: 1; }
+  .ts-sheet__handle { display: none; }
+  .ts-sheet--tall { left: auto; right: 0; top: 0; bottom: 0; width: min(var(--ts-side-panel-w), 86%); max-height: none; border-radius: 0; background: var(--ts-raised); border-inline-start: 1px solid var(--ts-outline); transform: translateX(100%); opacity: 1; }
+  .ts-sheet--tall.is-open { transform: none; }
+}
+/* M-004: the sheet comes in on the sheet curve and leaves on easeOut flipped (stash_windows.dart:266-267): the closed state above carries --ts-ease-out, the open state the sheet curve. The close timer of Sheet.tsx reads --ts-dur-sheet from this transition. */
+.ts-sheet.is-open, .ts-sheet--tall.is-open { transition-timing-function: var(--ts-ease-sheet); }
+@media (prefers-reduced-motion: reduce) { .ts-sheet, .ts-scrim { transition: none; } }
+
+/* ---- option row: icon, label, optional sub-line, a check when selected ---- */
+.ts-option-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-sheet-body-side); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; text-decoration: none; cursor: pointer;
+  transition: transform var(--ts-dur-press-release) var(--ts-spring-pop), background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+.ts-option-row__icon { color: var(--ts-text-muted); flex: none; }
+.ts-option-row__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ts-option-row__sub { display: block; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-option-row__end { flex: none; color: var(--ts-text-muted); display: inline-flex; align-items: center; gap: var(--ts-space-1); }
+.ts-option-row__check { flex: none; color: var(--ts-accent); visibility: hidden; }
+.ts-option-row.is-selected, .ts-option-row[aria-checked="true"] { font-weight: var(--ts-weight-semibold); }
+.ts-option-row.is-selected .ts-option-row__check, .ts-option-row[aria-checked="true"] .ts-option-row__check { visibility: visible; }
+@media (hover: hover) { .ts-option-row:hover { background: var(--ts-hover-layer); } }
+.ts-option-row.is-hover { background: var(--ts-hover-layer); }
+.ts-option-row:active, .ts-option-row.is-pressed { background: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); transition-duration: var(--ts-dur-press-min), var(--ts-dur-micro); transition-timing-function: var(--ts-ease-out), var(--ts-ease-emphasized); } /* M-020 / M-021 (pressable.dart:170-188) */
+/* after the press rule above: equal specificity, so the later rule wins (it sat before it and lost) */
+@media (prefers-reduced-motion: reduce) { .ts-option-row:active, .ts-option-row.is-pressed { transform: none; } }
+.ts-option-row:focus-visible, .ts-option-row.is-focus { outline-offset: -2px; }
+.ts-option-row:disabled, .ts-option-row.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+/* DL-04: the option rows of a card sheet (not a side panel) take the window rows' pointer size: 40 px, 14 px text; rem, so they grow with the text size */
+@media (hover: hover) and (pointer: fine) { .ts-sheet:not(.ts-sheet--tall) .ts-option-row { min-height: 2.5rem; padding-block: var(--ts-space-1); font: var(--ts-body-md); } }
+
+.ts-section-label { margin: 0; padding: var(--ts-space-4) var(--ts-sheet-body-side) var(--ts-space-2); font: var(--ts-label-sm); font-weight: var(--ts-weight-semibold); letter-spacing: var(--ts-tracking-caps); text-transform: uppercase; color: var(--ts-text-tertiary); overflow-wrap: anywhere; }

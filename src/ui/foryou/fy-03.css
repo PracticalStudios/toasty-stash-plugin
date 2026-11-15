@@ -1,0 +1,65 @@
+/* FY-03: the For you quick window (C-H42, C-Y13) and its style cells (C-Y14). A screens style (not the shell).
+ * The window, its rows, the switch row and the quiet line are the kit's rules (window/ui-05.css, quiet-line.css). Only what the
+ * quick window adds is here: in the standard (280 px) window the style cells are full-width rows (text at the start, the active
+ * row filled), not the centered grid cells of the compact window; and the style cells' labels wrap to two lines (see the end). */
+
+.ts-fy-03-quick:not(.ts-fy-03-quick--compact) .ts-window-row--cell {
+  flex-direction: row;
+  justify-content: flex-start;
+  text-align: start;
+  gap: 0;
+  padding-inline: var(--ts-space-3);
+}
+
+.ts-fy-03-quick--compact .ts-window-row__text {
+  min-width: 0;
+}
+
+/* The compact pair (pause row and "All For you settings" side by side): grid items may shrink, so a long label ends with an
+ * ellipsis instead of pushing the window's edge. The pause label is one line here too (the kit's switch label wraps). */
+.ts-fy-03-quick--compact .ts-window__pair {
+  grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr)); /* FY-07: below 10rem each, the two stack (rem grows with the text size) */
+}
+
+.ts-fy-03-quick--compact .ts-window__pair > * {
+  min-width: 0;
+}
+
+/* FU1 (200 % text, owner rule: nothing cut to uselessness): every label of the quick window (the style cells, the pause row, "All For you
+ * settings") wraps to two lines instead of ending with an ellipsis, in both forms (the app shrinks the compact labels with a FittedBox,
+ * foryou_quick_window.dart; CSS cannot shrink text to fit, so the label wraps, and the row grows with it). */
+.ts-fy-03-quick .ts-window-row__label,
+.ts-fy-03-quick .ts-window-switch__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  min-width: 0;
+}
+
+/* B6: the pause row and "All For you settings" are the window's footer (it does not scroll; the styles above it do). The kit's footer is a
+ * right-aligned button strip with its own padding: here it holds rows that run edge to edge, so the strip's padding, alignment and the
+ * "is-overflowing" separator are switched off for this footer (the footer's own divider is the line). */
+.ts-window__footer:has(> .ts-fy-03-foot) { display: block; padding: 0; }
+.ts-window__scroll.is-overflowing + .ts-window__footer:has(> .ts-fy-03-foot) { border-top: 0; }
+.ts-fy-03-foot > .ts-window__divider:first-child { margin-top: var(--ts-space-1); }
+
+/* B6b: the app caps the text size inside this window at 1.3 times (foryou_quick_window.dart:48-51 maxTextScale, applied with
+ * MediaQuery.withClampedTextScaling at :101), so the window stays under its chip. Here the user's text size is the root font size (rem), so
+ * the window's own font tokens are redefined with min() against a rem-independent value: 1.3 x the 100 % size of each token (16 px -> 20.8,
+ * 14 -> 18.2, 12 -> 15.6, 22 -> 28.6, 11 -> 14.3). Below 1.3 x the text grows with the user's size as everywhere else; above it, it stops.
+ * The build's rem rewrite (x16/14) applies to the rem part only, which is what 100 % means here. Only fonts are capped (spacing is px). */
+.ts-window[data-component="C-H42"] {
+  --ts-title-lg: 600 min(1.375rem, 28.6px)/1.27 var(--ts-font);
+  --ts-title-md: 500 min(1rem, 20.8px)/1.5 var(--ts-font);
+  --ts-title-sm: 500 min(0.875rem, 18.2px)/1.43 var(--ts-font);
+  --ts-body-lg: 400 min(1rem, 20.8px)/1.5 var(--ts-font);
+  --ts-body-md: 400 min(0.875rem, 18.2px)/1.43 var(--ts-font);
+  --ts-body-sm: 400 min(0.75rem, 15.6px)/1.4 var(--ts-font);
+  --ts-label-lg: 500 min(0.875rem, 18.2px)/1.43 var(--ts-font);
+  --ts-label-md: 400 min(0.75rem, 15.6px)/1.33 var(--ts-font);
+  --ts-label-sm: 500 min(0.6875rem, 14.3px)/1.45 var(--ts-font);
+}

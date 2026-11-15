@@ -1,0 +1,48 @@
+/* RL-13: the Reels picker for performers, studios, tags and groups (C-RF12) and its pick row (C-RF13). Copied from the
+   prototype's components/filter-editors.css (blocks ts-rfe-count and ts-rfe-pick), with the rules that follow the APP where the
+   prototype's drawing differs (the app wins; hand-back lists each): the ring is drawn INSIDE the round (reels_pick_row.dart:98,
+   a 2 px accent border over the fill), the tick is a filled accent circle with a check (:182), the name is not bold when
+   picked (:152), the scene line is tertiary text (:164). Not copied: ts-rfe-cond and ts-rfe-menu (RL-14's Condition field),
+   ts-rfe-title, -range, -rating, -saved, -form, -sort (other pieces). The search pill's padding is RL-12's .ts-rf-search.
+   Window rows (ts-window-row) and the avatar round (ts-avatar) are the kit's (UI-05, UI-07). */
+
+/* ---- the picker: one column in the view body ---- */
+.ts-rfe-picker { display: flex; flex-direction: column; min-width: 0; }
+
+/* ---- count line: keeps its height while the first page loads ---- */
+.ts-rfe-count { margin: 0; padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); font: var(--ts-body-sm); color: var(--ts-text-tertiary); overflow-wrap: anywhere; }
+.ts-rfe-count:empty::before { content: "\00a0"; }
+
+/* ---- loading, error and no-match areas (150 ms fade in, D182 Q2 A) ---- */
+.ts-rfe-state { animation: ts-rfe-state-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+.ts-rfe-state--loading { display: flex; align-items: center; justify-content: center; min-height: calc(var(--ts-space-4) * 2 + var(--ts-icon-md)); padding: var(--ts-space-4); box-sizing: content-box; }
+.ts-rfe-empty { margin: 0; padding: var(--ts-space-4); color: var(--ts-text-muted); font: var(--ts-body-lg); }
+.ts-rfe-rows { display: flex; flex-direction: column; animation: ts-rfe-state-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+@keyframes ts-rfe-state-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ts-rfe-state, .ts-rfe-rows { animation: none; } }
+
+/* ---- the row after the last loaded one: one touch target tall, so the next page takes its place without a jump ---- */
+.ts-rfe-more { display: flex; align-items: center; justify-content: center; min-height: var(--ts-touch); }
+.ts-rfe-more--failed { min-height: 0; }
+.ts-rfe-pick__marker { display: block; height: 0; flex: none; pointer-events: none; }
+
+/* ---- pick row (C-RF13) ---- */
+.ts-rfe-pick { content-visibility: auto; contain-intrinsic-size: auto var(--ts-pick-row-min-h); }
+.ts-rfe-pick .ts-window-row__sub { color: var(--ts-text-tertiary); }
+.ts-rfe-pick__lead { flex: none; display: inline-grid; place-items: center; width: var(--ts-avatar-md); height: var(--ts-avatar-md); margin-inline: 2px; }
+/* the round: the initial under, the picture over it, the ring over both */
+.ts-rfe-pick .ts-avatar.is-picked { box-shadow: none; }
+.ts-rfe-pick__round { isolation: isolate; }
+.ts-rfe-pick__round.is-picked::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 50%; border: 2px solid var(--ts-accent); pointer-events: none; }
+/* the initial scales down to stay inside the round at large text (the app: FittedBox scaleDown) */
+.ts-rfe-pick__letter { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; font-size: min(0.875rem, 18px); line-height: 1; }
+.ts-rfe-pick__minus { display: block; width: var(--ts-space-3); height: 2px; border-radius: var(--ts-hairline); background: var(--ts-text-muted); }
+/* the picture (kit Picture, shape circle): fills the round; its grey placeholder is hidden so the initial shows until the picture is in */
+.ts-rfe-pick__round > .ts-thumb { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; aspect-ratio: auto; background: transparent; }
+.ts-rfe-pick__round > .ts-thumb > .ts-placeholder { display: none; }
+.ts-rfe-pick__round > .ts-thumb > img.ts-thumb__img { object-position: top center; transition-duration: var(--ts-dur-chrome-fade); }
+.ts-rfe-pick.is-arriving .ts-thumb > img.ts-thumb__img.is-loaded { opacity: 0.5; }
+/* the tick keeps its place while the row is not picked */
+.ts-rfe-pick__tick { flex: none; display: inline-grid; place-items: center; width: var(--ts-icon-md); height: var(--ts-icon-md); border-radius: 50%; }
+.ts-rfe-pick__tick.is-on { background: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-rfe-pick__tick .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }

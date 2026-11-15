@@ -1,0 +1,41 @@
+/* RL-04: the Reels screen and its pager (C-R01, C-W08 frame, C-W09 paging), copied from the prototype's
+   components/reels.css lines 11-36 and 42 (the screen, the frame, the page positions). Not here: the poster and video
+   inside a page (C-R02, RL-05), the chrome (RL-06), the full-screen pager's Close (IN-01).
+   Differences from the prototype, with reasons:
+   - the page slide is --ts-dur-pop (400 ms), not --ts-dur-sheet (280 ms): R-129 (app reels_screen.dart 375-390,
+     durPop 400 ms with easeSheet), the inventory row the piece implements;
+   - hidden hides the shown page too (rule after the page rules; see there);
+   - .ts-reel-pager.is-instant (new): a jump without animation (R-128 scroll requests, a move under reduced motion);
+   - .ts-reels--column and the 1312 px phone column of reels.css 19-27 are the first drawing's phone column, replaced by
+     the desktop form (components/reels-desktop.css, copied in src/ui/reels-desktop/rl-04.css): not copied. */
+
+/* ---- the screen: window height minus the navigation (the shell sets both variables; 0 without it) ---- */
+/* The ground is the page's own wall (design 3 decision 1d: no element of the Reels screen is black; the frame is the video and nothing else lies
+   behind it). The full-screen pager (C-W05, below and reels-desktop/rl-04.css) keeps its black. */
+.ts-reels { position: relative; display: flex; justify-content: center; width: 100%; height: calc(100dvh - var(--ts-shell-top, 0px) - var(--ts-shell-bottom, 0px)); overflow: hidden;
+  background: var(--ts-wall); color: var(--ts-text); transition: height var(--ts-dur-state) var(--ts-ease-sheet); }
+.ts-reels.is-hidden, .ts-reels.is-hidden * { visibility: hidden; }
+/* the full-screen pager (C-W05) covers the whole window, navigation included */
+.ts-reels--pager { position: fixed; inset: 0; z-index: var(--ts-z-sheet); height: auto; }
+.ts-reel-pager { position: relative; width: 100%; height: 100%; overflow: hidden; contain: layout; background: transparent; isolation: isolate; }
+@media (prefers-reduced-motion: reduce) { .ts-reels { transition: none; } }
+
+/* ---- one page of the pager: see-through (it carries its own frame); the shown page at rest has no transform, so it is aligned to the
+   stage at every size; the others wait one frame above or below, hidden ---- */
+.ts-reel-page { position: absolute; inset: 0; background: transparent; overflow: hidden; transform: translateY(100%); visibility: hidden;
+  transition: transform var(--ts-dur-pop) var(--ts-ease-sheet), visibility 0s var(--ts-dur-pop); }
+.ts-reel-page.is-current { transform: none; visibility: visible; transition-delay: 0s; }
+.ts-reel-page.is-before { transform: translateY(-100%); }
+.ts-reel-page.is-after { transform: translateY(100%); }
+.ts-reel-page.is-springing { transform: translateY(-14%); visibility: visible; }
+.ts-reel-pager.is-instant .ts-reel-page { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ts-reel-page { transition: none; } }
+/* hidden wins over the shown page's "visible" (in the prototype .ts-reel-page.is-current comes later with the same
+   specificity, so a hidden screen still painted its black page: drawn black in the prototype's hidden specimen) */
+.ts-reels.is-hidden .ts-reel-page.is-current, .ts-reels.is-hidden .ts-reel-page.is-springing { visibility: hidden; }
+
+/* the stage holds focus for the keys; it draws no ring of its own (reels-desktop.css 63) */
+.ts-reels:focus { outline: none; }
+
+/* Defect g: Stash's own rule pads the body's bottom by 48.75px below 576px (room for its bottom bar); under a full-window player the page then scrolls. */
+body.toasty-reels-page { padding-bottom: 0 !important; }

@@ -1,0 +1,29 @@
+/* family: feed; blocks: ts-feed-card (C-F12), ts-feed-card__header (C-F13), ts-feed-card__titles, __title, __meta (C-F15), ts-feed-card__more (C-F16), ts-feed-card__footer (C-F24), ts-feed-card__reactions (C-F25). Copied from the prototype's components/feed.css lines 59-75, unchanged in substance except one: .ts-feed-card has no max-width, because the Feed frame owns the width (FOR-LATER-PIECES, FD-03). The count rule (C-F30) is FD-08's and is not copied. */
+.ts-feed-card { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.ts-feed-card__header { display: flex; align-items: center; gap: var(--ts-space-3); min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-1) 0 var(--ts-space-1) var(--ts-space-1); margin-bottom: var(--ts-space-2); border-radius: var(--ts-radius-md);
+  transition: transform var(--ts-dur-press-release) var(--ts-spring-pop), background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+@media (hover: hover) { .ts-feed-card__header:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-feed-card__header.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-feed-card__header:active, .ts-feed-card__header.is-pressed { transform: scale(var(--ts-press-scale-row)); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); transition-duration: var(--ts-dur-press-min), var(--ts-dur-micro); transition-timing-function: var(--ts-ease-out), var(--ts-ease-emphasized); }
+.ts-feed-card__header.is-long-press { transform: scale(var(--ts-press-scale-card)); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }
+.ts-feed-card__header.is-focus { outline-offset: -2px; }
+.ts-feed-card__titles { text-decoration: none; flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: var(--ts-space-1); margin: 0; border: 0; border-radius: var(--ts-radius-sm); background: transparent; color: var(--ts-text); font: inherit; text-align: start; cursor: pointer; }
+.ts-feed-card__titles:focus-visible, .ts-feed-card__titles.is-focus { outline-offset: -2px; }
+@media (hover: hover) { .ts-feed-card__titles:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-feed-card__titles.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-feed-card__title { margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-130); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--ts-feed-title-lines, 2); overflow: hidden; overflow-wrap: anywhere; }
+.ts-feed-card__meta { margin: 0; font: var(--ts-body-sm); color: var(--ts-text-muted); display: flex; gap: var(--ts-space-2); min-width: 0; white-space: nowrap; }
+/* the app's CardLine (card_line.dart): the lead shrinks with an ellipsis; "+N" and the sorted-by value never do (tabular figures) */
+.ts-feed-card__lead { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ts-feed-card__more-count, .ts-feed-card__value { flex: none; }
+.ts-feed-card__value { font-variant-numeric: tabular-nums; }
+/* a tap anywhere on the header opens the media (feed_scene_card.dart O-F21): the title link stretches over the header; the avatar and the menu button stay above it and keep their own actions */
+.ts-feed-card__header { position: relative; }
+.ts-feed-card__titles::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+.ts-feed-card__header > .ts-avatar, .ts-feed-card__header > .ts-feed-card__more { position: relative; z-index: 1; }
+.ts-feed-card__more { margin-inline-start: auto; }
+.ts-feed-card__footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--ts-space-1); min-height: var(--ts-touch); margin-top: var(--ts-space-1); }
+.ts-feed-card__reactions { display: flex; align-items: center; }
+
+/* reduced motion: the press scale is off (pressable.dart:181) */
+@media (prefers-reduced-motion: reduce) { .ts-feed-card__header:active, .ts-feed-card__header.is-pressed, .ts-feed-card__header.is-long-press { transform: none; } }

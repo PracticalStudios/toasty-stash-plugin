@@ -1,0 +1,11 @@
+/* family: states (shared quiet line, src/ui/QuietLine.tsx: C-H08, C-H41, C-F08). Rules copied unchanged from the prototype's
+   components/states.css; moved here from home/hm-05.css so Home and the Feed use one place. */
+/* ---- a quiet line at the top of a list; it scrolls away with the list ---- */
+.ts-quiet-line { display: flex; align-items: center; gap: 0 var(--ts-space-2); min-height: var(--ts-button-h); padding: 0 var(--ts-gutter); font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-quiet-line__icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); flex: none; }
+/* 200 % text: the words wrap beside the action (the app's Row with an expanded text), the line grows downward, the action keeps its place at the end */
+.ts-quiet-line > span:not(.ts-quiet-line__icon) { flex: 1 1 0; min-width: 6ch; overflow-wrap: anywhere; padding-block: var(--ts-space-1); }
+.ts-quiet-line__action { flex: 0 1 auto; max-width: 50%; min-width: var(--ts-touch); min-height: var(--ts-button-h); margin-inline-start: auto; }
+.ts-quiet-line.is-hidden { display: none; }
+/* keeps its room while hidden, then collapses (C-H08) */
+.ts-quiet-line.is-held { visibility: hidden; }

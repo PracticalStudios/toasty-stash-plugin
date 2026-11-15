@@ -1,0 +1,18 @@
+/* UI-14: the centered dialog (C-Y21, C-Y27), copied from prototype/components/sheet.css (block ts-dialog) unchanged. The shared fill rule (.ts-sheet, .ts-dialog) and the scrim are in ui-04.css. One local extra at the end: .ts-dialog__content (a body that is not a plain text line: a field, say, takes no text color and no bottom margin of its own; the prototype's name dialog has none). */
+.ts-dialog { position: fixed; z-index: var(--ts-z-window); top: 50%; left: 50%; width: min(400px /* typed: the dialog is 400 dp wide; no token */, calc(100% - 2 * var(--ts-space-5))); max-height: calc(100% - 2 * var(--ts-space-5)); overflow-y: auto; padding: var(--ts-space-5); border-radius: var(--ts-radius-lg); background: var(--ts-raised); color: var(--ts-text);
+  box-shadow: var(--ts-shadow-window); transform: translate(-50%, -50%) scale(0.96); opacity: 0; visibility: hidden;
+  /* M-011 / M-012: the dialog fades and scales 0.96 to 1 in 180 ms (StashWindowLook.fade, stash_windows.dart:61; the written spec says 360 ms but the code wins), in on the
+     sheet curve, out on easeOut flipped (this closed state carries --ts-ease-out). The close timer of Dialog.tsx reads this transition's duration, so the two
+     cannot drift; the scrim of the dialog (ts-scrim--dialog) uses the same time (a dialog's barrier fades with its route). Token wanted: --ts-dur-dialog 180 ms. */
+  --ts-dialog-dur: 180ms;
+  transition: transform var(--ts-dialog-dur) var(--ts-ease-out), opacity var(--ts-dialog-dur) var(--ts-ease-out), visibility 0s var(--ts-dialog-dur); }
+.ts-dialog.is-open { transform: translate(-50%, -50%); opacity: 1; visibility: visible; transition-delay: 0s; transition-timing-function: var(--ts-ease-sheet); }
+.ts-scrim.ts-scrim--dialog { --ts-dialog-dur: 180ms; transition-duration: var(--ts-dialog-dur); }
+/* reduced motion: the app's dialog route has no duration (still): it appears and goes at once; the close timer reads 0 */
+@media (prefers-reduced-motion: reduce) { .ts-dialog { --ts-dialog-dur: 0ms; transition: none; } .ts-scrim.ts-scrim--dialog { --ts-dialog-dur: 0ms; } }
+.ts-dialog__title { margin: 0 0 var(--ts-space-2); font: var(--ts-title-lg); overflow-wrap: anywhere; }
+.ts-dialog__body { margin: 0 0 var(--ts-space-4); font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-dialog__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--ts-space-2); margin-top: var(--ts-space-5); }
+.ts-dialog__content { margin: 0; }
+/* local extra (UI-14 review 3, B8): a word with no break point wraps inside the box instead of scrolling it sideways. */
+.ts-dialog__body, .ts-dialog__content { overflow-wrap: anywhere; }

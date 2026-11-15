@@ -1,0 +1,26 @@
+/* SH-04: the search field's static form in the strip (the slot SR-02 fills), copied from prototype components/search.css:
+   only the field, its icon, input, "/" hint and clear button. The panel and the rows are not here (not built). */
+.ts-search { position: relative; width: 100%; }
+.ts-search__field { display: flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-button-h); padding: 0 2px 0 var(--ts-space-4); border: 0 /* the app's pill has no border (search_screen.dart _SearchPill) */; border-radius: var(--ts-radius-pill); background: var(--ts-fill) /* the app's p.fill */; color: var(--ts-text); cursor: text;
+  transition: border-color var(--ts-dur-micro), background-color var(--ts-dur-micro); min-width: 0; }
+.ts-search__input { flex: 1; min-width: 0; height: 100%; padding: var(--ts-space-2) 0; border: 0; outline: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); }
+.ts-search__input::placeholder { color: var(--ts-text-muted); opacity: 1; }
+.ts-search__input:focus-visible { outline: 0; }
+.ts-search__input::-webkit-search-cancel-button { display: none; }
+.ts-search__clear { flex: none; width: var(--ts-button-h-sm); height: var(--ts-button-h-sm); border-radius: 50%; visibility: hidden; }
+.ts-search.is-typed .ts-search__clear { visibility: visible; }
+.ts-search__key { flex: none; margin-inline-end: var(--ts-space-3); padding: 1px var(--ts-space-2); border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-sm); color: var(--ts-text-tertiary); font: var(--ts-label-md); }
+.ts-search.is-typed .ts-search__key, .ts-search.is-focused .ts-search__key, .ts-search__field:focus-within .ts-search__key { display: none; }
+@media (hover: hover) { .ts-search__field:hover { background-color: var(--ts-fill-strong); } }
+.ts-search__field.is-hover { background-color: var(--ts-fill-strong); }
+/* focus: the keyboard needs a visible mark on a desktop page (the app's pill has none); the fill stays */
+.ts-search__field:focus-within, .ts-search.is-focused .ts-search__field { outline: 2px solid var(--ts-accent); }
+/* S7: the selected text stays readable in every look (the default grey selection hid dark text on the dark pill) */
+/* U7: as the app (Flutter's default selection): the accent at 40 % over the unchanged text color; measured 5.02:1 (dark) and 8.75:1 (light) over the pill's fill */
+.ts-search__input::selection { background: color-mix(in srgb, var(--ts-accent) 40%, transparent); color: inherit; }
+/* the clear X is the app's muted, small icon button (search_screen.dart: StashIconButton muted, small) */
+.ts-search__clear { color: var(--ts-text-muted); }
+.ts-search__clear .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
+
+/* SH-INT: Bootstrap (Stash's page) gives every label a bottom margin of .5rem; the field is a label. */
+.ts-search__field { margin: 0; }

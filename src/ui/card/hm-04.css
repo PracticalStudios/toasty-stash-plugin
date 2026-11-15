@@ -1,0 +1,58 @@
+/* HM-04 (C-H17 scene and gallery card, C-H16 card grid, C-H18 Photo sets shelf, C-H19 shelf tile). Rules copied from the */
+/* prototype components/card.css, unchanged in substance. The performer line and avatar (C-H20, C-H17 circle) are UI-07 rules: not copied here. */
+.ts-thumb__studio { position: absolute; top: var(--ts-media-overlay-inset); inset-inline-end: var(--ts-media-overlay-inset); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-body-md); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-130); letter-spacing: var(--ts-tracking-thumb); color: color-mix(in srgb, var(--ts-media-ink) 75%, transparent); /* owner 2026-11-14: no box behind text over a picture; the app's media-ink at the label opacity plus its shadow */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); }
+.ts-thumb__specs { position: absolute; bottom: var(--ts-media-overlay-bottom); inset-inline-end: var(--ts-media-overlay-inset); font: var(--ts-body-md); line-height: var(--ts-leading-130); color: var(--ts-media-ink); /* owner 2026-11-14: no box */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); font-variant-numeric: tabular-nums; transition: opacity var(--ts-dur-specs-fade); }
+.ts-thumb__specs > b { font-weight: var(--ts-weight-bold); letter-spacing: var(--ts-tracking-thumb); }
+.ts-thumb__badge { position: absolute; top: var(--ts-space-2); inset-inline-start: var(--ts-space-2); display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-1); min-height: var(--ts-badge-h); min-width: var(--ts-badge-h); box-sizing: border-box; padding: 0 var(--ts-space-1); border-radius: var(--ts-radius-sm); background: var(--ts-media-pill); color: var(--ts-media-ink); font: var(--ts-label-sm); font-variant-numeric: tabular-nums; /* the app's MediaBadge (badges.dart): the count badge keeps the app's pill (coordinator 2026-11-14); not a text label */ }
+.ts-thumb__badge .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+.ts-card { display: flex; flex-direction: column; min-width: 0; position: relative; color: var(--ts-text); }
+.ts-card__media { display: block; border-radius: var(--ts-radius-thumb); text-decoration: none; color: inherit; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); }
+.ts-card__meta { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2) var(--ts-space-2); min-width: 0; }
+.ts-card__avatar { display: flex; flex: none; margin-top: var(--ts-space-1); } /* HM-04: the circle is UI-07's Avatar inside this box (the prototype puts the class on the circle itself) */
+.ts-card__text { flex: 1; min-width: 0; text-decoration: none; color: inherit; border-radius: var(--ts-radius-sm); }
+.ts-card__title { margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-140); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ts-card__line { display: flex; gap: var(--ts-space-2); margin: var(--ts-space-1) 0 0; font: var(--ts-body-md); color: var(--ts-text-muted); min-width: 0; }
+.ts-card__line > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-card__extra { flex: none; }
+.ts-card__more { flex: none; margin: calc(-1 * var(--ts-space-1)) calc(-1 * var(--ts-space-1)) 0 0; }
+@media (hover: hover) { .ts-card:hover .ts-thumb > img { filter: brightness(1.08); } .ts-card__text:hover .ts-card__title { text-decoration: underline; } }
+.ts-card.is-hover .ts-thumb > img { filter: brightness(1.08); }
+.ts-card.is-hover .ts-card__title { text-decoration: underline; }
+.ts-card__media:active, .ts-card.is-pressed .ts-card__media { transform: scale(var(--ts-press-scale-card)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); /* pressable.dart:181-190: 90 ms easeOut in, release springPop */ }
+.ts-card.is-pressed .ts-thumb, .ts-card__media:active .ts-thumb { box-shadow: 0 0 0 var(--ts-space-2) var(--ts-card-hover); }
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(var(--ts-grid-min-card), 100%), calc((100% - (var(--ts-grid-max-cols) - 1) * var(--ts-card-gap)) / var(--ts-grid-max-cols))), 1fr)); /* at most --ts-grid-max-cols columns: a wide window gets bigger cards, not more of them */ gap: var(--ts-card-gap); padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-4); align-items: start; }
+.ts-shelf { display: flex; gap: var(--ts-space-3); overflow-x: auto; scrollbar-width: none; padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-4); scroll-snap-type: x proximity; scroll-padding-inline: var(--ts-gutter); }
+.ts-shelf::-webkit-scrollbar { display: none; }
+.ts-shelf > * { flex: 0 0 148px /* typed: the Photo sets cover is 148 dp wide (C-H18); no token */; scroll-snap-align: start; }
+/* HM-polish1: the prototype's card.css line 62, missing from this copy: from 600 px the shelf has the roomy gutter and 166 px covers */
+@media (min-width: 600px) { .ts-shelf { gap: var(--ts-space-3); padding-inline: var(--ts-gutter-roomy); scroll-padding-inline: var(--ts-gutter-roomy); } .ts-shelf > * { flex-basis: 166px /* typed: the Photo sets cover is 166 dp wide from 600 px (C-H18); no token */; } }
+.ts-tile { display: flex; flex-direction: column; min-width: 0; color: var(--ts-text); }
+.ts-tile__media { display: block; border-radius: var(--ts-radius-thumb); text-decoration: none; color: inherit; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); /* shelf_tile.dart passes no releaseDuration: the default 180 ms (durPressReleaseTile 260 is Browse's and Saved's tiles) */ }
+.ts-tile__meta { display: flex; align-items: flex-start; gap: 2px; padding-top: var(--ts-space-2); min-width: 0; }
+.ts-tile__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-sm); line-height: var(--ts-leading-135); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-decoration: none; color: inherit; }
+.ts-tile__more { flex: none; margin: calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-2)) 0; }
+.ts-tile__line { margin-top: 2px; }
+@media (hover: hover) { .ts-tile:hover .ts-thumb > img { filter: brightness(1.08); } }
+.ts-tile.is-hover .ts-thumb > img { filter: brightness(1.08); }
+.ts-tile__media:active, .ts-tile.is-pressed .ts-tile__media { transform: scale(var(--ts-press-scale-card)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); }
+/* HM-04 addition: the thumbnail's overlays (studio, specs, badge, progress) sit in the link, so the link is the box they measure from. */
+.ts-card__media, .ts-tile__media { position: relative; }
+
+/* HM-04 additions (not in the prototype, which draws links only): the title and the text block are a button when the caller gives no
+   `href` (src/ui/Pressable.tsx draws a native button then); a native button brings its own grey fill, border, centered text and
+   font, so it is reset to look as the prototype's link does. */
+button.ts-card__text, button.ts-tile__title { appearance: none; background: none; border: 0; padding: 0; margin: 0; font: inherit; text-align: start; color: inherit; cursor: pointer; }
+button.ts-card__text { display: block; }
+button.ts-tile__title { font: var(--ts-title-sm); line-height: var(--ts-leading-135); }
+/* HM-04 addition: the frame of the shelf; its edge buttons (C-W15, EdgeScroller) sit level with the middle of the covers, not of the whole tile (typed: 148 px cover x 1.5 / 2 = 111 px, plus the row's top padding). */
+.ts-shelf-frame { position: relative; min-width: 0; }
+.ts-shelf-frame .ts-scroller { --ts-scroller-y: calc(var(--ts-space-2) + 111px); }
+/* the shelf's list items are the row's flex children (role="listitem" wrappers); a tile fills its wrapper */
+.ts-shelf > [role="listitem"] > .ts-tile { height: 100%; }
+/* Home's For you card rows: the windowed list draws one grid per row, so the row carries the page gutter only (16 px; 24 px from 600 px) and no top or bottom padding, as the prototype's grid does for its inner cards. The first row's 8 px top gap is the list's. */
+.ts-grid.ts-grid--foryou { padding: 0 var(--ts-gutter); }
+@media (min-width: 600px) { .ts-grid.ts-grid--foryou { padding-inline: var(--ts-gutter-roomy); } }
+.ts-home-switcher__list > .ts-vlist { margin-top: var(--ts-space-2); } /* only For you's list sits straight in the switcher; the row lists sit in .ts-home-list__body, which has its own 8 px */
+
+/* reduced motion: the app turns the press scale off (pressable.dart:181) */
+@media (prefers-reduced-motion: reduce) { .ts-card__media, .ts-tile__media { transition: none; } .ts-card__media:active, .ts-card.is-pressed .ts-card__media, .ts-tile__media:active, .ts-tile.is-pressed .ts-tile__media { transform: none; } }

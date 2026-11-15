@@ -1,0 +1,4 @@
+/* UI-14: the compact form of the dialog (the prop `compact`; C-F113), copied from prototype/components/feed-saved.css unchanged (the compact rules only: the raised form is not a prop). */
+.ts-fsv-dialog--compact.ts-dialog { padding: var(--ts-space-4); }
+.ts-fsv-dialog--compact.ts-dialog.is-open { top: var(--ts-space-4); transform: translate(-50%, 0); }
+.ts-fsv-dialog--compact.ts-dialog { width: calc(100% - 80px /* typed: C-F113 compact dialog insets 40 dp from each screen edge (80 dp in all); no token */); }

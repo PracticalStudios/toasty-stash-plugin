@@ -1,0 +1,8 @@
+/* family: like; blocks: ts-meh (C-F26, Not for me). Copied from the prototype's components/like.css, the ts-meh parts of its lines 7-8, 10, 13, 18 and 20 only (the ts-like and ts-save rules belong to UI-07 and the Save piece). The pop uses the keyframes ts-like-pop of src/ui/like/ui-07.css. */
+.ts-meh__on { display: none; }
+.ts-meh[aria-pressed="true"] .ts-meh__off { display: none; }
+.ts-meh[aria-pressed="true"] .ts-meh__on { display: inline-block; }
+.ts-meh { color: var(--ts-text-muted); }
+.ts-meh[aria-pressed="true"] { color: var(--ts-queued); }
+.ts-meh.is-popping .ts-icon { animation: ts-like-pop var(--ts-dur-like-pop) var(--ts-spring-pop); }
+@media (prefers-reduced-motion: reduce) { .ts-meh.is-popping .ts-icon { animation: none; } }

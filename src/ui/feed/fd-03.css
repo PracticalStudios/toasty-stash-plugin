@@ -1,0 +1,32 @@
+/* family: feed; FD-03: the Feed's list container (C-F09), columns (C-F10), card frame (C-F11) and the back-to-top holder (C-F35).
+   Rules of the prototype's components/feed.css (lines "list" and "back-to-top holder"), same class names and tokens. The prototype
+   draws the list whole as flex columns; here the windowed list (src/ui/card/ui-11.css) places the cards, so the column rules become
+   the list's gap tokens and the width of its box. */
+.ts-feed-list { container: ts-feed / inline-size; --ts-vlist-gap: var(--ts-feed-card-gap); --ts-vlist-col-gap: var(--ts-feed-card-gap); }
+.ts-feed-list__cols { padding: var(--ts-space-4) var(--ts-gutter) var(--ts-space-5); }
+@container ts-feed (min-width: 600px) { .ts-feed-list__cols { padding-inline: var(--ts-gutter-roomy); } }
+/* one column: a card at most 760 wide, centered; two columns: each at most 760, the pair centered (feed_root_screen.dart:73-93) */
+.ts-feed-list__inner { margin-inline: auto; max-width: var(--ts-feed-card-max); }
+.ts-feed-list--two .ts-feed-list__inner { max-width: calc(2 * var(--ts-feed-card-max) + var(--ts-feed-card-gap)); }
+.ts-feed-list.is-reloading .ts-feed-list__cols { opacity: 0.4; }
+/* the frame (C-F11): the card's box in its column; the gap below it is the list's row gap */
+.ts-feed-frame { width: 100%; min-width: 0; }
+
+/* ---- back-to-top holder (C-F35): fixed over the bottom-end corner, clear of the bottom bar ---- */
+.ts-feed-fab { position: fixed; z-index: var(--ts-z-bars); inset-inline-end: 0; bottom: var(--ts-shell-bottom, 0px); width: 80px /* typed: C-F35, 80 dp holder; no app token */; height: 80px /* typed: C-F35, 80 dp holder; no app token */; pointer-events: none; visibility: hidden; transition: visibility 0s linear var(--ts-dur-micro); /* hidden after the 160 ms scale-out (M-088) */ }
+.ts-feed-fab.is-on { visibility: visible; transition-delay: 0s; }
+.ts-feed-fab .ts-icon-btn { pointer-events: auto; }
+/* the kit's "float" variant positions and scales the button; the prototype's button is also the filled one (.ts-icon-btn--filled), which
+   the kit's IconButton cannot combine with "float": the same filled rules, here, on the holder's button */
+/* DL-15 (reopened by the review F4 and the look guideline): the app's button is a filled circle (feed_root_screen.dart:599-606, StashIconButtonVariant.filled: primary fill, on-primary glyph, the raised shadow). On a desktop only its size and
+   place change: 40 px, 24 px from the bottom and end edges. The shape and colors stay the app's. */
+.ts-feed-fab .ts-icon-btn--float { inset-inline-end: var(--ts-space-5); bottom: var(--ts-space-5); width: 40px; height: 40px; background: var(--ts-primary-fill); color: var(--ts-on-primary-fill); border: 0; border-radius: 50%; box-shadow: var(--ts-shadow-raised); }
+@media (hover: hover) { .ts-feed-fab .ts-icon-btn--float:hover { background-color: var(--ts-primary-fill); background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); } }
+.ts-feed-fab .ts-icon-btn--float:active { background-color: var(--ts-primary-fill); }
+/* M-088: AnimatedScale only: 0 to 1 over durMicro (160 ms), springPop in, easeOut out; no opacity change (feed_root_screen.dart:594-599). The kit's float rule (ui-01.css) fades over 220 ms; this holder's rule is the more specific one. */
+.ts-feed-fab .ts-icon-btn--float { opacity: 1; transition: transform var(--ts-dur-micro) var(--ts-ease-out); }
+.ts-feed-fab .ts-icon-btn--float.is-shown { transition-timing-function: var(--ts-spring-pop); }
+@media (prefers-reduced-motion: reduce) { .ts-feed-fab, .ts-feed-fab .ts-icon-btn--float { transition: none; } }
+/* the space of a list with nothing to draw (empty, reloading, error, offline): the state sits in the middle of it */
+.ts-feed-list__empty { display: grid; place-items: center; min-height: var(--ts-measure-empty-tall); }
+/* DL-15: the button has a tooltip with its name at its start side (inside the window: the button is 24 px from the end edge) */

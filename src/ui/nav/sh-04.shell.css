@@ -1,0 +1,70 @@
+/* SH-04 (top strip): family nav; rules of the strip (C-N06), logo lockup (C-N08), other plugins' entries (C-N11) and the
+   spinning gear (C-N10), copied from .planning/plugin/prototype/components/nav.css with the same class names and tokens.
+   Differences, all on purpose: the strip is fixed under Stash's own bar when that stays (top: var(--toasty-top-offset)) and sets
+   --toasty-strip-h for the mount; it is drawn only while body.toasty-active is on (the mount's rule hides .toasty-shell otherwise).
+   Loads on every Stash page, so it holds only these rules. */
+body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-nav-top-min, 3rem)); }
+.ts-strip { --ts-shell-top: max(var(--ts-header-h), var(--ts-nav-top-min)); display: grid; position: fixed; top: var(--toasty-top-offset, 0px); left: 0; right: 0; z-index: calc(var(--ts-z-nav) + 1);
+  grid-template-columns: minmax(max-content, 1fr) minmax(20em /* typed: FIELD_MIN_EM (TopStrip.tsx), the field never gets narrower in the wide form; the strip switches to the narrow form first */, 640px /* typed: the search field is 640 dp wide on desktop; no token */) minmax(max-content, 1fr);
+  align-items: center; gap: var(--ts-space-4); min-height: var(--ts-shell-top); box-sizing: border-box; padding: 0 var(--ts-space-3); background: var(--ts-wall); color: var(--ts-text); }
+.ts-strip__start { display: flex; align-items: center; gap: var(--ts-space-1); min-width: 0; }
+.ts-strip__middle { min-width: 0; }
+.ts-strip__end { display: flex; align-items: center; justify-content: flex-end; gap: 2px; min-width: 0; }
+.ts-strip__plugins { display: flex; align-items: center; gap: 2px; }
+.ts-strip__plugins:empty { display: none; }
+
+/* logo lockup (C-N08): the mark, or the mark with the name; a click goes to Home */
+.ts-logo { display: inline-flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-button-h); padding: 0 var(--ts-space-2); border-radius: var(--ts-radius-md); color: var(--ts-text); text-decoration: none; transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
+.ts-logo__mark { display: block; height: var(--ts-icon-sm); width: auto; flex: none; }
+.ts-logo__name { font: var(--ts-title-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-120); letter-spacing: var(--ts-tracking-logo); white-space: nowrap; }
+@media (hover: hover) { .ts-logo:hover { background-color: var(--ts-hover-layer); } }
+.ts-logo.is-hover { background-color: var(--ts-hover-layer); }
+.ts-logo:active, .ts-logo.is-pressed { transform: scale(var(--ts-press-scale)); background-color: var(--ts-press-layer); }
+
+/* settings gear: spins while Stash's job queue is not empty (Stash's own indicator). Stash's own icon is an svg, ours in the gallery a mask span. */
+.ts-strip .ts-icon-btn.is-busy .ts-icon, .ts-strip .ts-icon-btn.is-busy svg { animation: ts-btn-spin var(--ts-dur-spinner) linear infinite; }
+/* Reduced motion: it stands still (the app's spinner does, spinner.dart:46); the busy state stays in the button's own markup. */
+@media (prefers-reduced-motion: reduce) { .ts-strip .ts-icon-btn.is-busy .ts-icon, .ts-strip .ts-icon-btn.is-busy svg { animation: none; } }
+.ts-strip .ts-icon-btn svg { width: var(--ts-icon-md); height: var(--ts-icon-md); }
+
+/* strip, narrow form (class is-narrow, set by TopStrip.tsx when the field would get under 20 em): logo mark only; the search field becomes an icon button that opens the field across the strip */
+.ts-strip__find, .ts-strip .ts-search__back { display: none; }
+.ts-strip.is-narrow { grid-template-columns: max-content minmax(0, 1fr) max-content; gap: var(--ts-space-2); }
+.ts-strip.is-narrow .ts-logo__name { display: none; }
+.ts-strip.is-narrow .ts-strip__middle { display: flex; justify-content: flex-end; }
+.ts-strip.is-narrow .ts-strip__find { display: inline-flex; }
+.ts-strip.is-narrow .ts-search { display: none; }
+.ts-strip.is-narrow.is-searching { grid-template-columns: minmax(0, 1fr); }
+.ts-strip.is-narrow.is-searching .ts-strip__start, .ts-strip.is-narrow.is-searching .ts-strip__end, .ts-strip.is-narrow.is-searching .ts-strip__find { display: none; }
+.ts-strip.is-narrow.is-searching .ts-strip__middle { display: block; }
+.ts-strip.is-narrow.is-searching .ts-search { display: flex; align-items: center; gap: var(--ts-space-1); }
+.ts-strip.is-narrow.is-searching .ts-search__back { display: inline-flex; flex: none; }
+.ts-strip.is-narrow.is-searching .ts-search__field { flex: 1 1 0; min-width: 0; }
+
+.ts-strip__middle { display: flex; justify-content: flex-end; }
+.ts-strip.is-narrow .ts-strip__find { display: inline-flex; }
+.ts-strip.is-narrow .ts-search { display: none; }
+.ts-strip.is-narrow.is-searching { grid-template-columns: minmax(0, 1fr); }
+.ts-strip.is-narrow.is-searching .ts-strip__start, .ts-strip.is-narrow.is-searching .ts-strip__end, .ts-strip.is-narrow.is-searching .ts-strip__find { display: none; }
+.ts-strip.is-narrow.is-searching .ts-strip__middle { display: block; }
+.ts-strip.is-narrow.is-searching .ts-search { display: flex; align-items: center; gap: var(--ts-space-1); }
+.ts-strip.is-narrow.is-searching .ts-search__back { display: inline-flex; flex: none; }
+.ts-strip.is-narrow.is-searching .ts-search__field { flex: 1 1 0; min-width: 0; }
+
+.ts-strip__middle { display: flex; align-items: center; }
+
+/* strip, folded form (class is-folded, set by TopStrip.tsx on Stash's own pages when the strip is not narrow): the search is the magnifier at the end of the middle,
+   beside New and the gear (the app's whole-library search is a magnifier at the end of the header); a press opens the field in place (is-searching), at most 30 em, growing
+   to the left. Stash's own box is never touched. */
+.ts-strip.is-folded { grid-template-columns: max-content minmax(0, 1fr) max-content; }
+.ts-strip.is-folded .ts-strip__find { display: inline-flex; }
+.ts-strip.is-folded .ts-search { display: none; }
+.ts-strip.is-folded.is-searching .ts-strip__find { display: none; }
+.ts-strip.is-folded.is-searching .ts-search { display: block; width: min(100%, 30rem); transform-origin: right center; animation: ts-search-unfold var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+@keyframes ts-search-unfold { from { opacity: 0; transform: scaleX(0.6); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ts-strip.is-folded.is-searching .ts-search { animation: none; } }
+
+/* SH-INT: Stash's list pages stick the filter sidebar's toggle button 7 px below Stash's own bar (48.75 px, fixed in px), and on a phone-width
+   window (below 576 px) Stash moves its bar to the bottom and sticks the button at 7 px from the top. With our strip on top (48 px, or 96 px at
+   200 % text) the button slid under the strip (measured: top 65 px under a 96 px strip; top 7 px at 440 px). It now sticks 7 px below our strip. */
+body.toasty-active .sidebar-toggle-button { top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + 7px); }

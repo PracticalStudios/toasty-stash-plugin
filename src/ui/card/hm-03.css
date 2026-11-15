@@ -1,0 +1,10 @@
+/* family: card (HM-03); blocks: ts-counter (C-H30). Copied from the prototype's components/card.css, unchanged in substance; the last line
+   is HM-03's addition (the sort value that ends a row card's line). */
+/* ---- position counter: "40 / 10,000" while a row list scrolls ---- */
+.ts-counter { position: fixed; z-index: var(--ts-z-bars); bottom: calc(var(--ts-space-4) + var(--ts-shell-bottom, 0px)); left: 50%; transform: translateX(-50%); padding: var(--ts-space-1) var(--ts-space-3); border-radius: var(--ts-radius-pill); background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface);
+  font: var(--ts-label-lg); font-variant-numeric: tabular-nums; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-fade); }
+.ts-counter.is-shown { opacity: 0.94; }
+@media (prefers-reduced-motion: reduce) { .ts-counter { transition: none; } }
+
+/* HM-03 addition: the sort value after the names ("Added 2026-09-12") shrinks only after the names are gone. */
+.ts-card__value { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

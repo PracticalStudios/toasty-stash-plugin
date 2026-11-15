@@ -1,0 +1,1042 @@
+/**
+ * FD-14: the Feed screen, thin version (PLAN row FD-14). Glue only: the Feed logic (FD-01 controller.ts), the toolbar
+ * (FD-02), the list (FD-03), the scene card's text parts (FD-04) and media frame (FD-05), the previews (FD-06 on the
+ * PL-02 pool and the PL-03 sound state), the gallery card (FD-07 / FD-08), the info sheet (FD-09), the sort and settings
+ * sheets (FD-10), the state looks (FD-12) and the card actions (FD-13), joined on the per-page-load objects of
+ * src/shell/screenServices.ts (the data layer, store, likes, library copy, For you service and the one toast host).
+ *
+ * Kept for the page load (as Home): the controller (its list and place), the preview pool and the sound state, the gallery
+ * caches and the card actions. The list's place on Back is kept by the windowed list itself (createListRestore, id
+ * "feed:<sort>|<mode>"); the controller's own saved place (FeedPlace) serves a reload.
+ *
+ * Not in the thin version (later pieces; their props stay unset): the filter window and saved filters (FD-11, FD-14L: the
+ * filter button only logs), the Never show window (FY-06: its menu row is left out), the full-screen pager (IN-01: a click
+ * on a video opens the watch page for now, through the one seam src/home/itemOpen.ts feedVideoTarget), the Refresh button (IN-04). "Save to" is on hold.
+ *
+ * Adapters (a piece lacks something; the smallest stand-in, listed in the hand-back):
+ *  - GalleryLightbox: the opener of Stash's lightbox, a copy of src/home/index.tsx's (not exported there).
+ *  - The gallery card's reactions bar (C-F25) is drawn here from FD-04's NotForMeButton and the kit's LikeButton (FD-04
+ *    exports only the whole footer row, which the gallery card draws itself).
+ *  - The info sheet's rows (labels and formats from FD-09) are built here: no piece builds them.
+ *  - The sound state (PL-03) is made here for the Feed's previews (muted at start, volume saved through setPlayback).
+ *  - A page is shown up to its first gallery that is not prepared yet (prepareFeedGalleriesWithin, at most 2.5 s), so a
+ *    gallery card has its final box on its first draw (FD-08's note).
+ */
+import * as React from "react";
+import { useHistory } from "react-router-dom";
+import type { FeedItem, ItemKey } from "../core/api";
+import { isConnectivityError } from "../core/errors";
+import { ForYouLearning, learningOf } from "../engine/api";
+import type { FeedFilterMode } from "../engine/api";
+import type { FoldSurface } from "../foryou/api";
+import { useNeverChooser } from "../foryou/NeverPicker";
+import type { ChooseNever } from "../foryou/NeverPicker";
+import { createPreviewPool } from "../player/pool";
+import { bindUserGesture, createSoundState } from "../player/sound";
+import type { PreviewPool, SoundState } from "../player/api";
+import { feedVideoTarget, stashHref } from "../home/itemOpen";
+import { noteFeedPagerOpened, PAGER_FROM_FEED_STATE, PAGER_FROM_POINT_STATE, registerFeedPagerSource, takeFeedFocusBack } from "./pagerBridge";
+import type { FeedPagerSource } from "./pagerBridge";
+import { WATCH_POSTER_STATE } from "../watch/address";
+import { feedSortValue } from "./sortValue";
+import { withOpenInNewTab } from "../ui/cardMenus";
+import { Menu } from "../ui/Menu";
+import { LikeButton } from "../ui/LikeButton";
+import { Fold } from "../ui/Fold";
+import type { InfoSheetProps, LinkChipsProps, ListEndProps, MenuItemSpec, PressInfo } from "../ui/props";
+import { resolveText, text } from "../ui/text";
+import { ensureScreensStylesheet, screenServices } from "../shell/screenServices";
+import type { ScreenServices } from "../shell/screenServices";
+import { ScreenToast } from "../shell/ScreenToast";
+import { ScreenFrame } from "../shell/ScreenFrame";
+import { TOASTY_ROUTES } from "../shell/routeTable";
+import type { FeedController, FeedViewState } from "./api";
+import { FEED_SORTS } from "./api";
+import { createFeedController, feedViewSort } from "./controller";
+import { createFeedActions, feedCardMenu, feedFoldStateOf } from "./actions";
+import type { FeedActions } from "./api";
+import { useFeedPreviews } from "./previews";
+import { FeedList, FeedListHold, createFeedCardElements, feedCardWidth, useFeedColumns } from "./FeedList";
+import type { FeedCardElements, FeedCardSlotContext } from "./FeedList";
+import { FeedToolbar } from "./Toolbar";
+import { keepFocusClear } from "../ui/keepFocusClear";
+import { FeedBuildBanner, FeedEmptyBlock, FeedErrorBlock, FeedFirstLoadSkeleton, FeedOfflineBlock } from "./FeedStates";
+import { SceneCard } from "./SceneCard";
+import { CardHeaderRow, NotForMeButton } from "./CardParts";
+import type { SceneHeaderProps } from "./CardParts";
+import { SceneMedia, sceneMediaState } from "./SceneMedia";
+import { GalleryCard, useGalleryPictures } from "./GalleryCard";
+import {
+  createCollageCache, createPreparedGalleries, galleryFrameHeight, prepGalleryOf, prepareFeedGalleriesWithin,
+} from "./galleryPrep";
+import type { CollageCache, PrepGallery, PreparedGalleries, ReadGalleryImages } from "./galleryPrep";
+import { effectiveBatchSize, feedGridSizes, resolvedGridSize } from "./albumLayout";
+import type { WindowSize } from "./api";
+import { InfoSheet } from "./InfoSheet";
+import { SortSheet } from "./SortSheet";
+import { FeedSettingsSheet } from "./SettingsSheet";
+import { formatBitrate, formatBytes, formatDimensions, formatDurationLong, formatFps, formatModified } from "./infoFormat";
+import type { InfoWording } from "./infoFormat";
+import { shellOverlayHistory } from "../shell/Drawer";
+import { createNameSource } from "../filters/names";
+import type { NameKind } from "../filters/api";
+import type { NameSearch } from "../ui/props";
+import { FeedFilterWindow } from "./filter/Window";
+import { FeedSavedFilters } from "./filter/SavedFilters";
+import { feedSavedServer } from "./filter/savedHost";
+import { initialPanelState, panelReducer } from "../filters/ui/panelState";
+import { feedEditorOf, valueTextOf } from "../filters/ui/editors";
+import { feedNamesPicker } from "../filters/ui/IdPicker";
+import { feedFiltersBadgeCount, feedFiltersConstrained } from "./api";
+
+// =====================================================================================================================
+// The page-load state of the Feed
+// =====================================================================================================================
+
+interface FeedSession {
+  readonly services: ScreenServices;
+  readonly controller: FeedController;
+  readonly actions: FeedActions;
+  readonly sound: SoundState;
+  readonly pool: PreviewPool;
+  readonly elements: FeedCardElements;
+  readonly prepared: PreparedGalleries;
+  readonly collages: CollageCache;
+  readonly readImages: ReadGalleryImages;
+  /** Gallery keys whose preparation ended (or timed out): shown from now on. */
+  readonly admitted: Set<ItemKey>;
+  /** Gallery keys being prepared. */
+  readonly preparing: Set<ItemKey>;
+  /** Bound by the mounted screen (the router and the info sheet live in it). */
+  nav: { navigate: (href: string) => void; showInfo: (item: FeedItem) => void };
+  /** Bound by the mounted screen (the Never show picker lives in it). */
+  chooseNever: ChooseNever;
+  started: boolean;
+}
+
+let session: FeedSession | null = null;
+
+ensureScreensStylesheet();
+
+function feedSession(): FeedSession {
+  if (session !== null) return session;
+  const s = screenServices();
+  const controller = createFeedController({
+    platform: s.platform, online: s.online, stash: s.stash, backend: s.backend, index: s.index, store: s.store,
+    likes: s.likes, forYou: s.forYou, feedback: s.feedback, folds: s.folds,
+  });
+  const nav = {
+    navigate: (href: string): void => window.location.assign(href),
+    showInfo: (_item: FeedItem): void => s.platform.log.warn("[toasty] feed: no Info sheet mounted"),
+  };
+  const sound = createSoundState({
+    platform: s.platform,
+    initial: { muted: true, volume: controller.view().settings.volume },
+    persist: (v) => controller.setPlayback({ volume: v.volume }),
+  });
+  bindUserGesture(document, sound);
+  const pool = createPreviewPool({ platform: s.platform, sound, createVideo: () => document.createElement("video") }, 3);
+  const created: FeedSession = {
+    services: s, controller, sound, pool,
+    actions: null as unknown as FeedActions,
+    elements: createFeedCardElements(),
+    prepared: createPreparedGalleries(),
+    collages: createCollageCache(),
+    readImages: (ids, n) => s.stash.galleryImages(ids, n),
+    admitted: new Set<ItemKey>(),
+    preparing: new Set<ItemKey>(),
+    nav,
+    chooseNever: () => Promise.resolve(null),
+    started: false,
+  };
+  (created as { actions: FeedActions }).actions = createFeedActions({
+    controller, likes: s.likes, feedback: s.feedback, folds: s.folds, platform: s.platform, toasts: s.toasts,
+    settings: s.forYouSettings,
+    chooseNever: (post, choices) => created.chooseNever(post, choices),
+    showInfo: (item) => created.nav.showInfo(item),
+    navigate: (href) => created.nav.navigate(href),
+  });
+  session = created;
+  registerFeedPagerSource(pagerSourceOf(created));
+  return session;
+}
+
+/** The Feed's list id for its saved place: the one definition (the screen and the pager both use it). */
+export function feedListIdOf(v: FeedViewState): string {
+  return "feed:" + feedViewSort(v) + "|" + v.settings.filterMode;
+}
+
+function pagerSourceOf(h: FeedSession): FeedPagerSource {
+  return {
+    controller: h.controller, actions: h.actions, restore: h.services.restore, forYou: h.services.forYou, listIdOf: feedListIdOf,
+    startOnce: () => { if (!h.started) { h.started = true; h.controller.start(); } },
+  };
+}
+
+/** The Feed's full-screen pager asks for the session on a direct load of its address (no Feed screen was shown yet). */
+export function feedPagerSource(): FeedPagerSource {
+  return pagerSourceOf(feedSession());
+}
+
+// =====================================================================================================================
+// Small helpers
+// =====================================================================================================================
+
+/** The router path of a link of Stash's page (links carry the page's base path; the router's paths do not). */
+function routerPath(href: string): string {
+  const u = new URL(href, document.baseURI);
+  const base = new URL(document.baseURI).pathname.replace(/\/$/, "");
+  const path = base && u.pathname.startsWith(base + "/") ? u.pathname.slice(base.length) : u.pathname;
+  return path + u.search + u.hash;
+}
+
+function titleOf(item: FeedItem): string {
+  if (item.scene !== null) {
+    const t = item.scene.title;
+    if (t !== null && t !== "") return t;
+    return item.scene.files.length > 0 ? item.scene.files[0].basename : item.post.title;
+  }
+  if (item.gallery !== null) {
+    const t = item.gallery.title;
+    if (t !== null && t !== "") return t;
+    if (item.gallery.files.length > 0) return item.gallery.files[0].basename;
+    return item.gallery.folder ? item.gallery.folder.path.split(/[\\/]/).pop() ?? item.post.title : item.post.title;
+  }
+  return item.post.title;
+}
+
+function hrefOfItem(item: FeedItem): string {
+  return stashHref(item.post.type === "scene" ? "scene" : "gallery", item.post.id);
+}
+
+/** Where a click on a VIDEO card leads, through the seam (home/itemOpen.ts feedVideoTarget); the card's picture is the poster. */
+function videoTargetOf(item: FeedItem): ReturnType<typeof feedVideoTarget> {
+  return feedVideoTarget(item.post.id, { poster: item.scene ? item.scene.paths.screenshot : item.post.screenshotUrl });
+}
+
+function endOf(v: FeedViewState, held: boolean): ListEndProps["state"] {
+  if (held || v.loadingMore) return "loadingMore";
+  if (v.moreFailure !== null) return isConnectivityError(v.moreFailure) ? "offline" : "moreFailed";
+  // A filtered Feed ends with "No more matches" (feed_states.dart:470, constrained ? feedEndFiltered : feedEnd).
+  if (v.exhausted) return feedFiltersConstrained(v.filters) ? "exhaustedFiltered" : "exhausted";
+  return "idle";
+}
+
+// =====================================================================================================================
+// Hooks
+// =====================================================================================================================
+
+function useView(c: FeedController): FeedViewState {
+  const [v, setV] = React.useState<FeedViewState>(() => c.view());
+  React.useEffect(() => {
+    setV(c.view());
+    return c.subscribe(setV);
+  }, [c]);
+  return v;
+}
+
+function useWindowSize(): WindowSize {
+  const read = (): WindowSize => ({ width: window.innerWidth, height: window.innerHeight });
+  const [size, setSize] = React.useState<WindowSize>(read);
+  React.useEffect(() => {
+    const on = (): void => setSize((s) => (s.width === window.innerWidth && s.height === window.innerHeight ? s : read()));
+    window.addEventListener("resize", on);
+    return () => window.removeEventListener("resize", on);
+  }, []);
+  return size;
+}
+
+/** The fixed top strip's height (the shell puts it in the body's top padding). */
+function topInsetPx(): number {
+  try {
+    return parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+// =====================================================================================================================
+// Opening a gallery: Stash's lightbox (copy of src/home/index.tsx's opener; see the file comment)
+// =====================================================================================================================
+
+type LightboxHook = (id: string, chapters?: ReadonlyArray<unknown>) => (index?: number) => void;
+
+function galleryLightboxHook(): LightboxHook | null {
+  try {
+    const hooks = (PluginApi as unknown as { hooks?: { useGalleryLightbox?: unknown } }).hooks;
+    return hooks && typeof hooks.useGalleryLightbox === "function" ? (hooks.useGalleryLightbox as LightboxHook) : null;
+  } catch {
+    return null;
+  }
+}
+
+function GalleryLightbox(props: { readonly id: string; readonly index: number; readonly hook: LightboxHook; readonly onFail: () => void }):
+  React.ReactElement | null {
+  const show = props.hook(props.id, []);
+  const opened = React.useRef(false);
+  React.useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    try {
+      show(props.index);
+    } catch (e) {
+      console.error("[toasty] Stash's lightbox did not open; the gallery's page is opened instead", e);
+      props.onFail();
+    }
+  }); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
+// =====================================================================================================================
+// Info sheet rows (FD-09's labels and formats; see the file comment)
+// =====================================================================================================================
+
+const WORDING: InfoWording = {
+  mbps: (value) => resolveText(text("sceneFileBitRateValue", { mbps: value })),
+  fps: (value) => resolveText(text("sceneFileFrameRateValue", { fps: value })),
+};
+
+interface InfoState {
+  readonly item: FeedItem;
+  readonly state: InfoSheetProps["state"];
+  readonly rows: InfoSheetProps["rows"];
+}
+
+function galleryInfoRows(item: FeedItem): InfoSheetProps["rows"] {
+  const g = item.gallery;
+  return [
+    { label: text("feedInfoPath"), value: g && g.folder ? g.folder.path : null },
+    { label: text("feedInfoImages"), value: g ? String(g.image_count) : item.post.imageCount !== null ? String(item.post.imageCount) : null },
+    { label: text("feedInfoSize"), value: null },
+    { label: text("feedInfoDate"), value: g && g.date ? g.date : null },
+    { label: text("feedInfoPhotographer"), value: g && g.photographer ? g.photographer : null },
+    { label: text("feedInfoModified"), value: g ? formatModified(new Date(g.updated_at)) : null },
+  ];
+}
+
+function chipsOf(item: FeedItem, onOpen: (kind: "studio" | "performer" | "tag", id: string) => void): LinkChipsProps {
+  const p = item.post;
+  return {
+    studio: p.studio ? { id: p.studio.id, name: p.studio.name } : null,
+    performers: p.performers.map((r) => ({ id: r.id, name: r.name })),
+    tags: p.tags.map((r) => ({ id: r.id, name: r.name })),
+    hrefOf: (kind, id) => stashHref(kind, id),
+    onOpen,
+  };
+}
+
+// =====================================================================================================================
+// Cards
+// =====================================================================================================================
+
+interface CardDeps {
+  readonly h: FeedSession;
+  readonly previews: ReturnType<typeof useFeedPreviews>;
+  readonly view: FeedViewState;
+  readonly win: WindowSize;
+  readonly gridSize: number;
+  readonly navigate: (href: string) => void;
+  /** Opens a video card's video (the seam's target: the watch page, with the card's picture as the poster). */
+  readonly openVideo: (item: FeedItem) => void;
+  readonly openMenu: (item: FeedItem, index: number, info: PressInfo, rightClick: boolean) => void;
+  readonly openGallery: (item: FeedItem, index: number) => void;
+}
+
+/** The share of the card's preview watched so far, for the like's strength (the app: tracker.watched(key),
+ *  feed_controller.dart:762 / feed_controller_actions.dart:327; scenes only, null for a gallery). */
+function watchedOf(h: FeedSession, item: FeedItem): number | null {
+  if (item.post.type !== "scene") return null;
+  const c = h.controller as FeedController & { watchedFraction?: (key: ItemKey) => number | null };
+  return c.watchedFraction ? c.watchedFraction(item.post.key) : null;
+}
+
+/** The header row's data of a post (FD-04's CardHeaderRow). */
+/** The slot's right-click flag (as Home's onBodyContextMenu): raised only by a right click on a card (the card's own onMenu reads it in
+ *  the same event) and lowered when that event is over, so a right click on empty space leaves nothing behind for the next menu. */
+function rightClickFlag(flag: React.MutableRefObject<boolean>): (e: React.MouseEvent<HTMLElement>) => void {
+  return (e) => {
+    const target = e.target instanceof Element ? e.target : null;
+    flag.current = target !== null && target.closest(".ts-feed-card") !== null;
+    window.setTimeout(() => { flag.current = false; }, 0);
+  };
+}
+
+function headerOf(item: FeedItem, index: number, d: CardDeps, rightClick: React.MutableRefObject<boolean>): SceneHeaderProps {
+  const post = item.post;
+  const performers = item.scene ? item.scene.performers : item.gallery ? item.gallery.performers : [];
+  const first = performers.length > 0 ? performers[0] : null;
+  const studio = post.studio ? post.studio.name : null;
+  const isScene = post.type === "scene";
+  return {
+    title: titleOf(item),
+    // A video: the seam's address (watch page). A gallery: Stash's page of it (a plain click opens the lightbox: GallerySlot).
+    href: isScene ? videoTargetOf(item).href : hrefOfItem(item),
+    performers: performers.map((p) => ({ id: p.id, name: p.name })),
+    studio,
+    sortValue: feedSortValue(item, feedViewSort(d.view)),
+    avatar: first !== null ? {
+      name: first.name, imageUrl: d.h.services.stash.mediaUrl(first.image_path), size: "md",
+      // Stash's own page of the performer (owner's ruling): a real link.
+      href: stashHref("performer", first.id),
+      onPress: () => d.navigate(stashHref("performer", first.id)),
+    } : null,
+    onOpen: () => (isScene ? d.openVideo(item) : d.navigate(hrefOfItem(item))),
+    onMenu: (info) => {
+      const rc = rightClick.current;
+      rightClick.current = false;
+      d.openMenu(item, index, info, rc);
+    },
+  };
+}
+
+/** The card inside its For you fold (C-F54): after Never show or Less like this the card is replaced by its fold line with
+ *  Undo, or (a card of the same performer, studio or tag) collapses away. Reads the fold lookup of foryou_card_feedback.dart
+ *  forYouFoldsFor (feedFoldStateOf) and redraws when the folds change. */
+function FoldedCard(props: { readonly h: FeedSession; readonly item: FeedItem; readonly children: React.ReactNode }): React.ReactElement {
+  const folds = props.h.services.folds;
+  const [, bump] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => folds.subscribe(() => bump()), [folds]);
+  const st = feedFoldStateOf(folds, props.item.post);
+  if (st.collapsing) return <Fold componentId="C-F54" fold={null} collapsing>{props.children}</Fold>;
+  return <Fold componentId="C-F54" fold={st.fold}>{props.children}</Fold>;
+}
+
+function SceneSlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotContext; readonly d: CardDeps }): React.ReactElement {
+  const { item, ctx, d } = props;
+  const key = item.post.key;
+  const previews = d.previews;
+  const [, bump] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => {
+    const offPool = d.h.pool.subscribe((e) => {
+      if (e.key === key) bump();
+    });
+    const offPlaying = previews.subscribe(() => bump());
+    return () => {
+      offPool();
+      offPlaying();
+    };
+  }, [d.h, previews, key]);
+  const rightClick = React.useRef(false);
+  const card = previews.stateOf(key);
+  const muted = card !== null ? card.muted : true;
+  const scene = item.scene;
+  const file = scene && scene.files.length > 0 ? scene.files[0] : null;
+  const media = (
+    <SceneMedia
+      state={sceneMediaState(card)}
+      posterUrl={d.h.services.stash.mediaUrl(scene ? scene.paths.screenshot : item.post.screenshotUrl)}
+      studio={item.post.studio ? item.post.studio.name : null}
+      resolution={file !== null && file.height > 0 ? file.height + "p" : null}
+      durationSec={file !== null ? file.duration : item.post.duration}
+      progress={null}
+      muted={muted}
+      soundBlocked={d.h.sound.view().blocked}
+      containerRef={ctx.mediaRef}
+      href={videoTargetOf(item).href}
+      onOpen={() => d.openVideo(item)}
+      onToggleMute={() => previews.setMuted(!muted)}
+    />
+  );
+  return (
+    <div className="ts-feed-slot" onContextMenuCapture={rightClickFlag(rightClick)}>
+      <FoldedCard h={d.h} item={item}>
+      <SceneCard
+        header={headerOf(item, ctx.index, d, rightClick)}
+        media={media}
+        liked={d.view.liked.has(key)}
+        meh={d.view.meh.has(key)}
+        onLike={() => d.h.actions.toggleLike(item, watchedOf(d.h, item))}
+        onMeh={() => d.h.actions.toggleMeh(item)}
+      />
+      </FoldedCard>
+    </div>
+  );
+}
+
+function GallerySlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotContext; readonly d: CardDeps }): React.ReactElement | null {
+  const { item, ctx, d } = props;
+  const gallery = prepGalleryOf(item) as PrepGallery;
+  const stash = d.h.services.stash;
+  const pictures = useGalleryPictures({
+    prepared: d.h.prepared, readImages: d.h.readImages, gallery, gridSize: d.gridSize, cardWidth: ctx.cardWidthPx,
+    window: d.win, mediaUrl: stash.mediaUrl,
+  });
+  const rightClick = React.useRef(false);
+  const key = item.post.key;
+  const header = headerOf(item, ctx.index, d, rightClick);
+  const openGallery = (): void => d.openGallery(item, 0);
+  const galleryHeader: SceneHeaderProps = { ...header, onOpen: openGallery };
+  const reactions = (
+    <div className="ts-feed-card__reactions" data-component="C-F25">
+      <NotForMeButton on={d.view.meh.has(key)} onToggle={() => d.h.actions.toggleMeh(item)} />
+      <LikeButton componentId="C-F27" liked={d.view.liked.has(key)} onToggle={() => d.h.actions.toggleLike(item, watchedOf(d.h, item))} />
+    </div>
+  );
+  return (
+    <div className="ts-feed-slot" onContextMenuCapture={rightClickFlag(rightClick)}>
+      <FoldedCard h={d.h} item={item}>
+      <GalleryCard
+        itemKey={key}
+        title={header.title}
+        studio={item.post.studio ? item.post.studio.name : null}
+        galleryCount={gallery.galleryCount}
+        postCount={gallery.postCount}
+        hydrated={gallery.hydrated}
+        pictures={pictures}
+        coverWidth={gallery.coverWidth}
+        coverHeight={gallery.coverHeight}
+        cardWidth={ctx.cardWidthPx}
+        gridSize={d.gridSize}
+        window={d.win}
+        header={<CardHeaderRow header={galleryHeader} />}
+        reactions={reactions}
+        onOpen={openGallery}
+        onOpenImage={(_id, index) => d.openGallery(item, Math.max(0, index))}
+        onMenu={(info) => d.openMenu(item, ctx.index, info, true)}
+        collages={d.h.collages}
+        scheduler={d.h.services.platform.scheduler}
+      />
+      </FoldedCard>
+    </div>
+  );
+}
+
+// =====================================================================================================================
+// The screen
+// =====================================================================================================================
+
+interface MenuState {
+  readonly item: FeedItem;
+  readonly index: number;
+  readonly anchor: HTMLElement | { readonly x: number; readonly y: number } | null;
+  readonly rightClick: boolean;
+}
+
+/** The page's scroll position when the Feed was left, per list id (this page load). */
+const LEFT_AT = new Map<string, number>();
+/** "At the top": the page scrolled this many pixels or fewer. */
+const AT_TOP_PX = 4;
+
+const COLUMNS_KEY = "toasty.feed.columns";
+function readColumnsChoice(kv: { getString(k: string): string | null }): 1 | 2 {
+  try { return kv.getString(COLUMNS_KEY) === "2" ? 2 : 1; } catch { return 1; }
+}
+function writeColumnsChoice(kv: { setString(k: string, v: string): unknown }, n: 1 | 2): void {
+  try { kv.setString(COLUMNS_KEY, String(n)); } catch { /* a courtesy: the choice then lasts until reload */ }
+}
+
+export default function Feed(): React.ReactElement {
+  const h = React.useMemo(feedSession, []);
+  const s = h.services;
+  const c = h.controller;
+  const router = useHistory();
+  const view = useView(c);
+  const win = useWindowSize();
+  // The Refresh button (C-W11; the app's pull, feed_list_layout.dart:63-76): the list goes to its top and a new run is read
+  // (c.refresh: a new session order, the library copy asked to update, saved place cleared); the button shows its busy look
+  // until the first page is in, and a second press meanwhile does nothing.
+  const [refreshing, setRefreshing] = React.useState(false);
+  const refreshBusy = React.useRef(false);
+  const alive = React.useRef(true);
+  React.useEffect(() => () => { alive.current = false; }, []);
+  const onRefresh = React.useCallback(() => {
+    if (refreshBusy.current) return;
+    refreshBusy.current = true;
+    setRefreshing(true);
+    window.scrollTo({ top: 0 });
+    void c.refresh().finally(() => {
+      refreshBusy.current = false;
+      if (alive.current) setRefreshing(false);
+    });
+  }, [c]);
+  // The columns the reader chose (a Feed screen preference kept per device in Platform.kv; default 1, owner 2026-11-14).
+  const [columnsChoice, setColumnsChoice] = React.useState<1 | 2>(() => readColumnsChoice(s.platform.kv));
+  const { ref: boxRef, columns, widthPx } = useFeedColumns<HTMLDivElement>(columnsChoice);
+  // The pinned toolbar's height (it grows at large text) goes to the screen as --ts-feed-pin-h, which the cards' scroll-margin-top reads
+  // so a Tab-focused card is not left under it (fd-02.css).
+  React.useLayoutEffect(() => {
+    const box = boxRef.current;
+    const bar = box === null ? null : box.querySelector<HTMLElement>(".ts-feed-toolbar");
+    const root = box === null ? null : box.parentElement;
+    if (bar === null || root === null) return undefined;
+    // G1 / H4: what stays on the screen is the top strip (the body's top padding) plus the pinned toolbar; when together they take more than a third of the
+    // window's height the toolbar is not pinned (it would cover too much of the list) and scrolls with the page. At 100 % and 200 % text 1440x900 (19 % at 200 %)
+    // and 1024x600 (29 % at 200 %) stay pinned; 800x400 (44 %) and 1024x300 (58 %) at 200 % do not.
+    const write = (): void => {
+      const h = Math.ceil(bar.getBoundingClientRect().height);
+      const strip = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+      const off = strip + h > window.innerHeight / 3;
+      if (off) root.setAttribute("data-feed-pin", "off"); else root.removeAttribute("data-feed-pin");
+      root.style.setProperty("--ts-feed-pin-h", (off ? 0 : h) + "px");
+    };
+    write();
+    // G2: Firefox leaves a keyboard-focused control that is inside the window but under the pinned toolbar where it is: scroll it clear (src/ui/keepFocusClear.ts).
+    const stopFocus = keepFocusClear(root, () => {
+      const strip = parseFloat(getComputedStyle(document.body).paddingTop) || 0;
+      return root.hasAttribute("data-feed-pin") ? strip : Math.max(strip, bar.getBoundingClientRect().bottom);
+    }, (el) => bar.contains(el));
+    window.addEventListener("resize", write);
+    const ro = typeof ResizeObserver === "function" ? new ResizeObserver(write) : null;
+    if (ro !== null) ro.observe(bar);
+    return () => {
+      stopFocus();
+      window.removeEventListener("resize", write);
+      if (ro !== null) ro.disconnect();
+      root.style.removeProperty("--ts-feed-pin-h");
+      root.removeAttribute("data-feed-pin");
+    };
+  }, [boxRef]);
+  const [screenSettings, setScreenSettings] = React.useState(() => s.screenSettings.get());
+  const overlays = React.useMemo(shellOverlayHistory, []);
+
+  // ---- the filter window (FD-11a..d joined; FD-14L): the pure panel state holds the draft, the applied filters and the
+  // saved-filter picks; the controller holds what the list shows. Apply and Clear filters grow `appliedSerial`: then the
+  // controller is told (the app calls setFilters each time, feed_sheets.dart:246-266).
+  const [panel, panelDispatch] = React.useReducer(panelReducer, undefined, () => initialPanelState(c.view().filters, c.view().settings.filterMode));
+  const lastSerial = React.useRef(panel.appliedSerial);
+  React.useEffect(() => {
+    if (panel.appliedSerial === lastSerial.current) return;
+    lastSerial.current = panel.appliedSerial;
+    c.setFilters(panel.applied);
+  }, [panel.appliedSerial, panel.applied, c]);
+  // The saved-filters sheet (FD-11e) opens from the panel's Saved chip; it fires and listens to "toasty:saved-filters-changed" itself.
+  const [savedOpen, setSavedOpen] = React.useState(false);
+  const savedServer = React.useMemo(() => feedSavedServer(s.gql), [s]);
+  const nameSource = React.useMemo(() => createNameSource(s.gql), [s]);
+  // The Browse picker asks for names only, no counts (criterion_id_picker.dart:327; FD-11d's note), in the name order.
+  const renderEditor = React.useMemo(() => feedEditorOf({
+    overlays,
+    namesPicker: feedNamesPicker({
+      searchOf: (kind: NameKind): NameSearch => (q, opts) =>
+        nameSource.search({ kind, text: q.text, page: q.page, perPage: q.perPage, withCounts: false }, opts),
+    }),
+  }), [overlays, nameSource]);
+
+  // ---- open and leave ----
+  React.useEffect(() => {
+    if (!h.started) {
+      h.started = true;
+      c.start(); // first page, instant cache, the library copy's "page_open"
+    } else {
+      s.index.refresh("page_open");
+    }
+    c.setVisible(true);
+    try {
+      s.folds.surfaceReset("feed" as FoldSurface);
+    } catch (e) {
+      s.platform.log.warn("[toasty] feed: folds could not be reset", e);
+    }
+    void s.screenSettings.load().then(setScreenSettings);
+    const offSettings = s.screenSettings.subscribe(setScreenSettings);
+    // No answer from the server: the page-wide quiet retry (screenServices().quietRetry) sends the cheap requests; the controller reloads.
+    return () => {
+      offSettings();
+      c.setVisible(false);
+      h.pool.releaseAll();
+    };
+  }, [h, c, s]);
+
+  // ---- navigation and the info sheet (bound for this mount) ----
+  const navigate = React.useCallback((href: string) => router.push(routerPath(href)), [router]);
+  const openVideo = React.useCallback((item: FeedItem) => {
+    const t = videoTargetOf(item);
+    // The card's picture: the pager's open motion scales in about its middle (app: PageOpenStyle.pop, 100 ms, origin = the tapped card).
+    noteFeedPagerOpened(item.post.key);
+    const media = document.querySelector('[data-feed-key="' + CSS.escape(item.post.key) + '"] .ts-feed-media');
+    const box = media !== null ? media.getBoundingClientRect() : null;
+    router.push(routerPath(t.href), {
+      ...(t.poster !== null ? { [WATCH_POSTER_STATE]: t.poster } : {}), [PAGER_FROM_FEED_STATE]: true,
+      ...(box !== null && box.width > 0 ? { [PAGER_FROM_POINT_STATE]: { x: Math.round(box.left + box.width / 2), y: Math.round(box.top + box.height / 2) } } : {}),
+    });
+  }, [router]);
+  const [info, setInfo] = React.useState<InfoState | null>(null);
+  const mountedRef = React.useRef(true);
+  React.useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
+  const showInfo = React.useCallback((item: FeedItem) => {
+    if (item.post.type !== "scene") {
+      setInfo({ item, state: "content", rows: galleryInfoRows(item) });
+      return;
+    }
+    setInfo({ item, state: "loading", rows: [] });
+    void s.stash.sceneDetail(item.post.id).then((r) => {
+      if (!mountedRef.current) return;
+      setInfo((cur) => {
+        if (cur === null || cur.item.post.key !== item.post.key) return cur;
+        if (!r.ok || r.value === null) {
+          if (!r.ok) s.platform.log.warn("[toasty] feed: the info sheet's read failed", r.error.kind);
+          return { item, state: "error", rows: [] };
+        }
+        const f = r.value.files.length > 0 ? r.value.files[0] : null;
+        return {
+          item, state: "content", rows: [
+            { label: text("feedInfoPath"), value: f ? f.path : null },
+            { label: text("feedInfoSize"), value: f ? formatBytes(f.size) : null },
+            { label: text("feedInfoDuration"), value: f ? formatDurationLong(f.duration) : null },
+            { label: text("feedInfoResolution"), value: f ? formatDimensions(f.width, f.height) : null },
+            { label: text("feedInfoFrameRate"), value: f ? formatFps(f.frame_rate, WORDING) : null },
+            { label: text("feedInfoBitRate"), value: f ? formatBitrate(f.bit_rate, WORDING) : null },
+            { label: text("feedInfoVideoCodec"), value: f && f.video_codec ? f.video_codec : null },
+            { label: text("feedInfoAudioCodec"), value: f && f.audio_codec ? f.audio_codec : null },
+            { label: text("feedInfoModified"), value: f ? formatModified(new Date(f.mod_time)) : null },
+          ],
+        };
+      });
+    });
+  }, [s]);
+  h.nav = { navigate, showInfo };
+
+  // ---- previews (FD-06) ----
+  const [keysInView, setKeysInView] = React.useState<ReadonlyArray<ItemKey>>([]);
+  // F6 / G8: back from the pager (it left less than 1.5 s before this mount), focus returns to the card it was opened from: once, within 3 s, only
+  // while nothing else has taken focus and the user has not scrolled, pressed or typed (then the request is dropped), and without scrolling.
+  const focusBackRef = React.useRef<string | null>(null);
+  React.useState(() => { focusBackRef.current = takeFeedFocusBack(1500); });
+  React.useEffect(() => {
+    if (focusBackRef.current === null) return undefined;
+    const drop = (): void => { focusBackRef.current = null; };
+    const t = window.setTimeout(drop, 3000);
+    const evs = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+    for (const e of evs) window.addEventListener(e, drop, { capture: true, passive: true });
+    return () => { window.clearTimeout(t); for (const e of evs) window.removeEventListener(e, drop, true); };
+  }, []);
+  React.useEffect(() => {
+    const key = focusBackRef.current;
+    if (key === null || !keysInView.includes(key as ItemKey)) return;
+    const hit = document.querySelector<HTMLElement>('[data-feed-key="' + CSS.escape(key) + '"] .ts-feed-media__hit');
+    if (hit === null) return;
+    focusBackRef.current = null;
+    const ae = document.activeElement;
+    if (ae !== null && ae !== document.body && ae !== document.documentElement) return; // focus is somewhere on purpose
+    hit.focus({ preventScroll: true });
+  }, [keysInView]);
+  const itemsByKey = React.useMemo(() => {
+    const m = new Map<ItemKey, FeedItem>();
+    for (const it of view.items) m.set(it.post.key, it);
+    return m;
+  }, [view.items]);
+  const sceneKeys = React.useMemo(() => view.items.filter((i) => i.post.type === "scene").map((i) => i.post.key), [view.items]);
+  const itemsRef = React.useRef(itemsByKey);
+  itemsRef.current = itemsByKey;
+  const previews = useFeedPreviews({
+    deps: {
+      pool: h.pool, platform: s.platform, maxPlayers: 3, preloadNext: screenSettings.preloadNext,
+      mediaFor: (key) => {
+        const it = itemsRef.current.get(key);
+        if (it === undefined || it.post.type !== "scene") return null;
+        const src = s.stash.mediaUrl(it.scene ? it.scene.paths.preview : it.post.previewUrl);
+        if (src === null) return null;
+        return { src, fallbackSrc: s.stash.mediaUrl(it.post.streamUrl), startSec: 0 };
+      },
+      containerFor: (key) => h.elements.containerFor(key),
+      onPlayed: (key) => c.cardPlayed(key),
+      // Watch progress as the app reads it: the preview player's position over its own length (feed_previews.dart:424-436).
+      durationFor: (key) => {
+        const v = h.elements.containerFor(key)?.querySelector("video");
+        return v && Number.isFinite(v.duration) && v.duration > 0 ? v.duration : null;
+      },
+      onProgress: (key, fraction) => c.watchProgress(key, fraction),
+    },
+    scrollRoot: null,
+    topInsetPx: topInsetPx(),
+    keysInView,
+    isScene: (key) => itemsRef.current.get(key)?.post.type === "scene",
+    sceneKeys,
+    generation: view.generation,
+    columns,
+    previewsOn: screenSettings.homePreviews,
+    speed: view.settings.playbackSpeed,
+    preloadNext: screenSettings.preloadNext,
+  });
+
+  // ---- galleries: a page shows up to its first gallery not prepared yet (FD-08's note) ----
+  const gridSize = view.settings.gridSize;
+  const cardWidth = Math.floor(feedCardWidth(widthPx, columns));
+  const [, bumpAdmit] = React.useReducer((n: number) => n + 1, 0);
+  let cut = view.items.length;
+  const waiting: PrepGallery[] = [];
+  view.items.forEach((it, i) => {
+    if (it.post.type !== "gallery" || h.admitted.has(it.post.key)) return;
+    if (cut === view.items.length) cut = i;
+    const g = prepGalleryOf(it);
+    if (g !== null && !h.preparing.has(g.key)) waiting.push(g);
+  });
+  const waitingKey = waiting.map((g) => g.key).join(",");
+  React.useEffect(() => {
+    if (waiting.length === 0 || widthPx === 0) return;
+    for (const g of waiting) h.preparing.add(g.key);
+    void prepareFeedGalleriesWithin({
+      readImages: h.readImages, prepared: h.prepared, collages: h.collages, items: waiting, gridSize,
+      geometry: { cardWidth, window: win }, scheduler: s.platform.scheduler, mediaUrl: s.stash.mediaUrl,
+    }).then(() => {
+      for (const g of waiting) {
+        h.preparing.delete(g.key);
+        h.admitted.add(g.key);
+      }
+      if (mountedRef.current) bumpAdmit();
+    });
+  }, [waitingKey, widthPx]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownItems = React.useMemo(() => (cut === view.items.length ? view.items : view.items.slice(0, cut)), [view.items, cut]);
+  const listItems = React.useMemo(() => shownItems.map((it) => ({ key: it.post.key, isScene: it.post.type === "scene" })), [shownItems]);
+  const held = cut < view.items.length;
+
+  const galleryMediaHeightPx = React.useCallback((key: ItemKey, cardW: number): number | null => {
+    const it = itemsRef.current.get(key);
+    const g = it ? prepGalleryOf(it) : null;
+    if (g === null) return null;
+    const pictures = h.prepared.batch(g.id, effectiveBatchSize(gridSize, cardW, win), g.count) ?? [];
+    return galleryFrameHeight(h.collages, {
+      itemKey: g.key, pictures, galleryCount: g.galleryCount, postCount: g.postCount, hydrated: g.hydrated,
+      cardWidth: cardW, gridSize, window: win, coverWidth: g.coverWidth, coverHeight: g.coverHeight,
+    });
+  }, [h, gridSize, win]);
+
+  // ---- overlays: previews stop while a sheet or the menu is open ----
+  const [sortOpen, setSortOpen] = React.useState(false);
+  const [sortAnchor, setSortAnchor] = React.useState<HTMLElement | null>(null); // DL-02: the sort button the menu hangs from
+  const [settingsOpen, setSettingsOpen] = React.useState(false);
+  const [settingsAnchor, setSettingsAnchor] = React.useState<HTMLElement | null>(null); // DL-05: the settings button the window hangs from
+  const [gridDraft, setGridDraft] = React.useState<number | null>(null);
+  const [menu, setMenu] = React.useState<MenuState | null>(null);
+  const never = useNeverChooser({
+    overlays,
+    anchorOf: (post) => document.querySelector<HTMLElement>('[data-feed-key="' + CSS.escape(post.key) + '"] .ts-feed-card__more'),
+  });
+  h.chooseNever = never.choose;
+  const overlayOpen = sortOpen || settingsOpen || menu !== null || info !== null || panel.open || savedOpen;
+  React.useEffect(() => {
+    if (!overlayOpen) return undefined;
+    previews.suspend("overlay");
+    return () => previews.resume();
+  }, [overlayOpen, previews]);
+
+  // ---- the gallery lightbox ----
+  const lightboxHook = React.useMemo(galleryLightboxHook, []);
+  const [lightbox, setLightbox] = React.useState<{ readonly id: string; readonly index: number; readonly n: number } | null>(null);
+  const openGallery = React.useCallback((item: FeedItem, index: number) => {
+    c.galleryOpened(item);
+    if (lightboxHook === null) {
+      navigate(hrefOfItem(item));
+      return;
+    }
+    setLightbox((l) => ({ id: item.post.id, index, n: l === null ? 1 : l.n + 1 }));
+  }, [c, lightboxHook, navigate]);
+
+  // ---- keys M and L (PLAN B18, "Home, the Feed and other plugin screens": M mutes the Feed's playing card, L likes it) ----
+  // LOCAL key handler until WEB-01's key layer exists (the same stop-gap as src/reels/Pager.tsx). B18's rules: a focused control
+  // wins (nothing fires with a button, link, field or menu item focused), no key fires in a text field, never with a window
+  // open, no modifier keys. L toggles the like exactly as the card's heart does.
+  const keysRef = React.useRef({ overlayOpen, lightbox: lightbox !== null });
+  keysRef.current = { overlayOpen, lightbox: lightbox !== null };
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
+      const k = e.key.toLowerCase();
+      if (k !== "m" && k !== "l") return;
+      if (keysRef.current.overlayOpen || keysRef.current.lightbox) return;
+      const el = e.target instanceof Element ? e.target : document.activeElement;
+      if (el !== null && el !== document.body && el !== document.documentElement
+        && el.closest("a[href], button, input, textarea, select, summary, [contenteditable], [role=\"button\"], [role=\"menuitem\"], [role=\"slider\"], [role=\"dialog\"], [tabindex]") !== null) return;
+      const key = previews.playingKey();
+      if (key === null) return;
+      e.preventDefault();
+      if (k === "m") {
+        previews.setMuted(!previews.muted());
+        return;
+      }
+      const it = itemsRef.current.get(key);
+      if (it !== undefined) h.actions.toggleLike(it, watchedOf(h, it));
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [previews, h]);
+
+  // ---- the gallery lightbox: its opener, declared above (the keys read `lightbox`) ----
+
+  // ---- the card menu ----
+  const openMenu = React.useCallback((item: FeedItem, index: number, info_: PressInfo, rightClick: boolean) => {
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setMenu({ item, index, anchor: info_.at ?? active, rightClick });
+  }, []);
+  const menuItems = React.useMemo<MenuItemSpec[]>(() => {
+    if (menu === null) return [];
+    const rows = feedCardMenu(h.actions, menu.item, menu.index);
+    return menu.rightClick ? withOpenInNewTab(rows, new URL(hrefOfItem(menu.item), document.baseURI).toString()) : rows;
+  }, [menu, h]);
+
+  // ---- the place: the controller's (a reload) and the windowed list's (Back) ----
+  const sort = feedViewSort(view);
+  const mode = view.settings.filterMode;
+  // A saved place at index 0 that is AT THE TOP (the page was scrolled at most a few pixels) is not restored: restoring it
+  // scrolled the page under the bar (the Home follow-up's rule). A place at index 0 with the page scrolled further into the
+  // first card is restored like any other (one column: a card is 544 to 1066 px tall). The list keeps the offset inside the
+  // row in memory but does not give it out (VirtualList's OFFSETS; ListPlace has no offset), so the page's own scroll
+  // position at the moment of leaving is kept here (the app's guard, feed_controller.dart:403, is by index only).
+  const listId = feedListIdOf(view);
+  const listIdRef = React.useRef(listId);
+  listIdRef.current = listId;
+  // A layout effect: its cleanup runs before the page's content is taken out, so the scroll position is still the reader's
+  // (a passive effect's cleanup runs after the page shrank and the browser moved the scroll to the top).
+  React.useLayoutEffect(() => () => { LEFT_AT.set(listIdRef.current, window.scrollY); }, []);
+  const restore = React.useMemo(() => ({
+    store: { ...s.restore, take: (id: string) => {
+      const p = s.restore.take(id);
+      return p !== null && (p.index > 0 || (LEFT_AT.get(id) ?? 0) > AT_TOP_PX) ? p : null;
+    } },
+    listId,
+  }), [s, listId]);
+  const onPlace = React.useCallback((index: number, key: ItemKey | null) => {
+    c.saveScrollIndex({ index: index + c.view().droppedHead, key });
+  }, [c]);
+
+  // ---- the cards ----
+  const cardDeps: CardDeps = { h, previews, view, win, gridSize, navigate, openVideo, openMenu, openGallery };
+  const depsRef = React.useRef(cardDeps);
+  depsRef.current = cardDeps;
+  const slots = React.useMemo(() => ({
+    scene: (ctx: FeedCardSlotContext): React.ReactNode => {
+      const it = itemsRef.current.get(ctx.itemKey);
+      return it ? <SceneSlot item={it} ctx={ctx} d={depsRef.current} /> : null;
+    },
+    gallery: (ctx: FeedCardSlotContext): React.ReactNode => {
+      const it = itemsRef.current.get(ctx.itemKey);
+      return it ? <GallerySlot item={it} ctx={ctx} d={depsRef.current} /> : null;
+    },
+  }), []);
+
+  // The empty block's Clear filters (feed_list_layout.dart:26-31): the saved picks and the filters are cleared. The window is
+  // closed here: opening and clearing in one step runs the panel's own Clear filters rule.
+  const clearFilters = (): void => {
+    panelDispatch({ type: "open", applied: c.view().filters, mode: c.view().settings.filterMode });
+    panelDispatch({ type: "clearAll" });
+  };
+
+  // ---- the body: states or the list ----
+  const phase = view.phase;
+  const offline = view.failure !== null && isConnectivityError(view.failure);
+  let body: React.ReactNode;
+  if ((phase === "idle" || phase === "starting" || phase === "loading" || phase === "building") && view.items.length === 0
+    || (phase === "ready" && shownItems.length === 0 && held)) {
+    body = <FeedFirstLoadSkeleton columns={columns} />;
+  } else if (phase === "error" && view.items.length === 0) {
+    body = <FeedListHold>{offline ? <FeedOfflineBlock /> : <FeedErrorBlock failure={view.failure} onReload={() => void c.retry()} />}</FeedListHold>;
+  } else if (phase === "empty" || (phase === "ready" && view.items.length === 0 && view.exhausted)) {
+    body = (
+      <FeedListHold>
+        <FeedEmptyBlock constrained={feedFiltersConstrained(view.filters)} onClearFilters={clearFilters} />
+      </FeedListHold>
+    );
+  } else {
+    body = (
+      <FeedList
+        items={listItems}
+        columns={columns}
+        generation={view.generation}
+        restoreIndex={view.restoreIndex}
+        droppedHead={view.droppedHead}
+        end={endOf(view, held)}
+        renderCard={() => null}
+        // M1: a failed "load more" is asked again ONLY by Retry (onRetryMore), by the connection coming back (controller onOnline, one retry per
+        // online event) or by a refresh / control change (reset clears moreFailure); never by the list's end being reached again, and the key
+        // is false while the failure shows, so the failure itself can never flip the key back to "loadable" and make the list ask.
+        onEndReached={() => { if (view.moreFailure === null) void c.loadMore(); }}
+        moreKey={view.dbState !== null && !view.exhausted && !view.loadingMore && view.moreFailure === null}
+        onRetryMore={() => void c.loadMore()}
+        onRestored={() => c.restored()}
+        onPlace={onPlace}
+        onVisibility={(cards) => c.visibility(cards)}
+        slots={slots}
+        elements={h.elements}
+        galleryMediaHeightPx={galleryMediaHeightPx}
+        onKeysInView={setKeysInView}
+        reloading={phase === "loading" && view.items.length > 0}
+        restore={restore}
+      />
+    );
+  }
+
+  const build = view.build;
+  const status = build !== null ? build.status : null;
+  const building = status !== null && !status.complete && build !== null && build.running;
+  const paused = sort === "smart" && learningOf(view.settings) === ForYouLearning.paused;
+
+  return (
+    <ScreenFrame screen="feed" className="ts-feed">
+      <div ref={boxRef} className="ts-feed__body">
+        <FeedToolbar
+          mode={mode}
+          sort={sort}
+          sortForm={widthPx >= 600 || widthPx === 0 ? "labelled" : "icon"}
+          badge={feedFiltersBadgeCount(view.filters)}
+          disabled={phase === "idle" || phase === "starting"}
+          paused={paused}
+          onMode={(m: FeedFilterMode) => c.setMode(m)}
+          onSort={() => { setSortAnchor(document.querySelector<HTMLElement>('.ts-feed-toolbar [data-component="C-F05"]')); setSortOpen(true); }}
+          onFilter={() => panelDispatch({ type: "open", applied: c.view().filters, mode: c.view().settings.filterMode })}
+          onSettings={() => {
+            setGridDraft(null);
+            setSettingsAnchor(document.querySelector<HTMLElement>('.ts-feed-toolbar [data-component="C-F07"]'));
+            setSettingsOpen(true);
+            c.settingsSheetOpen(true);
+          }}
+          onResume={() => s.forYouSettings.setPaused(false)}
+          onRefresh={onRefresh}
+          refreshing={refreshing}
+        />
+        <FeedBuildBanner shown={building} done={status !== null ? status.done : 0} total={status !== null ? status.total : null}
+          look={view.items.length > 0 ? "sliver" : "card"} galleries={status !== null && status.pass === "galleries"} />
+        {body}
+      </div>
+      <SortSheet open={sortOpen} sorts={FEED_SORTS} current={sort} onSelect={(x) => c.setSort(x)}
+        onDismiss={() => setSortOpen(false)} overlays={overlays} anchor={sortAnchor}
+        align={widthPx >= 600 || widthPx === 0 ? "start" : "end"} />
+      <FeedSettingsSheet
+        open={settingsOpen}
+        gridSize={gridDraft ?? resolvedGridSize(gridSize, win)}
+        gridSizes={feedGridSizes}
+        onGridSize={(n) => setGridDraft(n)}
+        anchor={settingsAnchor}
+        columns={columnsChoice}
+        onColumns={(n) => {
+          // DL-05: the columns change live while the window is open (the same saved choice, written at once instead of on close)
+          if (n === columnsChoice) return;
+          setColumnsChoice(n);
+          writeColumnsChoice(s.platform.kv, n);
+        }}
+        verify={{ row: view.verify, onVerify: () => c.verifyIndex() }}
+        onForYou={() => navigate(TOASTY_ROUTES.forYou.path + "?from=feed")}
+        onDismiss={() => {
+          setSettingsOpen(false);
+          c.settingsSheetOpen(false);
+          if (gridDraft !== null && gridDraft !== gridSize) c.applySettings({ gridSize: gridDraft });
+        }}
+        overlays={overlays}
+      />
+      <FeedFilterWindow
+        state={panel}
+        dispatch={panelDispatch}
+        valueTextOf={valueTextOf}
+        renderEditor={renderEditor}
+        onSaved={() => setSavedOpen(true)}
+        overlays={overlays}
+      />
+      <FeedSavedFilters state={panel} dispatch={panelDispatch} server={savedServer} toasts={s.toasts} overlays={overlays}
+        open={savedOpen} onClose={() => setSavedOpen(false)} serverKey={s.platform.baseUrl} />
+      {info !== null ? (
+        <InfoSheet open title={titleOf(info.item)} state={info.state} rows={info.rows}
+          chips={chipsOf(info.item, (kind, id) => {
+            setInfo(null);
+            navigate(stashHref(kind, id));
+          })}
+          onDismiss={() => setInfo(null)} overlays={overlays} />
+      ) : null}
+      {never.element}
+      <Menu open={menu !== null} anchor={menu !== null ? menu.anchor : null} items={menuItems} onDismiss={() => setMenu(null)} />
+      {lightbox !== null && lightboxHook !== null ? (
+        <GalleryLightbox key={lightbox.n} id={lightbox.id} index={lightbox.index} hook={lightboxHook}
+          onFail={() => navigate(stashHref("gallery", lightbox.id))} />
+      ) : null}
+      <ScreenToast host={s.toasts} />
+    </ScreenFrame>
+  );
+}
+

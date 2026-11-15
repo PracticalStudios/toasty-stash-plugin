@@ -1,0 +1,69 @@
+/* RL-04: the Reels stage, design 3 (REELS-STAGE-DESIGN-3.md, 2026-11-15; owner: "the video in reels SHOULD BE IN ITS NATIVE ASPECT RATIO WITHOUT
+   BLACKBARS", "buttons in reels shouldn't move with the video if the video aspect ratio changes"). Not here: the column (rl-04b.css), the title on
+   the frame (rl-08.css), the foot line (src/ui/reels/rl-09.css), the details panel (src/ui/reels/rl-10.css) and the screen's base rules
+   (src/ui/reels/rl-04.css). Order: the screens stylesheet sorts "reels-desktop/" before "reels/" (plain string order), so a rule here that
+   competes with a plain ".ts-reels" rule there carries one more class.
+
+   THE PRINCIPLE. The video is never put in a box: its FRAME is the video's own shape, as large as the room allows, centered, square corners, on the
+   page's own wall (--ts-wall, both looks); nothing on the Reels screen is black. Every control belongs to the stage, not to the video: the places of
+   the column, the foot line and the panel contain the stage's size only, never the video's shape. The video's shape is read in exactly one place:
+   the frame's size, below. Terms: SW x SH = the stage (this root); RW x RH = the room the video may use; a = the video's shape (width / height).
+
+   Stage measures (text at 100 %): the room starts 24 px from the stage's start edge and 16 px below its top; RW = SW - 108 (24 + room + 12 + the
+   column's 48 + 24), less the panel and its 12 px while the panel pushes; the foot zone is 16 px (8 + 8) plus the foot line's own height (1rem:
+   16 px, 32 px at 200 % text), RH = SH - 16 - the foot zone. Container units (cqw, cqh) read the stage: this root is a size container. Units
+   written in px follow the app's dp and do not scale with the text; the foot line is the one thing that reads the text size (rem). */
+/* THE WALL (owner ruling 2026-11-15, Z13): in EVERY look the stage's ground is the look's own page color, --ts-wall. In the look "black" that is #000000
+   and it is accepted: the wall is always the page's color and no separate dark band is drawn behind the video in any look. */
+.ts-reels:not(.ts-reels--pager) { container-type: size; background: var(--ts-wall); color: var(--ts-text); }
+/* the panel's one animated value (0 closed to 1 open): the stage's room, the panel and the pages read it, so they move in the same frames */
+@property --rl-p { syntax: "<number>"; inherits: true; initial-value: 0; }
+.ts-reels--desk { --rl-p: 0; --rl-push: 0; --rl-dir: 1; transition: height var(--ts-dur-state) var(--ts-ease-sheet), --rl-p var(--ts-dur-sheet) var(--ts-ease-sheet); }
+.ts-reels--desk:dir(rtl) { --rl-dir: -1; }
+.ts-reels--desk.is-panel-open { --rl-p: 1; }
+.ts-reels--desk.is-push { --rl-push: 1; }
+/* while pages slide the panel takes the page's 400 ms, so panel, frames and slide end together (decision 5f) */
+.ts-reels--desk.is-paging { transition-duration: var(--ts-dur-state), var(--ts-dur-pop); }
+@media (prefers-reduced-motion: reduce) { .ts-reels--desk { transition: none; } }
+
+/* ---- tier 1: what a child of the stage reads (the window's measures only) ---- */
+.ts-reels--desk > *, .ts-reels--phone > * { --rl-foot-line: 1rem; --rl-foot: calc(var(--rl-foot-line) + 16px); }
+.ts-reels--desk > * {
+  --rl-rh: calc(100cqh - 16px - var(--rl-foot));
+  --rl-pw: clamp(320px, calc((100cqw - 48px) * 0.34), 420px);
+}
+.ts-reels--phone > * { --rl-rh: calc(100cqh - var(--rl-foot)); }
+
+/* The pager is the stage above the foot zone: a page is as high as that, so a slide's distance is that height and the neighbor is out of sight
+   at rest (decision 1i). It is see-through: the wall is behind everything. */
+.ts-reels:not(.ts-reels--pager) > .ts-reel-pager { position: absolute; inset-block: 0 var(--rl-foot); inset-inline: 0; width: auto; height: auto; background: transparent; }
+.ts-reels:not(.ts-reels--pager) .ts-reel-page, .ts-reels:not(.ts-reels--pager) .ts-reel-page__body { background: transparent; }
+
+/* ---- tier 2: one page (it knows its own room) ---- */
+/* The room's width. The panel pushes the room's end edge and nothing else (decision 5c): RW = SW - 108 - p x (panel + 12) while it pushes.
+   p is the stage's animated value; while pages slide each page keeps its own (--rl-pp: the page that leaves keeps the frame it had, the one that
+   arrives is drawn for the new room from its first frame, decision 5f). */
+.ts-reels--desk .ts-reel-page__body { --rl-pe: var(--rl-p); --rl-rw: calc(100cqw - 108px - var(--rl-pe) * var(--rl-push) * (var(--rl-pw) + 12px)); --rl-l0: 24px; --rl-t0: 16px; }
+.ts-reels--desk.is-paging .ts-reel-page__body { --rl-pe: var(--rl-pp, 0); }
+.ts-reels--phone .ts-reel-page__body { --rl-rw: 100cqw; --rl-l0: 0px; --rl-t0: 0px; }
+
+/* ---- the frame (decision 1): the largest frame of the video's own shape that fits the room, centered in it ---- */
+.ts-reel-frame { --rl-fw: min(var(--rl-rw), calc(var(--rl-rh) * var(--rl-a, 1))); --rl-fh: min(calc(var(--rl-rw) / var(--rl-a, 1)), var(--rl-rh));
+  position: absolute; box-sizing: border-box; overflow: hidden; border: 0; border-radius: 0; box-shadow: none;
+  inset-inline-start: calc(var(--rl-l0, 0px) + (var(--rl-rw) - var(--rl-fw)) / 2); inset-block-start: calc(var(--rl-t0, 0px) + (var(--rl-rh) - var(--rl-fh)) / 2);
+  width: var(--rl-fw); height: var(--rl-fh); background: var(--ts-skeleton); /* the look's placeholder while the shape is known and the picture has not come (decision 1g) */ }
+/* Fill on (amendment A: the owner's Fill button, F key and note stay): the frame IS the room and the picture covers it, as "fill" means in the app */
+.ts-reel-frame.is-cover { --rl-fw: var(--rl-rw); --rl-fh: var(--rl-rh); }
+/* no shape yet: nothing is drawn (decision 1f: a stand-in shape would have to change into the true one in front of the user) */
+.ts-reel-frame.is-unknown { visibility: hidden; }
+/* the browser's shape replaces the server's: the frame goes to it around its middle in 240 ms (decision 1h); fill or fit is the same move */
+.ts-reel-frame.is-reshape, .ts-reels.is-filling .ts-reel-frame { transition: inset-inline-start var(--ts-dur-state) var(--ts-ease-sheet), inset-block-start var(--ts-dur-state) var(--ts-ease-sheet), width var(--ts-dur-state) var(--ts-ease-sheet), height var(--ts-dur-state) var(--ts-ease-sheet); }
+@media (prefers-reduced-motion: reduce) { .ts-reel-frame.is-reshape, .ts-reels.is-filling .ts-reel-frame { transition: none; } }
+/* the loading ring while no shape is known: at the room's middle, on the wall */
+.ts-reel-room { position: absolute; inset-inline-start: var(--rl-l0, 0px); inset-block-start: var(--rl-t0, 0px); width: var(--rl-rw); height: var(--rl-rh); pointer-events: none; }
+.ts-reel-room > .ts-buffering { border-color: color-mix(in srgb, var(--ts-text) 28%, transparent); border-top-color: var(--ts-text); }
+
+/* the Feed's full-screen player (C-W05) is another design: it keeps its own wide box on black */
+.ts-reels--pager { align-items: center; gap: var(--ts-space-3); background: var(--ts-media-bg); color: var(--ts-media-ink); }
+.ts-reels--pager .ts-reel-pager { flex: 1 1 auto; min-width: 0; width: auto; max-width: none; max-height: none; height: 100%; aspect-ratio: auto; border-radius: 0; background: var(--ts-media-bg); }
+@media (min-width: 792px) { .ts-reels--pager { padding: var(--ts-space-4) var(--ts-space-5); } }

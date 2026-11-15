@@ -1,0 +1,11 @@
+/* family: base; block: ts-screen (the frame of every one of our screens: src/shell/ScreenFrame.tsx). This is the screens
+   stylesheet, loaded once our first screen is shown and kept for the page load; every rule here needs a `.ts-screen` in the
+   page, so none of it touches a Stash page (the stylesheet stays loaded after a move to /scenes, the `.ts-screen` does not). */
+/* The ground: the look's own, over the whole visible page area. The frame is at least as tall as the window below the strip
+   (a short list leaves no Stash color under it); the body gets the same ground as a safety net (behind the side panel's edge,
+   under the page's bottom padding). */
+.ts-screen { background: var(--ts-wall); min-height: calc(100vh - var(--toasty-top-offset, 0px) - var(--toasty-strip-h, 48px)); }
+body:has(.ts-screen) { background: var(--ts-wall); }
+/* The gutters: Stash's container adds 15 px of padding (and 7 px on top) around what a route draws; our screens own their gutters
+   (the screen's lists use --ts-gutter / --ts-gutter-roomy), so the container's padding goes while a screen is in it. */
+#root > .main:has(.ts-screen) { padding: 0; }

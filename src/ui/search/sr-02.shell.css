@@ -1,0 +1,7 @@
+/* SR-02: the live field's own rules (its static form is in sh-04.shell.css). */
+/* The clear button exists only while there is text (SearchField.tsx), so it is always shown; sh-04's hidden rule is for the
+   static form's `.is-typed` class on a parent that the field does not have. */
+.ts-search__field .ts-search__clear { visibility: visible; }
+/* The "/" hint is Stash's own on Stash's list pages (they have their own list box and bind "/" to it): hide ours there. The key
+   rule (src/shell/searchKey.ts STASH_LIST_BOX_SELECTOR) reads the same selector, so hint and key agree. */
+body:has(#root .search-term-input input) .ts-search__key { display: none; }

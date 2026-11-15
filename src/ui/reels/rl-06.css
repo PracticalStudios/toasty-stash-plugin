@@ -1,0 +1,92 @@
+/* RL-06 (Reels chrome, C-R03 to C-R10, C-R14, C-W04): copied from the prototype's components/reels.css, the rules of the
+   components this piece builds only: fade layer, scrims, top row, mute pill and sound hint, Sort by and Filter pills, 2x
+   label and Filled / Fitted note. Class names and tokens are the prototype's. ts-reel-pill-host is this piece's own wrapper
+   (the anchor of the Sort by and Filter windows). Refresh (C-W11), the Feed's soft hint and the play flash are not here. */
+/* Local motion constant (no token: the app's tokens.dart names no Reels curve): ReelsLook.ease = Cubic(0, 0, 0.2, 1)
+   (reels_chrome.dart 109, "mockup easing"), used by the chrome fade, the 2x label and the scrub bar (rl-09.css has its own copy). */
+:root { --rl-ease-reels: cubic-bezier(0, 0, 0.2, 1); }
+.ts-reel-pill-host { display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+/* ---- chrome layer (C-R03) and its fades (motion round 1): the app fades the top row and the info row (ReelsChromeFade:
+   180 ms, Cubic(0, 0, 0.2, 1), reels_chrome.dart 117-143) and, apart from them, each scrim (AnimatedOpacity, 180 ms, no
+   curve = linear, reels_screen_chrome.dart 36-43, 366-374). The scrub bar is not in a fade at all (it stays while the
+   bar is dragged and at 2x). So there is no fade on the layer itself: each part carries its own. ---- */
+.ts-reel-chrome { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ts-reel-chrome > * { pointer-events: auto; }
+.ts-reel-fade { opacity: 1; transition: opacity var(--ts-dur-chrome-fade) var(--rl-ease-reels); }
+.ts-reel-fade.is-faded { opacity: 0; pointer-events: none; }
+.ts-reel-fade.is-faded * { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ts-reel-fade { transition: none; } }
+
+/* ---- scrims (C-R04, C-R14): fixed heights, not text-scaled ---- */
+.ts-reel-scrim { position: absolute; inset-inline: 0; pointer-events: none; opacity: 1; transition: opacity var(--ts-dur-chrome-fade) linear; }
+.ts-reel-scrim.is-faded { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ts-reel-scrim { transition: none; } }
+/* The app's top gradient (Z15, owner ruling 2026-11-15: the look is the app's): it lies inside each FRAME (InfoRow.tsx), like the bottom one, so it never touches the wall; only the
+   phone form draws it (the pills lie on the picture there); the desktop form has nothing at the frame's top (design 3 decision 3f) */
+.ts-reel-scrim--top { top: 0; height: min(var(--ts-reel-scrim-top), 50%); background: linear-gradient(var(--ts-media-scrim-top), transparent); }
+.ts-reels--desk .ts-reel-scrim--top { display: none; }
+/* The bottom gradient lies in the frame under the title (design 3 decision 3c): clear to black 62 %, min(150 px, half the frame's height) high, clipped by the frame */
+.ts-reel-scrim--bottom { bottom: 0; height: min(var(--ts-reel-scrim-bottom), 50%); background: linear-gradient(transparent, var(--ts-media-scrim-bottom)); }
+
+/* ---- the phone form (design 3 decision 7b): the app's controls in a fixed, centered column the shape of a 9:16 video on this stage:
+   min(SW, RH x 9/16) wide, depending on the window only. For a 9:16 video the column is the video; for a wider one the controls stand on the wall
+   above and below the frame, as the app's stand on its stage around a wide video. They wear the app's media pill. The app's top gradient lies in the frame (see
+   .ts-reel-scrim--top above: on the frame only, never on the wall). The desktop form has no chrome layer. ---- */
+.ts-reels--phone > .ts-reel-pager > .ts-reel-chrome { --rl-pcw: min(100cqw, calc(var(--rl-rh) * 9 / 16)); inset-inline: calc((100cqw - var(--rl-pcw)) / 2); container-type: inline-size; }
+.ts-reel-phone-act { position: absolute; inset-inline-end: var(--ts-reel-top-side); inset-block-end: var(--ts-space-2); display: flex; align-items: center; }
+.ts-reel-phone-act > .ts-tooltip-host > .ts-icon-btn, .ts-reel-phone-act > .ts-icon-btn { width: var(--ts-button-h); height: var(--ts-button-h); margin: calc((var(--ts-touch) - var(--ts-button-h)) / 2) /* the app's 40 px disc in its 48 px footprint */; border-radius: 50%; background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-hover-layer); }
+@media (hover: hover) { .ts-reel-phone-act .ts-icon-btn:hover { background: var(--ts-media-pill-hover); } }
+.ts-reel-phone-act .ts-icon-btn.is-hover, .ts-reel-phone-act .ts-icon-btn:active, .ts-reel-phone-act .ts-icon-btn[aria-pressed="true"] { background: var(--ts-media-pill-hover); }
+.ts-reel-phone-act .ts-icon-btn[aria-pressed="true"]:not(.ts-like) { color: var(--ts-media-accent); }
+
+/* ---- top row (C-R05): 48 px, 6 px sides, 4 px below the safe top ---- */
+.ts-reel-top { position: absolute; top: calc(env(safe-area-inset-top, 0px) + var(--ts-reel-top-gap)); inset-inline: var(--ts-reel-top-side); display: flex; align-items: center; gap: var(--ts-space-1); min-height: var(--ts-touch); }
+.ts-reel-top__start, .ts-reel-top__end { display: flex; align-items: center; gap: var(--ts-space-1); min-width: 0; }
+.ts-reel-top__start { flex: none; } /* the mute disc never shrinks: at a narrow frame the pills give way, not the disc (the prototype let it shrink and the pills overlapped it) */
+.ts-reel-top__end { flex: 0 1 auto; margin-inline-start: auto; }
+
+/* ---- mute pill and the sound-blocked hint (C-R06, C-W04) ---- */
+.ts-reel-mute { display: inline-flex; align-items: center; gap: var(--ts-space-1); min-width: 0; flex: 0 0 auto; }
+.ts-reel-hint { box-shadow: inset 0 0 0 1px var(--ts-media-hover-layer); }
+.ts-reel-hint { display: none; flex: 0 8 auto; min-width: 0; min-height: var(--ts-reel-pill-h); padding: 0 var(--ts-space-3); overflow: hidden; border-radius: var(--ts-radius-pill); background: var(--ts-media-pill); color: var(--ts-media-ink);
+  font: var(--ts-label-lg); font-weight: var(--ts-weight-semibold); line-height: var(--ts-reel-pill-h); white-space: nowrap; text-overflow: ellipsis; pointer-events: none; text-shadow: var(--ts-media-shadow); }
+/* the hint hangs under the mute pill, so the top row keeps its room for the Sort by and Filter pills */
+.ts-reel-hint { position: absolute; top: calc(100% + var(--ts-space-1)); inset-inline-start: 0; max-width: 100%; /* the top row's width (the frame), not the window's: the prototype's 60vw ran past a narrow frame */ }
+.ts-reel-mute.is-open .ts-reel-hint { display: block; }
+
+/* ---- Sort by and Filter pills (C-R07, C-R08): 40 px face inside a 48 px target, as the app (ReelsLook.pillHeight 40, full-round). DL-06's
+   flat 32 px form is not built (owner: only the video frame is square; look guideline: the app's form; contrast on white also fails
+   without the backing: top scrim 2.97 : 1 at best, about 2.0 : 1 where the label sits). ---- */
+.ts-reel-pill { display: inline-flex; align-items: center; flex: 0 1 auto; min-width: 0; min-height: var(--ts-touch); padding: var(--ts-space-1) 0; border: 0; border-radius: var(--ts-radius-pill); background: transparent; color: var(--ts-media-ink);
+  font: var(--ts-label-lg); font-weight: var(--ts-weight-semibold); cursor: pointer; text-decoration: none; position: relative;
+  transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); } /* M-109 / M-021: release 180 ms springPop */
+.ts-reel-pill__face { display: inline-flex; align-items: center; gap: var(--ts-space-2); min-width: 0; max-width: 100%; box-sizing: border-box; min-height: var(--ts-reel-pill-h); padding: 0 var(--ts-space-3); border-radius: var(--ts-radius-pill); background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-hover-layer); position: relative;
+  transition: background-color var(--ts-dur-micro); }
+.ts-reel-pill__icon { flex: none; display: inline-flex; align-items: center; }
+.ts-reel-pill__label { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: var(--ts-media-shadow); }
+.ts-reel-pill__drop { flex: none; display: inline-flex; align-items: center; justify-content: center; width: var(--ts-icon-sm); height: var(--ts-icon-sm); opacity: 0.9; }
+.ts-reel-pill__dot { position: absolute; top: var(--ts-space-1); inset-inline-end: var(--ts-space-1); width: var(--ts-reel-filter-dot); height: var(--ts-reel-filter-dot); border-radius: 50%; background: var(--ts-media-accent); box-shadow: 0 0 0 1.5px var(--ts-media-bg); }
+/* RL-fix5 W4: under 14 rem of screen width (a 400 px window at 200 % text; below the box's own floor) the two pills do not fit with their words:
+   they drop to their icons, as the app's top row gives way on a narrow phone. The words stay as the accessible names (clipped, not removed). */
+@container (max-width: 14rem) {
+  .ts-reel-pill__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .ts-reel-pill__drop { display: none; }
+}
+@media (hover: hover) { .ts-reel-pill:hover .ts-reel-pill__face { background: var(--ts-media-pill-hover); } }
+.ts-reel-pill.is-hover .ts-reel-pill__face { background: var(--ts-media-pill-hover); }
+.ts-reel-pill:active, .ts-reel-pill.is-pressed { transform: scale(var(--ts-press-scale)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); } /* M-109 / M-020: press 90 ms easeOut */
+.ts-reel-pill:active .ts-reel-pill__face, .ts-reel-pill.is-pressed .ts-reel-pill__face { background: var(--ts-media-pill-hover); }
+
+/* ---- 2x label (C-R09) and Filled/Fitted note (C-R10) ---- */
+.ts-reel-speed { position: absolute; top: calc(env(safe-area-inset-top, 0px) + var(--ts-reel-speed-top)); inset-inline-start: 50%; transform: translate(-50%, -20%) /* typed: the app's AnimatedSlide offset (0, -0.2) of the label's own height (reels_chrome.dart 437); no app token */; min-height: 28px /* typed: C-R09, 28 dp label; no app token */; display: flex; align-items: center; gap: 6px; padding: 6px 12px 6px 10px /* typed: the app's EdgeInsetsDirectional.fromSTEB(10, 6, 12, 6), reels_chrome.dart 452; no token */; border-radius: var(--ts-radius-lg) /* T5: the app's radiusLg, not a full pill */;
+  background: var(--ts-media-pill); color: var(--ts-media-ink); font: var(--ts-label-lg); font-size: 0.8125rem /* the app's 13 */; font-weight: var(--ts-weight-semibold); opacity: 0; pointer-events: none; z-index: 3;
+  transition: opacity var(--ts-reel-dur-speed-fade) linear, transform var(--ts-reel-dur-speed-fade) var(--rl-ease-reels); } /* M-101: opacity linear, slide Cubic(0, 0, 0.2, 1) */
+/* T5 (RL-fix3): the app's fast-forward icon (Icons.fast_forward_rounded, 18) before the text; the kit has no such glyph, so it is drawn here as a mask */
+.ts-reel-speed__icon { flex: none; width: 18px; height: 18px; background: currentColor; -webkit-mask: var(--rl-ff) center / contain no-repeat; mask: var(--rl-ff) center / contain no-repeat; --rl-ff: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 7.5v9c0 .8.9 1.3 1.6.8l6.4-4.5c.6-.4.6-1.2 0-1.6L5.6 6.7C4.9 6.2 4 6.7 4 7.5zm9 0v9c0 .8.9 1.3 1.6.8l6.4-4.5c.6-.4.6-1.2 0-1.6l-6.4-4.5c-.7-.5-1.6 0-1.6.8z'/%3E%3C/svg%3E"); }
+.ts-reel-speed.is-shown { opacity: 1; transform: translate(-50%, 0); }
+.ts-reel-note { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 112px /* typed: C-R10, 112 dp below the safe top; no app token */); inset-inline-start: 50%; transform: translateX(-50%); padding: var(--ts-space-2) var(--ts-space-4); border-radius: var(--ts-radius-lg); background: var(--ts-media-pill); color: var(--ts-media-ink);
+  font: var(--ts-label-lg); opacity: 0; pointer-events: none; z-index: 3; white-space: nowrap; }
+.ts-reel-note.is-shown { opacity: 1; }
+.ts-reel-note.is-running { animation: ts-reel-note-run 1100ms linear both /* typed: C-R10, 1.1 s note life; no app token */; }
+@keyframes ts-reel-note-run { 0% { opacity: 0; transform: translate(-50%, -4px) /* typed: the note's rise at its start (C-R10); no app token */; } 11% { opacity: 1; transform: translateX(-50%); } 82% { opacity: 1; transform: translateX(-50%); } 100% { opacity: 0; transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .ts-reel-speed { transition: none; } .ts-reel-note.is-running { animation: none; opacity: 1; } }

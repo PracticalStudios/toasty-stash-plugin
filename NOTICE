@@ -1,0 +1,30 @@
+Toasty Stash plugin: third-party material copied into this repository
+==================================================================
+
+This file lists material that was copied from elsewhere, with its origin, version and license. The repository's own
+code is intended to be licensed under AGPL-3.0 (package.json "license" field: AGPL-3.0-only). The owner has NOT yet
+confirmed that license choice, and nothing here decides whether or how the project is published.
+
+Copied files
+------------
+1. src/stash/pluginApi.d.ts
+   Origin:  https://github.com/stashapp/stash, file ui/v2.5/src/pluginApi.d.ts
+   Version: tag v0.31.1 (the Stash version this plugin is tested against)
+   License: AGPL-3.0 (the Stash project's license)
+   Use:     TypeScript declarations of the PluginApi object that Stash gives to plugins. Copied verbatim except for a
+            header comment.
+
+2. src/ui/fonts/roboto-regular.woff2, roboto-medium.woff2, roboto-bold.woff2 (and roboto_license.txt beside them)
+   Origin:  Roboto 400, 500 and 700 as in the approved prototype (.planning/plugin/prototype/assets/fonts/*.ttf), which were copied
+            unchanged from the Flutter SDK's material_fonts (Roboto, Christian Robertson / Google)
+   License: Apache License 2.0 (full text: src/ui/fonts/roboto_license.txt; built into the plugin as dist/app/fonts/)
+   Use:     The plugin's font, declared as the family "Toasty Roboto" in src/ui/base/fonts.shell.css. The .woff2 files are SUBSETS
+            of the .ttf files (Latin, Latin-1 Supplement and the general punctuation the app's English text uses), made with
+            fontTools; the glyphs are unchanged.
+
+To be added by the packaging piece (IN-05) when the files are added to the repository
+-------------------------------------------------------------------------------------
+- (nothing open: the Roboto files are listed above.)
+
+Not copied, only installed as development dependencies (not shipped in the plugin): the npm packages named in
+package.json, each under its own license (see node_modules/<package>/LICENSE after npm ci).

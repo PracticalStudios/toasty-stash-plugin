@@ -1,0 +1,35 @@
+/* family: feed (FD-05); blocks: ts-feed-media (C-F17 to C-F23): the scene card's media frame, the picture under the video, the live video, the hit area, the buffering ring's place, the studio and specs overlays, the playing strip and the mute toggle.
+   Copied from the prototype's components/feed.css lines 78-104, same class names and tokens. Changes, each with its reason:
+   - the frame's ratio is var(--ts-feed-aspect, 16 / 9) (the app: first file's width over height, never below 0.8; 16:9 when unknown), set by SceneMedia only when the caller passes it;
+   - the prototype's poster <img> and live <img> become the kit's Picture inside .ts-feed-media__pic (it fills the frame instead of using its own 16:9 ratio) and the pool's <video> inside .ts-feed-media__live (the pool owns the element; its box and crop are set here, the same cover crop as the picture so the hand-over has no jump);
+   - the live layer is transparent until the video has a frame (is-playing / is-handed-off on the frame), then fades in over the picture; the picture is never taken away;
+   - the overlay rules are scoped to the frame (.ts-feed-media >) so the gallery card's studio line (fd-08.css) keeps its own;
+   - added: a soft top and foot scrim (the media scrim tokens) under the overlay text, so it reads over a white picture (the brief of FD-05; the prototype relies on text shadows only);
+   - added: the C-W04 hint beside the mute toggle (the prototype draws no hint; the component row asks for one when the browser blocks sound). */
+.ts-feed-media { position: relative; display: block; width: 100%; aspect-ratio: var(--ts-feed-aspect, 16 / 9); overflow: hidden; border-radius: var(--ts-radius-lg); background: var(--ts-media-bg); color: var(--ts-media-ink); isolation: isolate; }
+.ts-feed-media__pic { position: absolute; inset: 0; display: block; }
+.ts-feed-media__pic > .ts-thumb { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.ts-feed-media__live { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-poster-fade) var(--ts-ease-sheet); }
+.ts-feed-media__live > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; background: transparent; }
+.ts-feed-media.is-playing > .ts-feed-media__live, .ts-feed-media.is-handed-off > .ts-feed-media__live { opacity: 1; }
+.ts-feed-media.has-scrim::before { content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none; background: linear-gradient(to bottom, var(--ts-media-scrim-top), transparent 26%), linear-gradient(to top, var(--ts-media-scrim-bottom), transparent 30%); }
+.ts-feed-media__hit { position: absolute; inset: 0; z-index: 1; padding: 0; border: 0; background: transparent; cursor: pointer; }
+@media (hover: hover) { .ts-feed-media__hit:hover { background-color: var(--ts-media-hover-layer); } }
+.ts-feed-media__hit.is-hover { background-color: var(--ts-media-hover-layer); }
+.ts-feed-media__hit:focus-visible, .ts-feed-media__hit.is-focus { outline-offset: calc(var(--ts-focus-ring-offset) * -1); box-shadow: none; }
+.ts-feed-media > .ts-buffering { z-index: 2; }
+.ts-feed-media > .ts-feed-media__studio { position: absolute; z-index: 2; top: var(--ts-space-3); inset-inline-end: var(--ts-space-3); max-width: 70%; margin: 0; font: var(--ts-label-lg); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-130); text-align: end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--ts-media-ink) 75%, transparent); /* owner 2026-11-14: no box; the app's label opacity on the ink, not on the shadow */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow), var(--ts-media-shadow); pointer-events: none; }
+.ts-feed-media__specs { position: absolute; z-index: 2; bottom: var(--ts-space-3); inset-inline-end: var(--ts-space-3); display: flex; align-items: baseline; gap: var(--ts-space-2); margin: 0; font: var(--ts-label-md); font-weight: var(--ts-weight-medium); line-height: var(--ts-leading-120); font-variant-numeric: tabular-nums;
+  color: var(--ts-media-ink); /* owner 2026-11-14: no box */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); pointer-events: none; transition: opacity var(--ts-dur-fade) linear; /* M-071: AnimatedOpacity(durFade), default linear curve (feed_scene_card.dart:406-410) */ }
+.ts-feed-media__res { font-weight: var(--ts-weight-bold); }
+.ts-feed-media__specs.is-faded, .ts-feed-media__specs.is-hidden { opacity: 0; }
+.ts-feed-media__strip { position: absolute; inset: 0; z-index: 2; pointer-events: none; transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet); /* M-072: durFade in on easeSheet (feed_scene_overlays.dart:207-210) */ }
+.ts-feed-media__strip.is-hidden { opacity: 0; transition-timing-function: var(--ts-ease-out); /* out on easeOut */ }
+.ts-feed-media__time { position: absolute; inset-inline-start: var(--ts-space-3); bottom: var(--ts-space-3); margin: 0; font: var(--ts-label-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-100); font-variant-numeric: tabular-nums; color: var(--ts-media-ink); text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); }
+.ts-feed-media__rail { position: absolute; inset-inline: 0; bottom: 0; height: var(--ts-seek-track); background: var(--ts-media-rail); }
+.ts-feed-media__fill { position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(var(--ts-feed-progress, 0) * 100%); background: var(--ts-media-ink); }
+.ts-feed-media__tick { position: absolute; top: 0; bottom: 0; width: 2px; margin-inline-start: -1px; inset-inline-start: var(--ts-feed-at, 0%); background: var(--ts-media-bg); }
+.ts-feed-media__mute { position: absolute; z-index: 3; inset-inline-end: 0; bottom: var(--ts-space-1); }
+.ts-feed-media__hint { position: absolute; z-index: 3; inset-inline-end: var(--ts-touch); bottom: var(--ts-space-3); max-width: calc(100% - var(--ts-touch) - var(--ts-space-3)); padding: var(--ts-space-1) var(--ts-space-3); border-radius: var(--ts-radius-pill); background: var(--ts-media-pill); color: var(--ts-media-ink); font: var(--ts-label-md); font-weight: var(--ts-weight-semibold); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; text-shadow: var(--ts-media-shadow); }
+@media (prefers-reduced-motion: reduce) { .ts-feed-media__live, .ts-feed-media__specs, .ts-feed-media__strip { transition: none; } }

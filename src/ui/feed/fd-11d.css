@@ -1,0 +1,71 @@
+/* FD-11d: the Feed's name picker (C-F120 .. C-F126). Family feed-saved of the prototype (components/feed-saved.css: blocks
+   ts-fsv-search, ts-fsv-count, ts-fsv-picker, ts-fsv-pick, ts-fsv-empty), the rules of the components built here copied unchanged,
+   then the rules where the APP wins over the drawing (listed in the hand-back): the loading state is a spinner (the drawing's three
+   skeleton rows are the app's optional caller placeholder, which the Browse picker does not pass), the later-page footer is a
+   48 dp row (not the 72 dp end-of-list slot), a quiet failure is a blank row, the optional "tick" row form is the Reels pick row.
+   App: features/browse/ui/criterion_id_picker.dart, criterion_id_picker_picked.dart. */
+
+/* ---- picker search box (C-F121): 16 by 8 dp padding. The app's field shows no character count: the kit's counter is hidden ---- */
+.ts-fsv-search { padding: var(--ts-space-2) var(--ts-space-4); --ts-fill: var(--ts-fill-raised); }
+.ts-fsv-search .ts-field__counter { display: none; }
+
+/* ---- empty state text (C-F125 no results) ---- */
+.ts-fsv-empty { margin: 0; padding: var(--ts-space-5) var(--ts-space-4); text-align: center; font: var(--ts-body-md); color: var(--ts-text-muted); }
+
+/* ---- count line under the picker search (C-F126): keeps its height while the total is unknown ---- */
+.ts-fsv-count { margin: 0; padding: 0 var(--ts-space-4); min-height: 1.4em /* typed: one text line, so the height follows the text size; no token */; font: var(--ts-body-sm); color: var(--ts-text-tertiary); }
+
+/* ---- id picker column (C-F120): order is picked chips, search, count line, rows; picked below moves the chips ---- */
+.ts-fsv-picker { display: flex; flex-direction: column; min-width: 0; color: var(--ts-text); --ts-fill: var(--ts-fill-raised); --ts-skeleton: var(--ts-fill-strong); }
+.ts-fsv-picker > .ts-fsv-search { order: 1; }
+.ts-fsv-picker > .ts-fsv-count { order: 2; }
+.ts-fsv-picker__picked { order: 0; padding: 0 var(--ts-space-4); position: relative; }
+.ts-fsv-picker__picked:empty { display: none; }
+.ts-fsv-picker__picked .ts-chip__remove { width: var(--ts-touch); height: var(--ts-touch); margin: calc(-1 * var(--ts-space-3)) calc(-1 * var(--ts-space-4)) calc(-1 * var(--ts-space-3)) 0; }
+.ts-fsv-picker--picked-below > .ts-fsv-picker__picked { order: 3; }
+.ts-fsv-picker__list { order: 4; display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+/* box mode: the list has its own height limit and scrolls; sliver mode: the list is part of the page scroll */
+.ts-fsv-picker--box > .ts-fsv-picker__list { max-height: 320px /* typed: C-F120 box-mode list height limit (320 dp); no app token */; overflow-y: auto; overscroll-behavior: contain; }
+.ts-fsv-picker--sliver > .ts-fsv-picker__list { max-height: none; overflow: visible; }
+
+/* ---- the "+N more" probes of the fold's measure pass: drawn out of sight, only to read their widths (not in the drawing) ---- */
+.ts-fsv-picked-probe { position: absolute; inset: 0 auto auto 0; display: flex; flex-direction: column; align-items: flex-start; visibility: hidden; pointer-events: none; white-space: nowrap; }
+
+/* ---- result row (C-F124): at least 48 dp, check mark, name up to two lines ---- */
+.ts-fsv-pick { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; cursor: pointer; }
+.ts-fsv-pick__name { flex: 1 1 auto; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ts-fsv-pick__tick { flex: none; margin-inline-start: auto; color: var(--ts-accent); }
+@media (hover: hover) { .ts-fsv-pick:hover { background: var(--ts-hover-layer); } }
+.ts-fsv-pick.is-hover { background: var(--ts-hover-layer); }
+.ts-fsv-pick:active, .ts-fsv-pick.is-pressed { background: var(--ts-press-layer); }
+/* thousands of names (not in the drawing): a row outside the view costs no layout and no paint; its size is remembered once drawn */
+.ts-fsv-pick { content-visibility: auto; contain-intrinsic-block-size: auto var(--ts-touch); }
+.ts-fsv-pick__marker { display: block; height: 0; flex: none; pointer-events: none; }
+.ts-fsv-pick .ts-check-wrap { flex: none; }
+
+/* ---- states of the list (C-F125): the loading spinner and the error block fade in, as the app's state swap does ---- */
+.ts-fsv-state { animation: ts-fsv-state-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+.ts-fsv-state--loading { display: flex; align-items: center; justify-content: center; min-height: calc(var(--ts-space-4) * 2 + var(--ts-icon-md)); padding: var(--ts-space-4); box-sizing: content-box; }
+.ts-fsv-rows { display: flex; flex-direction: column; animation: ts-fsv-state-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+@keyframes ts-fsv-state-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ts-fsv-state, .ts-fsv-rows { animation: none; } }
+/* later-page footer: one 48 dp row (minTouchTarget), so the rows of the next page take its place without a jump */
+.ts-fsv-more { display: flex; align-items: center; justify-content: center; min-height: var(--ts-touch); }
+.ts-fsv-more--failed { min-height: 0; }
+
+/* ---- the optional "tick" row form (the Reels pick row, reels_pick_row.dart): round initial or picture, name, scene line, round tick ---- */
+.ts-fsv-pick--tick { min-height: var(--ts-pick-row-min-h); }
+.ts-fsv-pick--tick { contain-intrinsic-block-size: auto var(--ts-pick-row-min-h); }
+.ts-fsv-pick__lead { flex: none; display: inline-grid; place-items: center; width: var(--ts-avatar-md); height: var(--ts-avatar-md); margin-inline: 2px /* typed: keeps the ring inside the row's 4 dp inset, as the Reels row does; no token */; }
+.ts-fsv-pick__round { isolation: isolate; }
+.ts-fsv-pick__round.is-picked::after { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: 50%; border: 2px solid var(--ts-accent); pointer-events: none; }
+.ts-fsv-pick__letter { display: block; max-width: 100%; overflow: hidden; white-space: nowrap; font-size: min(0.875rem, 18px); line-height: 1; }
+.ts-fsv-pick__minus { display: block; width: var(--ts-space-3); height: 2px; border-radius: var(--ts-hairline); background: var(--ts-text-muted); }
+.ts-fsv-pick__round > .ts-thumb { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; aspect-ratio: auto; background: transparent; }
+.ts-fsv-pick__round > .ts-thumb > .ts-placeholder { display: none; }
+.ts-fsv-pick__round > .ts-thumb > img.ts-thumb__img { object-position: top center; transition-duration: var(--ts-dur-chrome-fade); }
+.ts-fsv-pick__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ts-fsv-pick__sub { font: var(--ts-body-sm); color: var(--ts-text-tertiary); }
+.ts-fsv-pick--tick .ts-fsv-pick__tick { display: inline-grid; place-items: center; width: var(--ts-icon-md); height: var(--ts-icon-md); border-radius: 50%; }
+.ts-fsv-pick--tick .ts-fsv-pick__tick.is-on { background: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-fsv-pick--tick .ts-fsv-pick__tick .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }

@@ -1,0 +1,48 @@
+/* FD-11c: the Feed filter window's criterion editors (C-F71 condition chooser, C-F72 value fields, C-F73 rating rows, C-F74 yes / no,
+   C-F75 resolution chips, C-F76 gender and orientation chips, C-F77 names list and sub-items switch, C-F78 validation message).
+   Rules copied from prototype components/feed-filter.css (family feed-filter: ts-ff-range, ts-ff-list, ts-ff-switch), unchanged in
+   substance. Not copied: ts-ff-menu (the open menu card): the kit's anchored menu window draws the condition menu (the app's
+   dropdown floats over the content). Added (no prototype rule, structure only): .ts-ff-condition, .ts-ff-fields, .ts-ff-names,
+   .ts-ff-chips and the invalid outline of fields that share one message (the kit's field draws is-invalid only with its own).
+   The editor card itself (.ts-ff-editor) is FD-11b's (fd-11b.css). */
+
+/* ---- condition chooser (C-F71): the full-width select field; the menu is the kit's window ---- */
+.ts-ff-condition { display: block; min-width: 0; }
+.ts-ff-condition .ts-field--select { width: 100%; }
+/* the open menu's current row is filled (prototype .ts-ff-menu__item.is-selected) */
+.ts-ff-condition-rows .ts-window-row.is-selected { background-color: var(--ts-fill-strong); }
+
+/* ---- value fields (C-F72): one or two outline fields, 12 px apart as the card's own gap ---- */
+.ts-ff-fields { display: flex; flex-direction: column; gap: var(--ts-space-3); min-width: 0; }
+.ts-ff-fields > * { min-width: 0; }
+/* the message below them is shared (C-F78): every field wears the danger outline while it shows */
+.ts-ff-fields--invalid .ts-field { border-color: var(--ts-danger); }
+
+/* ---- from and to rows (C-F73): a label, then five stars ---- */
+.ts-ff-range { display: flex; flex-direction: column; gap: var(--ts-space-1); }
+.ts-ff-range__row { display: flex; align-items: center; gap: var(--ts-space-2); min-width: 0; }
+.ts-ff-range__label { flex: none; width: var(--ts-touch); font: var(--ts-label-md); color: var(--ts-text-muted); }
+
+/* ---- choice chips (C-F75, C-F76): wrap onto new lines, never scroll; the group's own row padding is the card's gap ---- */
+.ts-ff-chips { padding-block: 0; }
+
+/* ---- names editor (C-F77): the switch row above the picker ---- */
+.ts-ff-names { display: flex; flex-direction: column; gap: var(--ts-space-3); min-width: 0; }
+.ts-ff-names > * { min-width: 0; }
+/* the sub-items switch row (C-F77): a label, then the switch at the end */
+.ts-ff-switch { display: flex; flex-direction: column; min-height: var(--ts-touch); }
+.ts-ff-switch .ts-window-row { padding-inline: 0; }
+
+/* ---- names pick list box (C-F77): a 240 px box that scrolls inside; also the empty picker area when no picker is given ---- */
+.ts-ff-list { display: flex; flex-direction: column; height: 240px /* typed: C-F77 names pick list is a 240 dp box; no app token */; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); }
+.ts-ff-list__row { display: flex; align-items: center; gap: var(--ts-space-3); flex: none; width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-space-3); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-md); text-align: start; cursor: pointer;
+  transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
+.ts-ff-list__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ts-ff-list__empty { margin: auto; padding: var(--ts-space-3); font: var(--ts-body-sm); color: var(--ts-text-muted); }
+@media (hover: hover) { .ts-ff-list__row:hover { background-color: var(--ts-hover-layer); } }
+.ts-ff-list__row.is-hover { background-color: var(--ts-hover-layer); }
+.ts-ff-list__row:active, .ts-ff-list__row.is-pressed { background-color: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); }
+@media (prefers-reduced-motion: reduce) { .ts-ff-list__row { transition: none; } .ts-ff-list__row:active, .ts-ff-list__row.is-pressed { transform: none; } }
+
+/* ---- validation message (C-F78): the kit's error line under the controls ---- */
+.ts-ff-valid { margin-top: 0; overflow-wrap: anywhere; }

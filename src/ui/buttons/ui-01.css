@@ -1,0 +1,52 @@
+/* family: buttons (screens part, UI-01): the variants and looks only our own screens use: filled, outline, text, danger, large, expand,
+   loading; muted, tonal, filled, on-media, badge, dot, refreshing and float icon buttons. The base rules are in ui-01.shell.css. */
+
+/* 200 % text: the label is a bare text node of the flex button, so .ts-btn__label (shell sheet) never applied; a long word breaks inside the button instead of running out of it */
+.ts-btn { overflow-wrap: anywhere; }
+.ts-btn--lg { min-height: var(--ts-button-h-lg); padding-inline: var(--ts-sheet-body-side); }
+.ts-btn--expand { display: flex; width: 100%; }
+.ts-btn--filled { background: var(--ts-primary-fill); color: var(--ts-on-primary-fill); }
+.ts-btn--outline { background: transparent; border-color: var(--ts-outline); }
+.ts-btn--text { background: transparent; color: var(--ts-link); padding-inline: var(--ts-space-3); }
+.ts-btn--danger { background: transparent; border-color: var(--ts-outline); color: var(--ts-danger-ink); }
+.ts-btn--danger-filled { background: var(--ts-danger); color: var(--ts-on-danger); }
+.ts-btn__spinner { display: none; }
+@media (hover: hover) {
+  .ts-btn--filled:hover, .ts-btn--danger-filled:hover { background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }
+}
+.ts-btn--filled.is-hover, .ts-btn--danger-filled.is-hover { background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }
+.ts-btn--filled:active, .ts-btn--filled.is-pressed { background-image: linear-gradient(var(--ts-inverse-press-layer), var(--ts-inverse-press-layer)); }
+.ts-btn.is-loading { pointer-events: none; }
+.ts-btn.is-loading .ts-btn__spinner { display: inline-block; width: var(--ts-icon-xs); height: var(--ts-icon-xs); border-radius: 50%; border: 2px solid currentColor; border-top-color: transparent; animation: ts-btn-spin var(--ts-dur-spinner) linear infinite; }
+.ts-btn.is-loading .ts-btn__icon { display: none; }
+@keyframes ts-btn-spin { to { transform: rotate(360deg); } }
+.ts-icon-btn--muted { color: var(--ts-text-muted); }
+.ts-icon-btn--danger { color: var(--ts-danger-ink); }
+.ts-icon-btn--sm { width: var(--ts-button-h); height: var(--ts-button-h); border-radius: var(--ts-radius-md); }
+.ts-icon-btn--chip { width: var(--ts-button-h-sm); height: var(--ts-chip-h); border-radius: var(--ts-radius-md); }
+.ts-icon-btn--tonal { background: var(--ts-fill); }
+/* a tonal button keeps its fill under the state layers, so hover and pressed are seen on it */
+@media (hover: hover) { .ts-icon-btn--tonal:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-icon-btn--tonal.is-hover { background-color: var(--ts-fill); background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-icon-btn--tonal:active, .ts-icon-btn--tonal.is-pressed { background-color: var(--ts-fill); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }
+.ts-icon-btn--filled { background: var(--ts-primary-fill); color: var(--ts-on-primary-fill); border-radius: 50%; box-shadow: var(--ts-shadow-raised); }
+/* on pictures and video: a 40 px dark disc with a faint light rim (so it shows on black too) inside the 48 px target, light glyph (C-R06, C-F23, C-R16, C-R17) */
+.ts-icon-btn--on-media { color: var(--ts-media-ink); background: radial-gradient(circle closest-side, var(--ts-media-pill) 0 calc(var(--ts-button-h) / 2 - 1px), var(--ts-media-hover-layer) calc(var(--ts-button-h) / 2 - 1px) calc(var(--ts-button-h) / 2), transparent calc(var(--ts-button-h) / 2 + 0.5px)); border-radius: 50%; }
+.ts-icon-btn--on-media-soft { color: var(--ts-media-ink); background: radial-gradient(circle closest-side, var(--ts-media-disc) 0 calc(var(--ts-button-h-sm) / 2), transparent calc(var(--ts-button-h-sm) / 2 + 0.5px)); border-radius: 50%; filter: drop-shadow(var(--ts-media-shadow)); }
+.ts-icon-btn__badge { position: absolute; top: var(--ts-space-1); inset-inline-end: 2px; min-width: var(--ts-badge-h); height: var(--ts-badge-h); padding: 0 var(--ts-space-1); border-radius: var(--ts-radius-pill); background: var(--ts-accent); color: var(--ts-on-accent);
+  font: var(--ts-label-sm); line-height: var(--ts-badge-h); text-align: center; font-variant-numeric: tabular-nums; }
+.ts-icon-btn__dot { position: absolute; top: var(--ts-space-2); inset-inline-end: var(--ts-space-2); width: var(--ts-space-2); height: var(--ts-space-2); border-radius: 50%; background: var(--ts-accent); }
+@media (hover: hover) {
+  .ts-icon-btn--filled:hover { background-color: var(--ts-primary-fill); background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }
+  .ts-icon-btn--on-media:hover, .ts-icon-btn--on-media-soft:hover { background-color: var(--ts-media-hover-layer); }
+}
+.ts-icon-btn--filled.is-hover { background-color: var(--ts-primary-fill); background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }
+.ts-icon-btn--on-media.is-hover, .ts-icon-btn--on-media-soft.is-hover { background-color: var(--ts-media-hover-layer); }
+.ts-icon-btn--filled:active, .ts-icon-btn--filled.is-pressed { background-color: var(--ts-primary-fill); }
+/* C-W11 refresh: the glyph spins while a refresh runs */
+.ts-icon-btn.is-refreshing .ts-icon { animation: ts-btn-spin var(--ts-dur-spinner) linear infinite; }
+@media (prefers-reduced-motion: reduce) { .ts-btn.is-loading .ts-btn__spinner, .ts-icon-btn.is-refreshing .ts-icon { animation: none; } } /* list B 1: the app's spinner stands still under reduced motion (spinner.dart:46) */
+/* the back-to-top button of the Feed (C-F35): scales in and out */
+.ts-icon-btn--float { position: absolute; inset-inline-end: var(--ts-space-4); bottom: var(--ts-space-4); z-index: var(--ts-z-bars); transform: scale(0); opacity: 0; transition: transform var(--ts-dur-fade) var(--ts-ease-out), opacity var(--ts-dur-fade); }
+.ts-icon-btn--float.is-shown { transform: scale(1); opacity: 1; transition-timing-function: var(--ts-spring-pop); }
+.ts-icon-btn--float.is-shown:active, .ts-icon-btn--float.is-shown.is-pressed { transform: scale(var(--ts-press-scale)); }

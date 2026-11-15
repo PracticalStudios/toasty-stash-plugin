@@ -1,0 +1,14 @@
+/* family: home (HM-03); blocks: ts-home-list (C-H15, C-H22, C-H23). Rules copied from the prototype's components/home.css (chip list), unchanged in
+   substance; the lines after the copies are HM-03's additions. */
+/* ---- chip list (C-H15): the scrolling content under the bars (top gap 8 px) ---- */
+.ts-home-list { position: relative; min-width: 0; }
+.ts-home-list__pull { display: grid; place-items: center; width: var(--ts-buffering); height: var(--ts-buffering); margin: var(--ts-space-2) auto 0; border-radius: 50%; background: var(--ts-raised); box-shadow: var(--ts-shadow-window); }
+.ts-home-list__pull > .ts-spinner { gap: 0; }
+.ts-home-list__more { grid-column: 1 / -1; display: flex; justify-content: center; min-height: var(--ts-list-end-h); align-items: center; }
+.ts-home-list--empty { display: grid; min-height: var(--ts-measure-empty); place-items: center; }
+
+/* HM-03 additions: the windowed grid sits in a padded body that gives it the .ts-grid padding (top gap 8, gutter at the sides, 16 below);
+   the list measures the body's content width for its column count. The image grid's gap is space 3 (prototype .ts-grid--image). */
+.ts-home-list__body { padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-4); min-width: 0; }
+.ts-home-list__body--image { --ts-vlist-gap: var(--ts-space-3); --ts-vlist-col-gap: var(--ts-space-3); }
+@media (min-width: 600px) { .ts-home-list__body { padding-inline: var(--ts-gutter-roomy); } }

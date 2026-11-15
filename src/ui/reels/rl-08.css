@@ -1,0 +1,26 @@
+/* RL-08 (screens stylesheet). Design 3 decision 3c: the title and the line under it ("performer · studio · date") lie on their own video, at the
+   frame's bottom start corner: 16 px from the frame's start edge, 12 px above its bottom edge, at most min(frame width - 32 px, 640 px) wide, one line
+   each, cut with an ellipsis. The app's treatment, unchanged: the app's type (--ts-reel-info-title 15 / 20 semibold, --ts-reel-info-meta 12.5 / 16),
+   light ink (--ts-media-ink), the app's soft text shadow (--ts-media-shadow), over the app's bottom gradient (rl-06.css .ts-reel-scrim--bottom, clipped by
+   the frame). No box, no pill, no backing behind the text (rule D18; owner: "text overlayed on top of video thumbnails should not have a dark
+   background"). The text is content: it slides with its page and fades with the column and the times (rl-06.css .ts-reel-fade). The Like button
+   (UI-07) is in the column. */
+.ts-reel-frame { isolation: isolate; }
+.ts-reel-text { position: absolute; inset-inline-start: var(--ts-space-4); inset-block-end: var(--ts-space-3); z-index: 2; display: flex; max-width: min(calc(100% - 2 * var(--ts-space-4)), var(--ts-reel-info-max)); min-width: 0; pointer-events: none; }
+
+/* a reel with no shape after SHAPE_WAIT_MS (Z6): its title and line lie on the WALL at the room's bottom start corner, in the page's ink, with no gradient and no shadow */
+.ts-reel-text--wall .ts-reel-info { color: var(--ts-text); text-shadow: none; }
+.ts-reel-text--wall .ts-reel-info__sub { color: var(--ts-text-muted); }
+/* ---- the title (C-R15): plain light text with the soft shadow, no box. Amendment B: it stays a button (a press opens the details); not a Tab stop. ---- */
+.ts-reel-info { flex: 0 1 auto; min-width: 0; max-width: 100%; padding: 0; border: 0; background: transparent; color: var(--ts-media-ink); text-align: start; cursor: pointer; text-shadow: var(--ts-media-shadow); pointer-events: auto;
+  display: flex; flex-direction: column; justify-content: center; }
+.ts-reel-info__title { display: flex; align-items: center; min-width: 0; font: var(--ts-reel-info-title); }
+.ts-reel-info__text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-reel-info__sub { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-reel-info-meta); color: var(--ts-media-ink) /* C-16: the muted ink is 4.13:1 over a bright frame under the scrim */; }
+.ts-reel-info__bar { display: block; width: 55%; min-width: 8rem; height: var(--ts-space-3); margin: var(--ts-space-1) 0; border-radius: var(--ts-radius-sm); background: var(--ts-media-rail); animation: ts-skeleton-breath var(--ts-dur-breath) ease-in-out var(--ts-dur-breath-delay) infinite; }
+.ts-reel-info:disabled, .ts-reel-info.is-disabled { pointer-events: none; opacity: var(--ts-disabled-opacity); cursor: default; }
+@media (hover: hover) { .ts-reel-info:hover .ts-reel-info__text { text-decoration: underline; } }
+.ts-reel-info.is-hover .ts-reel-info__text { text-decoration: underline; }
+.ts-reel-info:active, .ts-reel-info.is-pressed { opacity: 0.8; }
+.ts-reel-info:focus-visible, .ts-reel-info.is-focus { border-radius: var(--ts-radius-sm); }
+@media (prefers-reduced-motion: reduce) { .ts-reel-info__bar { animation: none; } }

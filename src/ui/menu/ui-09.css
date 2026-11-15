@@ -1,0 +1,12 @@
+/* family: menu; blocks: ts-menu (window form only, the rules of the card menu C-H39, C-F36 and the right-click menu C-W03)
+   The frame and the rows are UI-05's (src/ui/window/ui-05.css: .ts-window--menu, .ts-window-row). These rules set the size
+   and the row metrics of the prototype's window form (components/menu.css, `.ts-menu--window`), only for the three ids
+   of this piece, so the other menus of UI-05 keep their own size. The sheet form (under 600 px, touch) is not built. */
+.ts-window--menu[data-component="C-H39"], .ts-window--menu[data-component="C-F36"], .ts-window--menu[data-component="C-W03"] {
+  width: max-content; min-width: 220px /* typed: the menu window is at least 220 dp wide; no token */; max-width: min(var(--ts-measure-menu), calc(100% - var(--ts-space-4)));
+}
+.ts-window--menu[data-component="C-H39"] .ts-window-row, .ts-window--menu[data-component="C-F36"] .ts-window-row, .ts-window--menu[data-component="C-W03"] .ts-window-row {
+  min-height: var(--ts-button-h); padding: var(--ts-space-1) var(--ts-space-4); gap: var(--ts-space-3); font: var(--ts-body-md);
+}
+/* a divider between two groups of rows (prototype components/menu.css .ts-menu__divider); not a row: the arrow keys skip it */
+.ts-menu__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-outline); flex: none; }

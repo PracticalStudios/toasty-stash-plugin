@@ -1,0 +1,9 @@
+/* Roboto, declared as the private family "Toasty Roboto" so that Stash's own font stack (which names Roboto after Segoe UI) can never pick it up (Apache License 2.0; src/ui/fonts/roboto_license.txt, NOTICE), the font of the approved design. Declared once, here, because the
+   navigation draws it on every Stash page; the browser fetches a face only when text in that face is on the page. The files are subsets
+   (Latin, Latin-1, general punctuation the app's English text uses) in WOFF2, built from src/ui/fonts/ into dist/app/fonts/ and served by
+   Stash at /plugin/toasty-stash/assets/app/fonts/. The address is relative to this stylesheet (served at /plugin/toasty-stash/css), so it
+   works under any base path. 600 uses the bold file (the prototype does the same: no static 600 file exists). The family is applied only
+   inside `.ts-root` (via --ts-font in tokens.css), never to body, html or a Stash element. */
+@font-face { font-family: "Toasty Roboto"; font-style: normal; font-weight: 400; font-display: swap; src: url("assets/app/fonts/roboto-regular.woff2") format("woff2"); }
+@font-face { font-family: "Toasty Roboto"; font-style: normal; font-weight: 500; font-display: swap; src: url("assets/app/fonts/roboto-medium.woff2") format("woff2"); }
+@font-face { font-family: "Toasty Roboto"; font-style: normal; font-weight: 600 700; font-display: swap; src: url("assets/app/fonts/roboto-bold.woff2") format("woff2"); }

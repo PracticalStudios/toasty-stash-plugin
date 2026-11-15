@@ -1,0 +1,90 @@
+/* family: window; blocks: ts-window, ts-window-row, ts-window-switch
+   Anchored window: frame (C-R28, C-Y44 menu kind, C-Y13, C-Y28, C-Y39, C-H42), rows (C-Y14, C-R29, C-RF15, C-RF33),
+   switch row (C-R30, C-RF24) (section heading C-RF05, C-RF23 is not built here). App: lib/ui/windows/anchored_window.dart,
+   features/reels/ui/reels_windows.dart. The window is placed by the caller (left/top or right/top as custom
+   properties); it never covers its anchor and scrolls inside when short of room. */
+.ts-window { position: fixed; z-index: var(--ts-z-window); top: var(--ts-window-top, auto); left: var(--ts-window-left, auto); right: var(--ts-window-right, auto); bottom: var(--ts-window-bottom, auto);
+  display: flex; flex-direction: column; width: min(max(320px /* typed: the window of C-R28 is 320 dp wide; no token */, 20rem /* review F3: grows with the text size (rem follows it) */), calc(100% - var(--ts-space-4))); max-height: min(60%, max(560px /* typed: the window height cap; no token */, 35rem)); padding: var(--ts-space-2) 0; overflow: hidden; border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-thumb);
+  background: var(--ts-raised); color: var(--ts-text); box-shadow: var(--ts-shadow-window); transform-origin: var(--ts-window-origin, 50% 50%); transform: scale(0.96); opacity: 0; visibility: hidden;
+  /* M-008 / M-009: AnchoredWindowLook.open 160 ms (anchored_window.dart:42); in on the sheet curve, out on easeOut flipped = this closed state's own
+     curve is --ts-ease-out; it grows from --ts-window-origin (set by AnchoredWindow.tsx: the middle of the control, the window's near edge). The close timer
+     of AnchoredWindow.tsx reads this transition's duration, so the two cannot drift. Token wanted: --ts-dur-window 160 ms (= --ts-dur-micro today). */
+  --ts-window-dur: var(--ts-dur-micro);
+  transition: transform var(--ts-window-dur) var(--ts-ease-out), opacity var(--ts-window-dur) var(--ts-ease-out), visibility 0s var(--ts-window-dur); }
+.ts-window { --ts-fill: var(--ts-fill-raised); --ts-skeleton: var(--ts-fill-strong); }
+.ts-window.is-open { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; transition-timing-function: var(--ts-ease-sheet); }
+.ts-window--menu { max-height: min(85%, max(560px, 35rem) /* review F3: the sort menu's six rows fit at 200 % text on a tall window; a shorter one scrolls inside */); width: min(max(260px /* typed: the menu window is 260 dp wide; no token */, 16.25rem /* review F3: grows with the text size */), calc(100% - var(--ts-space-4))); }
+.ts-window--quick { width: min(280px /* typed: the quick window is 280 dp wide; no token */, calc(100% - var(--ts-space-4))); }
+.ts-window--compact { width: min(600px /* typed: the compact window is 600 dp wide; no token */, calc(100% - var(--ts-space-4))); }
+.ts-window--tall { max-height: min(76%, var(--ts-window-tall-max-h)); }
+.ts-window__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ts-window__head { flex: none; display: flex; align-items: center; gap: var(--ts-space-1); min-height: var(--ts-icon-state); padding: 0 var(--ts-space-2) 0 var(--ts-space-4); }
+.ts-window__head--back { padding-inline-start: 0; }
+.ts-window__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-140); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ts-window__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-outline); flex: none; }
+.ts-window__footer { flex: none; display: flex; justify-content: flex-end; gap: var(--ts-space-2); padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-1); }
+/* review F3: a window taller than its room scrolls inside; while rows are left below, the bottom edge fades (the cue) */
+.ts-window__scroll.has-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
+.ts-window__scroll.is-overflowing + .ts-window__footer { border-top: 1px solid var(--ts-outline); }
+.ts-window__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ts-window__pair { display: grid; grid-template-columns: 1fr 1fr; }
+
+/* ---- row ---- */
+.ts-window-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; text-decoration: none; cursor: pointer;
+  transition: transform var(--ts-dur-press-release) var(--ts-spring-pop), background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+.ts-window-row--tall { min-height: var(--ts-pick-row-min-h); }
+.ts-window-row__lead { flex: none; display: inline-grid; place-items: center; color: var(--ts-text-muted); }
+.ts-window-row__text { flex: 1; min-width: 0; }
+/* a label wraps to two lines, then ends in an ellipsis (a browser cannot shrink text as the app does); the row grows downward */
+.ts-window-row__label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ts-window-row__label--wrap { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.ts-window-row__sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-window-row__end { flex: none; display: inline-flex; align-items: center; gap: var(--ts-space-1); color: var(--ts-text-muted); font: var(--ts-body-md); }
+.ts-window-row__tick { flex: none; width: var(--ts-icon-md); height: var(--ts-icon-md); color: var(--ts-accent); visibility: hidden; }
+.ts-window-row__dot { flex: none; width: var(--ts-space-2); height: var(--ts-space-2); border-radius: 50%; background: var(--ts-accent); }
+.ts-window-row.is-selected .ts-window-row__label, .ts-window-row[role="menuitemradio"][aria-checked="true"] .ts-window-row__label { font-weight: var(--ts-weight-semibold); }
+.ts-window-row.is-selected .ts-window-row__tick, .ts-window-row[aria-checked="true"] .ts-window-row__tick { visibility: visible; }
+.ts-window-row.is-active { background: var(--ts-accent-soft); }
+.ts-window-row.is-active .ts-window-row__label { font-weight: var(--ts-weight-semibold); color: var(--ts-link); /* C-13: text uses the link token (the accent is 3.63:1 on raised in the light look) */ }
+.ts-window-row--danger, .ts-window-row--danger .ts-window-row__lead { color: var(--ts-danger-ink); }
+.ts-window-row--cell { flex-direction: column; justify-content: center; gap: 2px; padding-inline: var(--ts-space-1); text-align: center; font: var(--ts-body-md); }
+.ts-window-row--cell { min-width: 0; }
+.ts-window-row--cell .ts-window-row__text { align-self: stretch; min-width: 0; }
+@media (hover: hover) { .ts-window-row:hover { background-color: var(--ts-hover-layer); } }
+.ts-window-row.is-hover { background-color: var(--ts-hover-layer); }
+.ts-window-row:active, .ts-window-row.is-pressed { background-color: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); transition-duration: var(--ts-dur-press-min), var(--ts-dur-micro); transition-timing-function: var(--ts-ease-out), var(--ts-ease-emphasized); } /* M-020 / M-021: press 90 ms easeOut, release 180 ms springPop, state layer 160 ms emphasized (pressable.dart:170-188) */
+.ts-window-row:focus-visible, .ts-window-row.is-focus { outline-offset: -2px; }
+.ts-window-row:disabled, .ts-window-row.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+
+/* ---- switch row: label (two lines at most), sub-text (two lines at most), switch; one tap target ---- */
+.ts-window-switch { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-pick-row-min-h); padding: var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: var(--ts-text); text-align: start; cursor: pointer; }
+.ts-window-switch__text { flex: 1; min-width: 0; }
+.ts-window-switch__label { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: var(--ts-body-lg); overflow-wrap: anywhere; }
+.ts-window-switch__sub { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+@media (hover: hover) { .ts-window-switch:hover { background: var(--ts-hover-layer); } }
+.ts-window-switch.is-hover { background: var(--ts-hover-layer); }
+.ts-window-switch:active, .ts-window-switch.is-pressed { background: var(--ts-press-layer); }
+.ts-window-switch:focus-visible, .ts-window-switch.is-focus { outline-offset: -2px; }
+.ts-window-switch.is-disabled { pointer-events: none; }
+.ts-window-switch.is-disabled .ts-window-switch__label, .ts-window-switch.is-disabled .ts-switch { opacity: var(--ts-disabled-opacity); }
+
+/* ---- DL-04: pointer-sized rows (the card menu's density: 40 px, 14 px text) wherever the pointer is fine; touch keeps the 48 dp rows above.
+   rem heights grow with the user's text size (200 % text: a row is at least 80 px, labels wrap as before). Placed after the base rules so
+   it wins at equal specificity. Not here: rows in side panels (.ts-sheet--tall, .ts-option-row), which stay reading-size. ---- */
+@media (hover: hover) and (pointer: fine) {
+  .ts-window-row { min-height: 2.5rem; padding-block: var(--ts-space-1); font: var(--ts-body-md); }
+  .ts-window-row--tall, .ts-window-row:has(.ts-window-row__sub) { min-height: 3rem; }
+  .ts-window-row__lead > .ts-icon, .ts-window-row__tick, .ts-window-row > .ts-icon--chevron-right { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
+  .ts-window-switch { min-height: 2.75rem; padding-block: var(--ts-space-1); }
+  .ts-window-switch:has(.ts-window-switch__sub) { min-height: 3.25rem; }
+  .ts-window-switch__label { font: var(--ts-body-md); }
+}
+
+/* ---- UI-05 additions (not in the prototype; behavior the drawing cannot show) ----
+   The barrier is the clear scrim of the prototype (class names ts-scrim ts-scrim--clear is-open, owned by UI-04's sheet.css); the rules
+   below repeat only what the window needs from it so it works on its own: the whole page, under the window, above the page's chrome.
+   The portal root holds nothing but fixed boxes. */
+.ts-window-portal { display: contents; }
+.ts-window-barrier { position: fixed; inset: 0; z-index: var(--ts-z-scrim); background: transparent; pointer-events: auto; }
+.ts-window:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) { .ts-window, .ts-window-row { transition: none; } .ts-window { transform: none; } .ts-window-row:active, .ts-window-row.is-pressed { transform: none; } }

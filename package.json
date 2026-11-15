@@ -1,0 +1,58 @@
+{
+  "name": "toasty-stash-plugin",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Toasty Stash plugin: Home, Feed and Reels for the Stash web interface",
+  "scripts": {
+    "build": "node esbuild.config.js",
+    "dev": "node esbuild.config.js --watch",
+    "typecheck": "tsc --noEmit",
+    "test": "bash tools/run-tests.sh all",
+    "stage": "node tools/stage-plugin.mjs",
+    "stress-slots": "node tools/stress-slots.mjs",
+    "sync-yml": "node tools/sync-yml.mjs"
+  },
+  "toasty": {
+    "slots": {
+      "chromium": 6,
+      "firefox": 2,
+      "unit": 2
+    },
+    "pluginId": "toasty-stash",
+    "stashVersionsTested": [
+      "0.31.1"
+    ],
+    "budgets": {
+      "stashPageBytes": 131072
+    },
+    "requireTexts": false
+  },
+  "devDependencies": {
+    "@apollo/client": "3.14.0",
+    "@fortawesome/fontawesome-svg-core": "7.1.0",
+    "@fortawesome/free-regular-svg-icons": "7.1.0",
+    "@fortawesome/free-solid-svg-icons": "7.1.0",
+    "@fortawesome/react-fontawesome": "0.2.6",
+    "@playwright/test": "1.65.0",
+    "@types/mousetrap": "1.6.11",
+    "@types/node": "22.20.5",
+    "@types/react": "17.0.89",
+    "@types/react-dom": "17.0.26",
+    "@types/react-router-dom": "5.3.3",
+    "esbuild": "0.28.2",
+    "graphql": "16.11.0",
+    "happy-dom": "21.0.4",
+    "mousetrap": "1.6.5",
+    "react": "17.0.2",
+    "react-bootstrap": "1.6.8",
+    "react-dom": "17.0.2",
+    "react-intl": "6.8.9",
+    "react-router-dom": "5.3.4",
+    "typescript": "5.9.3",
+    "vitest": "5.1.0"
+  },
+  "optionalDependencies": {
+    "@rolldown/binding-win32-x64-msvc": "1.2.19"
+  },
+  "license": "AGPL-3.0-only"
+}

@@ -1,0 +1,24 @@
+/* FD-11e: the Feed's saved-filters sheet (C-F110 body, C-F111 rows, C-F112 name search, C-F49 / C-F50). Rules copied unchanged from the
+   prototype: components/feed-saved.css (ts-fsv-search, ts-fsv-empty) and components/feed-sheets.css (ts-fs-saved__row, the C-F50 drawing
+   the app's BrowseOptionRow matches: bookmark mark, name, check mark, Rename and Delete beside it). The dialogs' compact form is
+   src/ui/feed-saved/ui-14.css (UI-14). Not copied: ts-fsv-saved (the C-F110 drawing's round-mark row: the app's row is a bookmark row
+   with a check), the picker rules (FD-11d). */
+
+/* ---- name search box above the saved rows (C-F112): 16 by 8 dp padding ---- */
+.ts-fsv-search { padding: var(--ts-space-2) var(--ts-space-4); --ts-fill: var(--ts-fill-raised); }
+
+/* ---- saved-filter sheet row (C-F50): the pick row with its rename and delete buttons at the end ---- */
+.ts-fs-saved__row { display: flex; align-items: center; padding-inline-end: var(--ts-space-1); }
+.ts-fs-saved__row .ts-option-row { flex: 1 1 auto; min-width: 0; width: auto; }
+.ts-fs-saved__row .ts-icon-btn { flex: none; }
+/* the two buttons sit together at the end of the row (the prototype's markup has them as direct children of the row) */
+.ts-fs-saved__actions { display: flex; flex: none; align-items: center; }
+
+/* ---- empty text in the sheet body (C-F110) ---- */
+.ts-fsv-empty { margin: 0; padding: var(--ts-space-5) var(--ts-space-4); text-align: center; font: var(--ts-body-md); color: var(--ts-text-muted); }
+
+/* ---- loading (C-F110): the prototype's 200 dp high centered spinner ---- */
+.ts-fsv-wait { display: grid; place-items: center; min-height: 200px /* typed: C-F110 loading area is 200 dp tall (the prototype's --ts-center-h inline); no token */; padding: var(--ts-space-4) 0; }
+
+/* ---- the line "Saves for Scenes." above the name field (C-F113) ---- */
+.ts-dialog__content > .ts-fsv-for { margin: 0 0 var(--ts-space-3); }

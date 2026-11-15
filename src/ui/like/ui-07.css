@@ -1,0 +1,56 @@
+/* family: like; blocks: ts-like, ts-avatar, ts-person-line (piece UI-07). Copied from the prototype's components/like.css:
+   the Save and Not for me rules are not here (C-F28 and C-F26 are other pieces). A like is an icon button (ts-icon-btn,
+   UI-01) that holds two glyphs, __off and __on; aria-pressed says which shows. The avatar's is-picked rule (C-H32) is not
+   here: no prop of this piece sets it. The button reset of the person-line name is added (the prototype uses a link). */
+.ts-like__on { display: none; }
+.ts-like[aria-pressed="true"] .ts-like__off { display: none; }
+.ts-like[aria-pressed="true"] .ts-like__on { display: inline-block; }
+.ts-like { color: var(--ts-text-muted); }
+.ts-like[aria-pressed="true"] { color: var(--ts-like); }
+.ts-like--on-media { color: var(--ts-media-ink); }
+.ts-like--on-media[aria-pressed="true"] { color: var(--ts-media-like); }
+/* the pop when a like is turned on (skipped under reduced motion) */
+.ts-like.is-popping .ts-icon { animation: ts-like-pop var(--ts-dur-like-pop) var(--ts-spring-pop); }
+@keyframes ts-like-pop { 0% { transform: scale(1); } 50% { transform: scale(var(--ts-like-pop-scale)); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .ts-like.is-popping .ts-icon { animation: none; } }
+/* the 36 px action pill of the Reels details sheet (C-R22): icon and label on the raised fill */
+.ts-like--pill { display: inline-flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-button-h-sm); padding: var(--ts-space-1) var(--ts-space-3); border: 0; border-radius: var(--ts-radius-pill); background: var(--ts-fill); color: var(--ts-text); font: var(--ts-label-lg); cursor: pointer; text-decoration: none;
+  transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); }
+.ts-like--pill .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+.ts-like--pill[aria-pressed="true"] { color: var(--ts-text); }
+.ts-like--pill[aria-pressed="true"] .ts-icon { color: var(--ts-like); }
+@media (hover: hover) { .ts-like--pill:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-like--pill.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-like--pill:active, .ts-like--pill.is-pressed { transform: scale(var(--ts-press-scale)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); /* M-020 / M-021: press 90 ms easeOut, release 180 ms springPop (pressable.dart:180-188); reduced motion: no scale */ }
+
+/* ---- avatar: a round picture, or the first letter on the chip fill ---- */
+.ts-avatar { display: inline-grid; place-items: center; flex: none; width: var(--ts-avatar); height: var(--ts-avatar); padding: 0; border: 0; border-radius: 50%; overflow: hidden; background: var(--ts-fill-strong); color: var(--ts-text); font: var(--ts-label-lg); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-100); text-decoration: none; position: relative; }
+.ts-avatar > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; } /* out of flow: a tall or wide picture must not size the grid track (it drew an oval) */
+.ts-avatar--xs { width: var(--ts-avatar-xs); height: var(--ts-avatar-xs); font-size: 0.625rem /* typed: 10 sp letter in the 20 dp avatar; no app token */; }
+.ts-avatar--sm { width: var(--ts-avatar-xs); height: var(--ts-avatar-xs); font: var(--ts-label-sm); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-100); }
+.ts-avatar--md { width: var(--ts-avatar-md); height: var(--ts-avatar-md); }
+.ts-avatar--lg { width: var(--ts-avatar); height: var(--ts-avatar); }
+.ts-avatar--square { border-radius: var(--ts-radius-sm); }
+.ts-avatar--tap { cursor: pointer; overflow: visible; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); }
+.ts-avatar--tap > img { border-radius: 50%; }
+.ts-avatar--tap::after { content: ""; position: absolute; inset: calc(var(--ts-space-1) * -1); border-radius: 50%; }
+@media (hover: hover) { .ts-avatar--tap:hover { box-shadow: 0 0 0 var(--ts-seek-marker-gap) var(--ts-hover-layer); } }
+.ts-avatar--tap.is-hover { box-shadow: 0 0 0 var(--ts-seek-marker-gap) var(--ts-hover-layer); }
+.ts-avatar--tap:active, .ts-avatar--tap.is-pressed { transform: scale(var(--ts-press-scale)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); /* M-020 / M-021: press 90 ms easeOut, release 180 ms springPop (pressable.dart:180-188); reduced motion: no scale */ }
+@media (prefers-reduced-motion: reduce) { .ts-like--pill, .ts-avatar--tap { transition: none; } .ts-like--pill:active, .ts-like--pill.is-pressed, .ts-avatar--tap:active, .ts-avatar--tap.is-pressed { transform: none; } }
+
+/* ---- performer line: 20 px picture, name (shrinks first), then a muted "· date" ---- */
+.ts-person-line { display: flex; align-items: center; gap: var(--ts-space-2); min-width: 0; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-person-line__name { flex: 0 1 auto; min-width: calc(var(--ts-avatar-xs) + var(--ts-space-2) + 2ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ts-text-muted); text-decoration: none; display: inline-flex; align-items: center; gap: var(--ts-space-2); border-radius: var(--ts-radius-sm); }
+/* the name is a button (the link of the prototype, drawn as a button: no href, so it stays a press target) */
+button.ts-person-line__name { background: none; border: 0; padding: 0; font: inherit; text-align: start; cursor: pointer; }
+.ts-person-line__name > span { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+.ts-person-line__date { flex: 0 0 auto; max-width: calc(100% - var(--ts-avatar-xs) - var(--ts-space-2) * 2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (hover: hover) { .ts-person-line__name:hover { color: var(--ts-text); text-decoration: underline; } }
+.ts-person-line__name.is-hover { color: var(--ts-text); text-decoration: underline; }
+.ts-person-line__name:active, .ts-person-line__name.is-pressed { color: var(--ts-link); }
+
+/* ---- half star (C-R23): the app draws a star clipped to its start half over the empty star (rating.dart _StartClipper) ---- */
+.ts-stars .ts-stars__star.is-half { position: relative; color: var(--ts-star-empty); }
+.ts-stars__star.is-half > .ts-stars__half { position: absolute; inset: 0; margin: auto; color: var(--ts-star); clip-path: inset(0 50% 0 0); }
+[dir="rtl"] .ts-stars__star.is-half > .ts-stars__half, .ts-stars__star.is-half > .ts-stars__half:dir(rtl) { clip-path: inset(0 0 0 50%); }

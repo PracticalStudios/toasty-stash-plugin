@@ -1,0 +1,60 @@
+/* family: feed-filter (FD-11b); blocks: ts-ff-panel, ts-ff-strip, ts-ff-chip, ts-ff-note, ts-ff-row, ts-ff-editor.
+   The criteria panel of the Feed filter window: panel frame (C-F62), chip strip (C-F63), saved chip (C-F64), applied
+   criterion chip (C-F65), unsupported note (C-F68), criterion row (C-F69), inline editor card (C-F70). Copied from the
+   prototype's components/feed-filter.css, same class names and tokens; the chips themselves are the kit's (UI-02), the
+   group header is the kit's section label (UI-04). Not copied: the modifier menu, from-and-to rows, names list and
+   switch row (FD-11c), the Feed body (FD-11a), and `.ts-ff-strip--applied` (the prototype draws the Applied criteria
+   group as chips; the app draws rows there, filter_panel.dart:241-244). Changes, each with its reason (the app wins):
+   - the row's value is the text color in semibold (filter_panel.dart:540-543 textPrimary, w600; C-F69 "value bold"),
+     not muted body-md;
+   - the row's label keeps whole words and the value gives way first (filter_panel.dart:523-545: label Expanded, value
+     Flexible), so a label is not cut inside a word at 200 % text in a narrow window;
+   - the editor card's corners are radius-lg (filter_panel.dart:197 StashTokens.radiusLg), not radius-md;
+   - the saved chip's trailing arrow and the warning chip's color rules are the prototype's own. */
+
+/* ---- panel frame: a column; the host sheet or page scrolls it ---- */
+.ts-ff-panel { display: flex; flex-direction: column; min-width: 0; padding-bottom: var(--ts-space-4); }
+.ts-ff-panel--overlay { width: min(var(--ts-side-panel-w), 100%); min-height: 100%; background: var(--ts-raised); border-inline-start: 1px solid var(--ts-outline); }
+
+/* ---- chip strip (C-F63): one row that scrolls sideways; 8 px between chips, 20 px at the sides ---- */
+.ts-ff-strip { padding-inline: var(--ts-sheet-body-side); scroll-padding-inline: var(--ts-sheet-body-side); }
+.ts-ff-strip__track { display: flex; align-items: center; gap: var(--ts-space-2); flex: none; min-width: 0; }
+/* a picture of a strip scrolled to its far end: the first chips move out of view (gallery only) */
+.ts-ff-strip.is-scrolled .ts-ff-strip__track { transform: translateX(-168px /* typed: picture offset (168 dp) of a strip scrolled to its far end; no token */); }
+
+/* ---- chips ---- */
+.ts-ff-chip--saved .ts-chip__label { max-width: 260px /* typed: C-F64 saved chip name runs to 260 dp before it ellipsizes; no token */; }
+.ts-ff-chip--warning.ts-chip--lit { border-color: var(--ts-queued); }
+.ts-ff-chip--warning .ts-chip__icon { color: var(--ts-queued); }
+
+/* ---- unsupported note (C-F68): one muted line under the chip strip ---- */
+.ts-ff-note { margin: 0; padding: var(--ts-space-2) var(--ts-sheet-body-side) var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-ff-note.is-hidden { display: none; }
+.ts-ff-editor [hidden], .ts-ff-note[hidden] { display: none; }
+
+/* ---- criterion row (C-F69): 48 px or taller; label at the start, value, chevron ---- */
+.ts-ff-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-sheet-body-side); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; text-decoration: none; cursor: pointer;
+  transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
+.ts-ff-row__label { flex: 1 1 0; min-width: auto /* never narrower than its longest word: the value gives way */; overflow-wrap: break-word; }
+.ts-ff-row__value { flex: 0 1 auto; min-width: 0; max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font: var(--ts-body-md); font-weight: var(--ts-weight-semibold); color: var(--ts-text); }
+.ts-ff-row__chevron { flex: none; color: var(--ts-text-muted); }
+.ts-ff-row.is-open .ts-ff-row__label { font-weight: var(--ts-weight-semibold); }
+@media (hover: hover) { .ts-ff-row:hover { background-color: var(--ts-hover-layer); } }
+.ts-ff-row.is-hover { background-color: var(--ts-hover-layer); }
+.ts-ff-row:active, .ts-ff-row.is-pressed { background-color: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); }
+
+/* ---- inline editor card (C-F70): surface card under its open row; closed takes no room ---- */
+.ts-ff-editor { display: flex; flex-direction: column; gap: var(--ts-space-3); min-width: 0; margin: var(--ts-space-1) var(--ts-sheet-body-side) var(--ts-space-2); padding: var(--ts-space-3) var(--ts-space-4); background: var(--ts-surface); border-radius: var(--ts-radius-lg); }
+.ts-ff-editor:not(.is-open) { display: none; }
+.ts-ff-editor > * { min-width: 0; }
+
+/* M-084: the editor slot (src/filters/ui/CriterionRow.tsx EditorSlot). AnimatedSize over durState (240 ms) on easeSheet, aligned to the top
+   (filter_panel.dart:560-562): the room grows out of the row and shrinks back; the content is clipped only while it moves. */
+.ts-ff-slot { display: grid; grid-template-rows: 1fr; }
+.ts-ff-slot__clip { min-height: 0; min-width: 0; }
+.ts-ff-slot.is-growing { animation: ts-ff-slot-grow var(--ts-dur-state) var(--ts-ease-sheet); }
+.ts-ff-slot.is-closing { animation: ts-ff-slot-shrink var(--ts-dur-state) var(--ts-ease-sheet) forwards; }
+.ts-ff-slot.is-growing > .ts-ff-slot__clip, .ts-ff-slot.is-closing > .ts-ff-slot__clip { overflow: hidden; }
+@keyframes ts-ff-slot-grow { from { grid-template-rows: 0fr; } to { grid-template-rows: 1fr; } }
+@keyframes ts-ff-slot-shrink { from { grid-template-rows: 1fr; } to { grid-template-rows: 0fr; } }
+@media (prefers-reduced-motion: reduce) { .ts-ff-slot.is-growing, .ts-ff-slot.is-closing { animation: none; } }

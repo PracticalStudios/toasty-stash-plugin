@@ -1,0 +1,39 @@
+/* SG-01: the suggestion panel under the top bar's field (src/search/suggest/Suggest.tsx). App: search_suggestions.dart (rows 56 / 48 dp,
+   40 dp picture, bold match, muted kind line, the fill arrow). Desktop need: a dropdown under the field, scrolling inside. */
+.ts-suggest { --ts-suggest-css: 1; position: fixed; z-index: var(--ts-z-window); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
+  padding: var(--ts-space-1) 0; background: var(--ts-raised); color: var(--ts-text); border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-thumb); box-shadow: var(--ts-shadow-window); }
+.ts-suggest__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.ts-suggest__row { display: flex; align-items: center; min-width: 0; }
+.ts-suggest__opt { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-3); min-height: 56px; padding: var(--ts-space-1) 0 var(--ts-space-1) var(--ts-space-4); cursor: pointer; font: var(--ts-body-lg); text-align: start; }
+.ts-suggest__row--plain .ts-suggest__opt { min-height: var(--ts-touch); }
+@media (hover: hover) { .ts-suggest__opt:hover { background: var(--ts-hover-layer); } }
+.ts-suggest__opt:active { background: var(--ts-press-layer); }
+.ts-suggest__opt.is-active { background: var(--ts-accent-soft); }
+.ts-suggest__lead { flex: none; width: 40px; display: grid; place-items: center; color: var(--ts-text-muted); }
+.ts-suggest__lead .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
+.ts-suggest__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ts-suggest__name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-body-lg); }
+/* dir="auto" gives the letter order; match-parent keeps the text at the row's own start side, next to the picture, for a name that begins with an RTL letter */
+.ts-suggest__name { text-align: match-parent; }
+.ts-suggest__name b { font-weight: 700; }
+.ts-suggest__name--two { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
+.ts-suggest__line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-suggest__pic { position: relative; display: block; width: 40px; overflow: hidden; background: var(--ts-fill-strong); color: var(--ts-text-muted); }
+.ts-suggest__pic--round { height: 40px; border-radius: 50%; }
+.ts-suggest__pic--square { height: 40px; border-radius: var(--ts-space-2); }
+.ts-suggest__pic--wide { height: calc(40px * 9 / 16); border-radius: var(--ts-space-1); }
+.ts-suggest__pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+/* the app's placeholder: pure grays, the same in every theme (app_theme / tokens.dart placeholderFill #333333, placeholderInk #E8E8E8; media_image.dart D102.3) */
+.ts-suggest__pic { --ts-suggest-ph-fill: #333333; --ts-suggest-ph-ink: #E8E8E8; }
+.ts-suggest__pic:has(> .ts-suggest__letter) { background: var(--ts-suggest-ph-fill); color: var(--ts-suggest-ph-ink); }
+/* initials on a performer's circle: the app's size is 40 % of the 40 px circle = 16 px, weight 600, at a fixed text scale (media_image.dart _PlaceholderInitials) */
+.ts-suggest__letter { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px /* typed: 40 % of the 40 px circle; the app keeps it out of the text scale */; font-weight: 600; line-height: 1; text-transform: uppercase; }
+/* the name in a placeholder square: the app's titleSmall (14 px) weight 600, one line with an ellipsis, with the text size (rem; _PlaceholderName, the slot has room for one line) */
+.ts-suggest__letter--name { position: absolute; inset: auto 0; top: 50%; transform: translateY(-50%); display: block; text-align: center; padding: 0 var(--ts-space-2); box-sizing: border-box; overflow: hidden; text-transform: none; font-size: 0.875rem; font-weight: 600; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+.ts-suggest__fill { flex: none; width: var(--ts-button-h); height: var(--ts-button-h); margin-inline-end: var(--ts-space-1); }
+/* the Search row ends with the app's 16 px (gutterCompact, search_suggestions.dart:379) */
+.ts-suggest__tail { flex: none; width: var(--ts-gutter); }
+.ts-suggest__fill { display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--ts-text-muted); cursor: pointer; }
+@media (hover: hover) { .ts-suggest__fill:hover { background: var(--ts-hover-layer); } }
+.ts-suggest__fill-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); transform: rotate(-45deg); }
+.ts-suggest__wait { display: flex; justify-content: center; padding: var(--ts-space-3); }

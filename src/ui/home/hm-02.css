@@ -1,0 +1,48 @@
+/* family: home (HM-02); blocks: ts-home-chipbar (C-H09), ts-home-divider (C-H11), ts-home-switcher (C-H14). Copied from the prototype's components/home.css; the Refresh group (.ts-home-chipbar__fixed, C-W11) is not this piece's. The lines after the copies are HM-02's additions. */
+/* ---- chip row bar (C-H09): the chips scroll; a fixed group at the end (Refresh, mouse pointers from 792 px) does not ---- */
+.ts-home-chipbar { display: flex; align-items: center; min-height: var(--ts-touch); background: var(--ts-wall); }
+.ts-home-chipbar__scroll { flex: 1 1 auto; min-width: 0; padding-inline: var(--ts-gutter); }
+.ts-home-chipbar__scroll > .ts-skeleton { flex: none; }
+@media (min-width: 600px) { .ts-home-chipbar__scroll { padding-inline: var(--ts-gutter-roomy); } }
+
+/* ---- chip divider (C-H11): 1 px, 70 % of the chip height, outline color ---- */
+.ts-home-divider { align-self: stretch; flex: none; display: flex; align-items: center; width: 1px; margin-inline: var(--ts-space-1); }
+.ts-home-divider::before { content: ""; display: block; width: 1px; height: 70%; background: var(--ts-outline); }
+
+/* ---- chip switcher (C-H14): the old list fades out in 110 ms; the new list fades in and slides 28 px from the chip side in 260 ms ---- */
+.ts-home-switcher { --ts-home-slide: 28px; position: relative;
+  /* the app's own constants, no token yet (tokens wanted): in-curve AutoHideBarsSpec.curve Cubic(0, 0, 0.2, 1) (auto_hide_bars.dart:49); out time HomeView.switchOut 110 ms (home_root_screen.dart:129). The out curve is Curves.easeIn over the reversed time (home_chip_switcher.dart:81-84): opacity = easeIn(1 - t), which as a CSS ease from 1 to 0 is the flipped curve cubic-bezier(0, 0, 0.58, 1) = --ts-ease-slice-pop. */
+  --ts-home-ease-in: cubic-bezier(0, 0, 0.2, 1); --ts-home-switch-out: 110ms; }
+.ts-home-switcher--from-start { --ts-home-slide: -28px; }
+.ts-home-switcher__list { display: none; }
+.ts-home-switcher__list.is-shown { display: block; animation: ts-home-switch-in var(--ts-dur-image-fade) var(--ts-home-ease-in) both; }
+.ts-home-switcher__list.is-leaving { display: block; position: absolute; inset: 0 0 auto 0; pointer-events: none; animation: ts-home-switch-out var(--ts-home-switch-out) var(--ts-ease-slice-pop) both; }
+/* a still picture of the middle of a switch: the old list almost gone, the new one half in */
+.ts-home-switcher.is-switching .ts-home-switcher__list.is-shown { animation: none; opacity: 0.5; transform: translateX(calc(var(--ts-home-slide) / 2)); }
+.ts-home-switcher.is-switching .ts-home-switcher__list.is-leaving { animation: none; opacity: 0.25; }
+.ts-home-switcher.is-settled .ts-home-switcher__list.is-shown { animation: none; }
+@keyframes ts-home-switch-in { from { opacity: 0; transform: translateX(var(--ts-home-slide)); } to { opacity: 1; transform: none; } }
+@keyframes ts-home-switch-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ts-home-switcher__list.is-shown, .ts-home-switcher__list.is-leaving { animation: none; } .ts-home-switcher.is-switching .ts-home-switcher__list.is-shown { transform: none; } }
+
+/* HM-02 addition: the arrow on the chosen For you chip comes after its label (prototype markup order; the kit puts a chip icon first). */
+.ts-home-chipbar .ts-chip:not(.ts-chip--icon-only) > .ts-chip__icon { order: 1; }
+
+/* HM-polish1: the prototype draws the chip bar's icons at 24 px (its icons.css comes after chips.css, so the base .ts-icon size beats --ts-icon-sm there); the approved pictures therefore show 34 px chips (24 px icon + 8 padding + 2 border), not the token's 32. Matched here, in the bar only; the chip kit (UI-02) keeps its 20 px icon. */
+.ts-home-chipbar .ts-chip__icon { width: var(--ts-icon-md); height: var(--ts-icon-md); }
+
+/* M-057 / M-059: Home's chips (home_chip_bar.dart:459,492-494,520; home_chip_enter.dart:7-8): the fill and the label colour change over durFade (220 ms) on easeSheet, and a chip that joins grows and fades in over the same 220 ms on easeSheet (the kit's generic chip uses 240 ms emphasized). The press scale keeps the kit's rule. */
+.ts-home-chipbar .ts-chip { transition: background-color var(--ts-dur-fade) var(--ts-ease-sheet), border-color var(--ts-dur-fade) var(--ts-ease-sheet), color var(--ts-dur-fade) var(--ts-ease-sheet), transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
+.ts-home-chipbar .ts-chip.is-joining { animation-duration: var(--ts-dur-fade); animation-timing-function: var(--ts-ease-sheet); }
+
+/* IN-04 / C-W11: the Refresh group at the bar's end, outside the scrolling chips (prototype home.css; always shown: a desktop has no pull). */
+.ts-home-chipbar__fixed { display: flex; flex: none; align-items: center; gap: var(--ts-space-1); padding-inline: var(--ts-space-1) var(--ts-space-2); }
+
+/* HM-pin (owner 2026-11-14: "the top bar shouldn't disappear when scrolling down ... I should still be able to see the chips"): the first-load line and the chip bar
+   stay directly under the top strip while Home's list scrolls. In the app they sit in a column above the list (home_root_screen.dart 360-430) and draw only the
+   wall color (HomeChipBar.background; no line, no shadow), so this adds none. A sticky box in the page's own flow: it is as wide as Home's content area, so it
+   sits beside the side panel (open or minimized) with no extra rule, and it grows to two lines at large text. The strip is fixed and covered by body padding-top;
+   sticky's top is that same offset (--toasty-top-offset + --toasty-strip-h, src/shell/mount.ts). Below the strip and the panel (--ts-z-nav), above the cards. */
+.ts-home__pin { position: sticky; top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); z-index: var(--ts-z-bars); background: var(--ts-wall); }
+/* a Tab-focused card scrolls into view below the pinned bar, not under it (--ts-home-pin-h is set from the bar's height in index.tsx) */
+.ts-home .ts-card, .ts-home .ts-tile, .ts-home [data-vl-key], .ts-home [data-vl-key] :is(a, button, [tabindex]) { scroll-margin-top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + var(--ts-home-pin-h, 0px) + var(--ts-space-2)); }

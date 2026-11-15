@@ -1,0 +1,51 @@
+/* family: search (SR-03, SR-04); blocks: ts-search-page (C-SE03, C-SE15), ts-search-links (C-W18), ts-search-top, ts-search-loading (C-SE38).
+   The results page's own rules; the cards, the grid, the list end, the state blocks and the quiet line are Home's and the kit's. */
+.ts-search-page__head { padding: var(--ts-space-4) var(--ts-gutter) 0; min-width: 0; }
+/* the "Search in" row stays directly under the top strip while the results scroll (owner 2026-11-14: a bar the app keeps above its list does not scroll away; Home's .ts-home__pin,
+   hm-02.css): the app's chip row sits above the list (search_screen.dart 230-247) on the page's wall color only (no line, no shadow). Sticky in the page's own flow, so it follows
+   the content area beside the side panel and grows to two lines at large text. A little room under the row (the bottom padding) keeps the first card from touching it. */
+.ts-search-page__head { position: sticky; top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); z-index: var(--ts-z-bars); background: var(--ts-wall); padding-bottom: var(--ts-space-1); }
+/* U10: a row that would take more than a quarter of the window's height (or a window under 480 px high) is not pinned (SearchPage.tsx sets data-search-pin, as the Feed's data-feed-pin) */
+[data-search-pin="off"] .ts-search-page__head { position: static; }
+/* a Tab-focused card, and every link or button inside one, scrolls into view below the strip and the pinned row, not under them (--ts-search-pin-h is the row's height, written in SearchPage.tsx; as the Feed's fd-02.css) */
+.ts-search-page [data-vl-key], .ts-search-page .ts-card, .ts-search-page .ts-card :is(a, button, [tabindex]) { scroll-margin-top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + var(--ts-search-pin-h, 0px) + var(--ts-space-2)); }
+/* the no-results icon: the app's search_off (a magnifier with a slash; search_states.dart:222) */
+.ts-icon--search-off { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='9.5' cy='9.5' r='5.5'/%3E%3Cpath d='M6 6l7 7M14 14l6 6'/%3E%3C/g%3E%3C/svg%3E"); }
+@media (min-width: 600px) { .ts-search-page__head { padding-inline: var(--ts-gutter-roomy); } }
+.ts-search-page__title { margin: 0; font: var(--ts-title-lg); color: var(--ts-text); overflow-wrap: anywhere; }
+/* the document's h1 stays for structure but is not drawn (the strip's field shows the words) */
+.ts-search-page__hidden { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+
+/* the links row: ONE quiet line (muted lead-in, then the kinds as short links); a list of links, so no underline at rest; wraps at 200 % text */
+.ts-search-links { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--ts-space-3); margin: 0; font: var(--ts-body-md); }
+.ts-search-links__lead { color: var(--ts-text-muted); padding: var(--ts-space-1) 0; }
+.ts-search-links__list { display: flex; flex-wrap: wrap; gap: 0 var(--ts-space-4); margin: 0; padding: 0; list-style: none; min-width: 0; }
+.ts-search-links__item { margin: 0; padding: 0; min-width: 0; }
+.ts-search-links__link { display: inline-block; padding: var(--ts-space-1) 0; color: var(--ts-link); text-decoration: none; overflow-wrap: anywhere; }
+/* the shared a:hover rule (ui-01.shell.css) turns links plain ink; these keep their link color on hover and press */
+.ts-search-links__link:hover, .ts-search-links__link:active, .ts-search-links__link:focus-visible,
+.ts-search-top__name:hover, .ts-search-top__name:active { color: var(--ts-link); }
+.ts-search-links__link:hover, .ts-search-links__link:focus-visible { text-decoration: underline; text-underline-offset: 0.18em; }
+.ts-search-links__link:focus-visible, .ts-search-top__name:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 2px; border-radius: var(--ts-radius-sm); }
+
+/* the one line that names the entity the scenes belong to */
+.ts-search-top { margin: 0; padding: var(--ts-space-3) var(--ts-gutter) 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+@media (min-width: 600px) { .ts-search-top { padding-inline: var(--ts-gutter-roomy); } }
+.ts-search-top__name { color: var(--ts-link); text-decoration: underline; text-underline-offset: 0.18em; }
+
+/* the stalled line and a failed read's line line up with the heading and the grid (the kit's quiet line has the compact gutter only) */
+@media (min-width: 600px) { .ts-search-page .ts-quiet-line { padding-inline: var(--ts-gutter-roomy); } }
+
+/* the states: a block under the heading (not the 60 vh centre of Home's lists; the links row stays above it). The error block is centred in the room left under the row
+   (Home's Center, as the app's Center in search_results.dart:118); no-results stays at the top, as the app's list; the idle and too-short sentences are centred on the empty page. */
+.ts-search-page__block { display: grid; place-items: center; padding: var(--ts-space-6) var(--ts-gutter); min-width: 0; }
+.ts-search-page .ts-center { box-sizing: border-box; min-height: calc(100vh - var(--toasty-top-offset, 0px) - var(--toasty-strip-h, 0px) - var(--ts-search-pin-h, 0px)); }
+.ts-search-page > .ts-search-page__block:first-child { min-height: var(--ts-center-h, 60vh); }
+
+/* the skeleton's cards sit under the heading like the real ones; dimmed while the stalled line is up (the app's disabled opacity) */
+.ts-search-loading.is-dim { opacity: 0.5; }
+
+/* the reveal: one fade of the data region over 200 ms (search_state.dart searchRevealFade); instant under reduced motion */
+.ts-search-page__data.is-reveal { animation: ts-search-reveal 200ms ease-out both; }
+@keyframes ts-search-reveal { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ts-search-page__data.is-reveal { animation: none; } }

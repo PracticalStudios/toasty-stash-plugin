@@ -1,0 +1,105 @@
+/* FEED PAGER (src/feedplay): the full-window black layer, the shared stage filling it, and the pager's own chrome. Screens stylesheet. */
+
+/* The layer covers the page and our navigation (the app's full screen hides every bar); below our toasts (--ts-z-toast). */
+.ts-feedplay__layer { position: fixed; inset: 0; z-index: var(--ts-z-sheet); background: var(--ts-media-bg); color: var(--ts-media-ink); overflow: hidden; overscroll-behavior: contain; }
+.ts-feedplay__video { position: absolute; inset: 0; background: var(--ts-media-bg); }
+
+/* The watch page's stage fills the layer (its own 16:9 box is for the page; here the video is contained in the whole window). */
+.ts-feedplay .ts-watch-stage-wrap { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--ts-media-bg); }
+.ts-feedplay .ts-watch-stage { width: 100%; height: 100%; aspect-ratio: auto; }
+/* J2: no failure text in the pager (the app's D150.3: "the video's error panel is removed; the video shows endless loading"; player_screen_retry.dart stops after quietRetryLimit
+   and keeps the loading look). The stage still draws its line after the last retry (src/watch/Stage.tsx, not changed here); the pager hides it and Video.tsx keeps the ring. */
+.ts-feedplay .ts-watch-stage > .ts-watch-stage__error { display: none; }
+/* Previous / next are the pager's own rail buttons, the autoplay switch and theater do not apply here (design 10): not drawn in the row. */
+.ts-feedplay .ts-wc__row [data-testid="watch-previous"], .ts-feedplay .ts-wc__row [data-testid="watch-next"],
+.ts-feedplay .ts-wc__row [data-testid="watch-theater"], .ts-feedplay .ts-wc__row [data-testid="watch-autoplay"] { display: none; }
+
+/* loading and state pages: the card's picture holds the place */
+.ts-feedplay__poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--ts-media-bg); display: block; }
+.ts-feedplay__video.is-state { display: flex; align-items: center; justify-content: center; padding: var(--ts-space-6) var(--ts-gutter); }
+
+/* the chrome: close and the titles at the top left, the rail at the right edge */
+.ts-feedplay__chrome { position: absolute; inset: 0; pointer-events: none; }
+.ts-feedplay__chrome.is-follow { opacity: 0; transition: opacity var(--ts-dur-controls-fade) ease-in; }
+.ts-wc.is-shown ~ .ts-feedplay__chrome.is-follow, .ts-feedplay__chrome.is-follow:focus-within { opacity: 1; transition-timing-function: ease-out; }
+.ts-feedplay__head { position: absolute; top: 0; left: 0; right: calc(var(--ts-space-12, 96px) + var(--ts-space-4)); display: flex; align-items: flex-start; gap: var(--ts-space-2);
+  padding: var(--ts-space-1); }
+.ts-feedplay__titles { min-width: 0; padding-top: var(--ts-space-2); text-shadow: var(--ts-media-text-shadow, 0 1px 3px rgb(0 0 0 / 0.6)); }
+.ts-feedplay__title { margin: 0; font: var(--ts-title-md); color: var(--ts-media-ink); overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-feedplay__sub { font: var(--ts-body-sm); color: var(--ts-media-ink); opacity: 0.85; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-feedplay__rail { position: absolute; right: var(--ts-space-2); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-2); }
+.ts-feedplay__slot { display: inline-flex; }
+.ts-feedplay__slot.is-away { visibility: hidden; }
+.ts-feedplay__layer:focus { outline: none; }
+.ts-feedplay__chrome.is-always .ts-feedplay__slot, .ts-wc.is-shown ~ .ts-feedplay__chrome .ts-feedplay__slot, .ts-feedplay__chrome.is-follow:focus-within .ts-feedplay__slot { pointer-events: auto; }
+.ts-feedplay__rail .ts-icon-btn[disabled], .ts-feedplay__rail .ts-icon-btn[aria-disabled="true"] { opacity: 0.38; }
+
+/* The open motion (app: PageOpenStyle.pop, durOpenFullscreen 100 ms, curve cubic-bezier(0.2, 0.6, 0.1, 1)): the page fades in and scales
+   from 0.96 about the tapped card (transform-origin is set inline from the card); the close control and Escape run it back. */
+.ts-feedplay__layer.is-opening { animation: ts-feedplay-open var(--ts-dur-open-fullscreen) cubic-bezier(0.2, 0.6, 0.1, 1) both; }
+.ts-feedplay__layer.is-leaving { animation: ts-feedplay-leave var(--ts-dur-open-fullscreen) cubic-bezier(0.2, 0.6, 0.1, 1) both; }
+@keyframes ts-feedplay-open { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes ts-feedplay-leave { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.96); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-feedplay__chrome.is-follow { transition-duration: 1ms; }
+  .ts-feedplay__layer.is-opening, .ts-feedplay__layer.is-leaving { animation: none; }
+}
+
+/* G4 / C1: before anything has played, the close control stays up (a stuck load must never leave the page without it); the title and the rail follow the controls as always. */
+.ts-feedplay__chrome.is-follow.is-unplayed { opacity: 1; }
+.ts-feedplay__chrome.is-follow.is-unplayed .ts-feedplay__titles, .ts-feedplay__chrome.is-follow.is-unplayed .ts-feedplay__rail { opacity: 0; transition: opacity var(--ts-dur-controls-fade) ease-in; }
+.ts-wc.is-shown ~ .ts-feedplay__chrome.is-follow.is-unplayed .ts-feedplay__titles, .ts-wc.is-shown ~ .ts-feedplay__chrome.is-follow.is-unplayed .ts-feedplay__rail { opacity: 1; transition-timing-function: ease-out; }
+.ts-feedplay__chrome.is-follow.is-unplayed .ts-feedplay__head .ts-feedplay__slot { pointer-events: auto; }
+/* G7: a Next that waits for the next videos shows the app's busy ring over the Next button */
+.ts-feedplay__slot { position: relative; }
+.ts-feedplay__slot.is-busy .ts-icon-btn { opacity: 0.38; }
+/* the O-count in the rail (the app's full-screen action row has it before the like, player_action_row.dart onVideo: no fill, white drop and number with the media shadow
+   (mediaShadowBlur x 2), a fully round 48 dp target): the same chip as the watch page's row, drawn over the video as a round 48 px target, drop above number */
+/* J3: the on-video action row (src/feedplay/Actions.tsx). App: player_action_row.dart PlayerActionStyle.onVideo, order O-count, Chapters, Details, More, Like: every
+   action is a bare white glyph (iconSm 20) and its label (labelLarge), no fill, the media shadow (mediaShadowBlur x 2) on both, a 48 dp target, 16 dp beside a label
+   (12 for the icon-only More), 8 between glyph and label; the like turns the like colour (its label always reads "Like"). The app's on-video row does NOT scroll (it lays out at
+   its natural width; only its pill row scrolls). A narrow desktop window (or 200 % text) is a desktop case the app never has, so the plugin's own handling: the row scrolls
+   sideways and a fade cue shows at each cut edge that hides actions (has-more-start / has-more-end, set from Actions.tsx and following the scroll; the same fade as the Feed
+   settings window's `has-more`); keyboard focus scrolls a hidden button in, scroll-padding keeps it clear of the cue. No box behind the row.
+   It sits just above the controls' bottom row (24 px zone + 48 px row; the numbers are the controls' own, watch-controls.css .ts-wc), at its start. */
+.ts-feedplay__actions { position: absolute; left: 0; right: calc(var(--ts-touch) + var(--ts-space-4)); bottom: calc(24px + 48px + var(--ts-space-1)); padding-inline: var(--ts-space-2); pointer-events: none; }
+.ts-feedplay__actions-row { display: flex; align-items: center; width: fit-content; max-width: 100%; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; filter: drop-shadow(0 0 3.464px #000); }
+.ts-feedplay__actions-row::-webkit-scrollbar { display: none; }
+.ts-feedplay__actions-row { --ts-cue-start: 0px; --ts-cue-end: 0px; scroll-padding-inline: 32px; }
+.ts-feedplay__actions-row.has-more-start { --ts-cue-start: 28px; }
+.ts-feedplay__actions-row.has-more-end { --ts-cue-end: 28px; }
+.ts-feedplay__actions-row.has-more-start, .ts-feedplay__actions-row.has-more-end {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 var(--ts-cue-start), #000 calc(100% - var(--ts-cue-end)), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 var(--ts-cue-start), #000 calc(100% - var(--ts-cue-end)), transparent 100%); }
+/* right-to-left: the start side is the right, so the same gradient runs the other way (the cue variables are logical: start / end) */
+.ts-feedplay__actions-row:dir(rtl).has-more-start, .ts-feedplay__actions-row:dir(rtl).has-more-end {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, #000 var(--ts-cue-start), #000 calc(100% - var(--ts-cue-end)), transparent 100%);
+  mask-image: linear-gradient(to left, transparent 0, #000 var(--ts-cue-start), #000 calc(100% - var(--ts-cue-end)), transparent 100%); }
+.ts-feedplay__act { display: inline-flex; flex: none; }
+.ts-feedplay__chrome.is-always .ts-feedplay__actions-row, .ts-wc.is-shown ~ .ts-feedplay__chrome .ts-feedplay__actions-row, .ts-feedplay__chrome.is-follow:focus-within .ts-feedplay__actions-row { pointer-events: auto; }
+.ts-feedplay__chrome.is-follow:not(:focus-within) .ts-feedplay__actions { opacity: 0; transition: opacity var(--ts-dur-controls-fade) ease-in; }
+.ts-wc.is-shown ~ .ts-feedplay__chrome.is-follow .ts-feedplay__actions { opacity: 1; transition-timing-function: ease-out; }
+.ts-feedplay__act .ts-chip, .ts-feedplay__act .ts-like--pill { box-sizing: border-box; min-height: var(--ts-touch); padding: 0 var(--ts-space-4); gap: var(--ts-space-2); border: 0; border-radius: calc(var(--ts-touch) / 2);
+  background: transparent; background-image: none; color: var(--ts-media-ink); font: var(--ts-label-lg); line-height: 1; white-space: nowrap; }
+.ts-feedplay__act .ts-chip--icon-only, .ts-feedplay__act .ts-chip:not(:has(.ts-chip__label)) { padding: 0 var(--ts-space-3); }
+.ts-feedplay__act .ts-chip::after { display: none; }
+.ts-feedplay__act .ts-chip .ts-chip__icon, .ts-feedplay__act .ts-like--pill .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); color: inherit; }
+.ts-feedplay__act .ts-chip .ts-chip__label { font: var(--ts-label-lg); line-height: 1; color: inherit; }
+.ts-feedplay__act .ts-like--pill[aria-pressed="true"], .ts-feedplay__act .ts-like--pill[aria-pressed="true"] .ts-icon { color: var(--ts-media-like); }
+@media (hover: hover) and (pointer: fine) { .ts-feedplay__act .ts-chip:hover, .ts-feedplay__act .ts-like--pill:hover { background-color: var(--ts-media-hover-layer); background-image: none; } }
+.ts-feedplay__act .ts-icon--list-bulleted { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z'/%3E%3C/svg%3E"); }
+
+/* The Chapters list (app: player_chapters.dart ChapterRow: the marker's frame 96 wide at 16:9 with the small radius, the title over the time, the playing chapter in the action colour) */
+.ts-feedplay__chapters { list-style: none; margin: 0; padding: 0; }
+.ts-feedplay__chapter { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; margin: 0; padding: var(--ts-space-2) var(--ts-sheet-body-side, var(--ts-space-4)); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg, var(--ts-body-md)); text-align: start; cursor: pointer; }
+.ts-feedplay__chapter-pic { flex: none; width: 96px; aspect-ratio: 16 / 9; border-radius: var(--ts-radius-sm); overflow: hidden; background: var(--ts-fill); }
+.ts-feedplay__chapter-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.ts-feedplay__chapter-text { display: flex; flex-direction: column; min-width: 0; }
+.ts-feedplay__chapter-title { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ts-feedplay__chapter-time { font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-feedplay__chapter.is-current .ts-feedplay__chapter-title { color: var(--ts-accent); font-weight: 600; }
+.ts-feedplay__chapter.is-current .ts-feedplay__chapter-time { color: var(--ts-accent); }
+@media (hover: hover) { .ts-feedplay__chapter:hover { background: var(--ts-hover-layer); } }

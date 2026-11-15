@@ -1,0 +1,57 @@
+/* UI-10: picture frame, placeholder, card reveal, hover preview and thumbnail scrub (C-H29, C-H31, C-W16).
+   Rules copied from the prototype's components/card.css (same class names, same tokens); lines marked "added" are
+   the only additions: what a loaded picture, a preview video and a scrub frame need that the still drawings do not show. */
+/* ---- the picture frame and what lies over it ---- */
+.ts-thumb { display: block; position: relative; overflow: hidden; width: 100%; aspect-ratio: var(--ts-thumb-ratio, 16 / 9); border-radius: var(--ts-radius-thumb); background: var(--ts-skeleton); isolation: isolate; }
+.ts-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.ts-thumb--fit { background: var(--ts-surface); }
+.ts-thumb--fit > img { object-fit: contain; }
+.ts-thumb--portrait { --ts-thumb-ratio: 2 / 3; }
+.ts-thumb--image { --ts-thumb-ratio: 4 / 3; }
+/* added: the two shapes props.ts lists that the prototype has no drawing of (no layout shift: the box is fixed by the ratio) */
+.ts-thumb--square { --ts-thumb-ratio: 1 / 1; }
+.ts-thumb--circle { --ts-thumb-ratio: 1 / 1; border-radius: 50%; }
+/* added: a picture arrives by a fade over its placeholder (durImageFade); until then it takes no input and shows nothing */
+.ts-thumb > img.ts-thumb__img { opacity: 0; transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
+.ts-thumb > img.ts-thumb__img.is-loaded { opacity: 1; }
+.ts-thumb > .ts-placeholder { transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
+/* the breathing animation would win over this rule (an animation beats a normal declaration), so it is stopped here:
+   a picture that took longer than the breathing delay still fades its placeholder out and leaves no animation running */
+.ts-thumb[data-loaded="true"] > .ts-placeholder { animation: none; opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ts-thumb > img.ts-thumb__img, .ts-thumb > .ts-placeholder { transition: none; } }
+
+.ts-thumb__progress { position: absolute; left: 0; bottom: 0; height: var(--ts-ribbon-card); width: calc(var(--ts-progress, 0) * 100%); background: var(--ts-media-accent); }
+/* added: the line stays above a picture that is drawn after it */
+.ts-thumb > .ts-thumb__progress { z-index: 1; }
+
+/* ---- thumbnail scrub (C-W16): the pointer resting on a scene card's picture and moving sideways flips through the video's frames; the bar at the foot shows the place ---- */
+.ts-thumb__scrub { position: absolute; inset-inline: 0; bottom: 0; z-index: 1; height: var(--ts-ribbon-card); background: var(--ts-media-rail); opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-micro); }
+.ts-thumb__scrub::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(var(--ts-scrub-x, 0) * 100%); background: var(--ts-media-accent); }
+.ts-thumb.is-scrubbing .ts-thumb__scrub { opacity: 1; }
+.ts-thumb.is-scrubbing .ts-thumb__specs { opacity: 0; }
+/* added: the sprite frame of the scrub and the preview video, both laid over the cover and under the overlays */
+.ts-thumb__frame { position: absolute; inset: 0; background-repeat: no-repeat; opacity: 0; pointer-events: none; }
+.ts-thumb.is-scrubbing > .ts-thumb__frame { opacity: 1; }
+.ts-thumb__preview { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
+.ts-thumb__preview.is-playing { opacity: 1; }
+.ts-thumb.is-scrubbing > .ts-thumb__preview { opacity: 0; }
+
+/* a dropped slot: the still placeholder, no words */
+.ts-card.is-dropped .ts-thumb > img, .ts-tile.is-dropped .ts-thumb > img { display: none; }
+.ts-card.is-dropped .ts-card__meta, .ts-tile.is-dropped .ts-tile__meta { visibility: hidden; }
+/* the cards fade in together over the skeleton, words with pictures (C-H29 reveal) */
+.ts-card.is-revealing, .ts-tile.is-revealing { animation: ts-card-reveal var(--ts-dur-image-fade) var(--ts-ease-sheet) both; }
+@keyframes ts-card-reveal { from { opacity: 0; } to { opacity: 1; } }
+/* added: a card held back until its pictures are in (the caller shows its skeleton meanwhile); no fade under reduced motion */
+.ts-card.is-holding, .ts-tile.is-holding { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { .ts-card.is-revealing, .ts-tile.is-revealing { animation: none; } }
+
+/* ---- placeholder picture: breathing while it loads, still when the item was dropped ---- */
+.ts-placeholder { position: absolute; inset: 0; background: var(--ts-skeleton); animation: ts-placeholder-breath var(--ts-dur-breath) ease-in-out var(--ts-dur-breath-delay) infinite; }
+.ts-placeholder--still { animation: none; }
+.ts-placeholder--block { position: relative; inset: auto; display: block; width: 100%; aspect-ratio: var(--ts-thumb-ratio, 16 / 9); border-radius: var(--ts-radius-thumb); }
+@keyframes ts-placeholder-breath { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .ts-placeholder { animation: none; } }
+
+/* added: the wrappers of the preview (C-H31) and the scrub (C-W16): plain blocks, so the card's layout does not change */
+.ts-preview-scope, .ts-scrub-scope { display: block; min-width: 0; }

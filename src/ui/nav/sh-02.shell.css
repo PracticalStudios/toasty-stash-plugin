@@ -1,0 +1,103 @@
+/* SH-02: the side list and the drawer (C-N02, C-N03, C-N05). Copied from the approved prototype components/nav.css: the navigation item rows
+   (lines 35-48), the side list (76-90, without the .ts-shell.is-collapsed rule: the state is the class is-min on the list) and its scrim.
+   Not copied: the stack form of the item (rail, bottom bar), the browse group, the rail, the strip, the logo (SH-04). Typed differences from the
+   prototype: the list is fixed under the strip (the shell is outside Stash's layout), and z-index 1040/1041 so it stays above Stash's sticky toolbars and
+   below its modals (1050); the scrim is .ts-side-scrim (the shared .ts-scrim is in the screens sheet, which is not loaded on Stash pages). */
+.ts-nav-item { display: flex; align-items: center; gap: var(--ts-space-5); width: 100%; min-height: var(--ts-icon-state); padding: var(--ts-space-1) var(--ts-space-3); border: 0; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text);
+  font: var(--ts-body-md); text-align: start; text-decoration: none; cursor: pointer; position: relative; transition: background-color var(--ts-dur-micro), color var(--ts-dur-micro), transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
+.ts-nav-item__icon { display: inline-grid; place-items: center; flex: none; width: var(--ts-icon-md); height: var(--ts-icon-md); border-radius: var(--ts-radius-pill); transition: background-color var(--ts-dur-state) var(--ts-ease-emphasized); }
+.ts-nav-item__icon > .ts-icon { width: var(--ts-icon-nav); height: var(--ts-icon-nav); }
+.ts-nav-item__on { display: none; }
+.ts-nav-item__label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ts-nav-item__end { flex: none; margin: calc(-1 * var(--ts-space-1)) calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-1)) 0; }
+.ts-nav-item[aria-current="page"], .ts-nav-item.is-current { background: var(--ts-fill-strong); font-weight: var(--ts-weight-semibold); }
+.ts-nav-item[aria-current="page"] .ts-nav-item__on, .ts-nav-item.is-current .ts-nav-item__on { display: inline-block; }
+.ts-nav-item[aria-current="page"] .ts-nav-item__on + .ts-nav-item__off, .ts-nav-item.is-current .ts-nav-item__on + .ts-nav-item__off { display: none; }
+@media (hover: hover) { .ts-nav-item:hover { background-color: var(--ts-hover-layer); } .ts-nav-item[aria-current="page"]:hover { background-color: var(--ts-fill-strong); background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-nav-item.is-hover { background-color: var(--ts-hover-layer); }
+.ts-nav-item:active, .ts-nav-item.is-pressed { background-color: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); transition-duration: var(--ts-dur-press); }
+.ts-nav-item:focus-visible, .ts-nav-item.is-focus { outline-offset: -2px; }
+.ts-side { display: flex; flex-direction: column; position: fixed; z-index: 1041; top: 0; bottom: 0; left: 0; width: min(max(var(--ts-nav-side-w), var(--ts-nav-side-min)), 86%); background: var(--ts-wall); color: var(--ts-text); box-sizing: border-box;
+  transform: translateX(-105%); visibility: hidden; }
+/* Motion M-047 / M-046: the app's panel window (stash_windows.dart:261-269 _push): 280 ms (durSheet token), in on easeSheet, out on
+   easeOut flipped (the token --ts-ease-out: the leave starts slow and ends fast); the scrim fades 280 ms on Curves.ease (the keyword
+   `ease`; Flutter's ModalRoute.barrierCurve, not checked against the SDK: it is not on this PC). */
+.ts-side.is-open { transform: none; visibility: visible; box-shadow: var(--ts-shadow-window); }
+/* the drawer repeats the start of the strip, so the menu button stays under the pointer */
+.ts-side__top { flex: none; display: flex; align-items: center; gap: var(--ts-space-1); min-height: max(var(--ts-header-h), var(--ts-nav-top-min)); padding: 0 var(--ts-space-3); }
+.ts-side__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ts-space-1) var(--ts-space-3) var(--ts-space-4); scrollbar-width: thin; scrollbar-color: var(--ts-fill-strong) transparent; }
+.ts-side__group { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.ts-side__rule { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-outline); }
+.ts-side-scrim { position: fixed; inset: 0; z-index: 1040; background: var(--ts-scrim); opacity: 0; pointer-events: none; }
+/* The drawer's motion exists only while the SideNav marks a toggle by the user (body[data-toasty-side]); a form change from a resize, a text-size change or a load is instant (Firefox ran a live transition there). */
+body[data-toasty-side] .ts-side { transition: transform var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
+body[data-toasty-side] .ts-side.is-open { transition: transform var(--ts-dur-sheet) var(--ts-ease-sheet), visibility 0s; }
+body[data-toasty-side] .ts-side-scrim { transition: opacity var(--ts-dur-sheet) ease; }
+.ts-side-scrim.is-open { opacity: 1; pointer-events: auto; }
+/* The widths of the two docked states (prototype components/nav.css --ts-side-open-w / --ts-side-rail-w). */
+.ts-side, .ts-rail { --ts-side-open-w: min(max(var(--ts-nav-side-w), var(--ts-nav-side-min)), 28vw, var(--toasty-nav-cap, 100vw)); --ts-side-rail-w: max(var(--ts-nav-rail-w), var(--ts-nav-rail-min)); }
+/* The docked panel: the "wide" width form (src/shell/Drawer.tsx navFormFor: from 1312 px AND room for Stash's content beside it). The
+   shell marks the panel .is-drawer-form when the window is wide but the text is too large for it (then it is the drawer). */
+@media (min-width: 1312px) {
+  .ts-side:not(.is-drawer-form) { z-index: var(--ts-z-nav); top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); width: var(--ts-side-open-w); transform: none; visibility: visible; transition: none; }
+  .ts-side.is-open:not(.is-drawer-form) { box-shadow: none; }
+  .ts-side:not(.is-drawer-form) .ts-side__top { display: none; }
+  /* Minimized (scope correction 2): the panel slides back until its edge is the rail's edge, its list fading out, and the rail (C-N04,
+     below) fades in over it; after the move the panel is hidden (also for the keyboard) and the rail stands on its own ground. The page's
+     offset follows the panel's edge (--toasty-side-w, src/shell/SideNav.tsx). The move runs only while the SideNav has set
+     body[data-toasty-side] (a toggle by the user; never at a page load, a resize or a change of the width form). */
+  .ts-side.is-min { transform: translateX(calc(var(--ts-side-rail-w) - 100%)); visibility: hidden; }
+  .ts-side.is-min .ts-side__scroll { opacity: 0; }
+  body[data-toasty-side] .ts-side:not(.is-drawer-form) { transition: transform var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
+  body[data-toasty-side] .ts-side.is-open:not(.is-drawer-form) { transition: transform var(--ts-dur-sheet) var(--ts-ease-sheet), visibility 0s; }
+  body[data-toasty-side] .ts-side__scroll { transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet); }
+  body.toasty-active[data-toasty-side] :is(#root > .main, .sidebar-pane .sidebar, .troubleshooting-mode-button) { transition: margin-left var(--ts-dur-sheet) var(--ts-ease-out), left var(--ts-dur-sheet) var(--ts-ease-out); }
+  body.toasty-active[data-toasty-side="opening"] :is(#root > .main, .sidebar-pane .sidebar, .troubleshooting-mode-button) { transition-timing-function: var(--ts-ease-sheet); }
+  .ts-side-scrim:not(.is-drawer-form) { display: none; }
+}
+/* The minimized rail (C-N04, scope correction 2; prototype components/nav.css 74-79, 91-107): its own element beside the page, under the
+   strip to the window's bottom, on the panel's ground: four entries, icon over label. Shown (.is-shown) in the "rail" form (792 px and up,
+   always there; the drawer covers it) and in the "wide" form, where it waits over the open panel, invisible and not clickable, until the
+   panel is minimized (.is-on). In the "none" form (under 792 px, or text too large for it) it is not there. */
+.ts-rail { display: none; }
+.ts-rail.is-shown { display: block; position: fixed; z-index: calc(var(--ts-z-nav) + 1); left: 0; top: var(--toasty-s, 0px); bottom: 0; width: var(--ts-side-rail-w); overflow: hidden; color: var(--ts-text); background: transparent; pointer-events: none; }
+.ts-rail.is-on { background: var(--ts-wall); pointer-events: auto; }
+.ts-rail__list { display: flex; flex-direction: column; gap: 2px; box-sizing: border-box; width: 100%; margin: 0; padding: var(--ts-space-1); list-style: none; opacity: 0; visibility: hidden; }
+.ts-rail.is-on .ts-rail__list { opacity: 1; visibility: visible; }
+/* the cross-fade of the docked toggle: the rail's entries fade in as the list fades out, and the reverse; its ground comes when the panel's goes */
+body[data-toasty-side] .ts-rail.is-docked .ts-rail__list { transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet), visibility 0s var(--ts-dur-fade); }
+body[data-toasty-side] .ts-rail.is-docked.is-on .ts-rail__list { transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet), visibility 0s; }
+body[data-toasty-side] .ts-rail.is-docked.is-on { transition: background-color 0s var(--ts-dur-sheet); }
+.ts-nav-item--rail { flex-direction: column; justify-content: center; gap: var(--ts-space-1); width: 100%; min-height: var(--ts-nav-rail-min); padding: var(--ts-space-2) var(--ts-space-1); text-align: center; font: var(--ts-label-sm); line-height: var(--ts-leading-130); }
+.ts-nav-item--rail .ts-nav-item__label { flex: none; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; overflow-wrap: normal; }
+.ts-nav-item--rail[aria-current="page"], .ts-nav-item--rail.is-current { font-weight: var(--ts-weight-semibold); }
+/* Stash's page gives up only the room the docked list takes (mount.ts sets margin-left from --toasty-side-w; Stash's .main is width 100%, which would push it sideways). */
+body.toasty-active #root > .main { width: auto; }
+/* The marker only this stylesheet sets: the mount turns the shell on only while it is in effect, so a stylesheet that did not
+   load leaves Stash's own bar (src/shell/mount.ts shellCssOk; review nav-1 B1). */
+/* color: our shell draws no text of its own, but its computed color (and so its border, outline and caret colors, which are currentcolor) would
+   otherwise be inherited from <body>, whose text color the theme sets (TH-act, fix C). Its own token value keeps the theme off our root. */
+.toasty-shell { --toasty-css-ok: 1; color: var(--ts-text); }
+/* Stash's own icons (its Font Awesome svg, drawn with Stash's library: src/shell/nav.ts glyph()) at the size of our glyphs:
+   22 px in the side list, 24 px in the strip's gear; the empty box stands in when Stash has no such icon. */
+.ts-fa { display: inline-block; flex: none; }
+.ts-nav-item__icon > .ts-fa, .ts-side__plugins svg { width: var(--ts-icon-nav); height: var(--ts-icon-nav); }
+.ts-icon-btn > .ts-fa { width: var(--ts-icon-md); height: var(--ts-icon-md); }
+/* Menu entries other plugins add to Stash's bar (Stash's slot MainNavBar.MenuItems, src/shell/SideNav.tsx; review nav-1 B4):
+   at the end of the sections, drawn as our rows. Their markup is the plugin's (usually Stash's own link > button > icon + text). */
+.ts-side__plugins > .nav { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 2px; margin-top: 2px; padding: 0; }
+.ts-side__plugins > .nav:empty { display: none; }
+.ts-side__plugins a, .ts-side__plugins > .nav > button { display: flex; align-items: center; gap: var(--ts-space-5); width: 100%; min-height: var(--ts-icon-state); padding: var(--ts-space-1) var(--ts-space-3);
+  border: 0; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text); font: var(--ts-body-md); text-align: start; text-decoration: none; cursor: pointer; }
+.ts-side__plugins a .btn, .ts-side__plugins a button { display: flex; align-items: center; gap: var(--ts-space-5); padding: 0; margin: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: start; box-shadow: none; }
+.ts-side__plugins a:hover, .ts-side__plugins > .nav > button:hover { background-color: var(--ts-hover-layer); color: var(--ts-text); text-decoration: none; }
+.ts-side__plugins a.active { background: var(--ts-fill-strong); font-weight: var(--ts-weight-semibold); }
+/* NAVFIX2 (UI-01/02/08/05): Stash's own fixed and sticky elements assume its bar (48.75 px) at the window's top and nothing at its left; offset by OUR
+   strip (--toasty-s) and panel (--toasty-side-w). Positions only; all under body.toasty-active, so they vanish with the shell. Overlays stay above us. */
+body.toasty-active { --toasty-s: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); --toasty-content-min: 33rem; --toasty-nav-cap: max(calc(100vw - var(--toasty-content-min)), 6rem); }
+/* --toasty-content-min: the width Stash's own content needs beside our navigation (src/shell/Drawer.tsx NAV_SIZES.contentRem, the form rule). */
+body.toasty-active .sidebar-pane:not(.hide-sidebar) .sidebar:not(.detail-body *) { left: var(--toasty-side-w, 0px); margin-top: var(--toasty-s); }
+body.toasty-active .troubleshooting-mode-button { left: calc(var(--toasty-side-w, 0px) + 1rem); }
+body.toasty-active :is(.item-list-container .filtered-list-toolbar.has-selection, .sticky.detail-header, #tasks-panel .tasks-panel-queue) { top: var(--toasty-s); }
+body.toasty-active :is(.detail-body .filtered-list-toolbar.has-selection, .detail-body .sidebar-pane, .detail-body .sidebar) { top: calc(var(--toasty-s) + 50px); }
+body.toasty-active:has(.Lightbox) :is(.ts-strip, .ts-side, .ts-side-scrim, .ts-rail, .ts-rail__list) { visibility: hidden; }

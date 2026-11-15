@@ -1,0 +1,18 @@
+/* RL-05: one reel's page (C-R02) and its buffering ring (C-R31). Not here: the page itself, its slide and ground (RL-04, .ts-reel-page), the
+   frame's size and place (src/ui/reels-desktop/rl-04.css, design 3 decision 1), the Filled / Fitted note and chrome (RL-06).
+   Design 3: the page is see-through and carries one FRAME in the video's own shape; poster and video are exactly the frame's size, so there is
+   nothing to fit or crop (object-fit: contain never has a bar to draw; with Fill on the frame is the room and the picture covers it).
+   - the video is the pool's element, put in .ts-reel-page__media by ReelsPlayerPool.attach; the poster is a plain <img> (not the kit's Picture): it
+     must have exactly the video's box, and the kit's picture sizes itself by a shape ratio and draws a grey placeholder. */
+/* M-097: the video fades in over the poster in 100 ms on the sheet curve (reels_page.dart 404-429, _crossfade; the app's
+   comment: 200 ms before the perf work). No token has the 100 ms (--ts-dur-poster-fade is the 220 ms the Feed uses): local. */
+:root { --rl-dur-poster-video: 100ms; }
+.ts-reel-page__body { position: absolute; inset: 0; overflow: hidden; background: transparent; }
+.ts-reel-page__poster, .ts-reel-page__media { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ts-reel-page__poster { object-fit: contain; display: block; }
+.ts-reel-page__media > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block;
+  background: transparent; opacity: 0; transition: opacity var(--rl-dur-poster-video) var(--ts-ease-sheet); }
+.ts-reel-page__media.is-ready > video { opacity: 1; }
+.ts-reel-page__body.is-paused .ts-reel-page__media > video { opacity: 1; }
+.ts-reel-frame.is-cover .ts-reel-page__poster, .ts-reel-frame.is-cover .ts-reel-page__media > video { object-fit: cover; }
+@media (prefers-reduced-motion: reduce) { .ts-reel-page__media > video { transition: none; } }

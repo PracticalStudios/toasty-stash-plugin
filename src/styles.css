@@ -1,0 +1,2 @@
+/* Skeleton-owned base rules. The build adds src/core/tokens.css and every src/ui/<family>/*.css after this file. */
+[data-testid="toasty-blank"] { min-height: 1px; }

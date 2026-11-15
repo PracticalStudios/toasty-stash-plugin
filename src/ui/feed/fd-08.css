@@ -1,0 +1,46 @@
+/* FD-08: the Feed gallery card (C-F29 frame, C-F30 count badge, C-F31..C-F34 collage, cells, waiting placeholder).
+   Rules copied from the prototype's components/feed.css, same class names and tokens. The waiting placeholder's own rules
+   (.ts-feed-collage__wait and its states) are UI-10's (src/ui/feed/ui-10.css) and are not repeated here.
+   ONE ADAPTATION, stated: the prototype lays the collage out with flex rows and aspect ratios; the plugin draws the cells
+   where the app's layout engine (src/feed/albumLayout.ts, equal to the app's) puts them, in pixels, inside a frame whose
+   height is final from the first draw (decision D214). So the cell and stack rules below position cells absolutely
+   instead of by flex; everything else (surface color, radius, hover layer, press scale, focus ring, loading look) is as
+   the prototype draws it. */
+
+/* ---- card frame (C-F29): the same rule as FD-04's card frame; identical declarations, so either file may load first ---- */
+.ts-feed-card { display: flex; flex-direction: column; width: 100%; max-width: var(--ts-feed-card-max); min-width: 0; }
+.ts-feed-card__footer { display: flex; align-items: center; justify-content: flex-end; gap: var(--ts-space-1); min-height: var(--ts-touch); margin-top: var(--ts-space-1); }
+.ts-feed-card__count { margin-inline-end: var(--ts-space-2); }
+
+/* ---- gallery collage (C-F31 to C-F34) ---- */
+.ts-feed-collage { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--ts-radius-lg); background: var(--ts-surface); transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
+/* the whole frame is one pressable (C-F34): a button under the cells, so a click between the cells opens the gallery */
+.ts-feed-collage__hit { position: absolute; inset: 0; z-index: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.ts-feed-collage__hit:focus-visible, .ts-root .ts-feed-collage__hit:focus-visible { outline: none; }
+/* keyboard focus draws the ring on the frame (prototype: .is-focus on C-F34), inside its edge */
+.ts-root .ts-feed-collage:has(> .ts-feed-collage__hit:focus-visible), .ts-root .ts-feed-collage.is-focus { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: calc(var(--ts-focus-ring-w) * -1); }
+.ts-feed-collage__cellbox { position: absolute; z-index: 1; }
+.ts-feed-collage__cell { position: relative; width: 100%; height: 100%; display: block; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--ts-skeleton); cursor: pointer; transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
+/* the picture fills its cell (the kit's picture frame has a ratio of its own and a rounded corner; the cell has neither) */
+.ts-feed-collage__cell > .ts-thumb { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+.ts-feed-collage__cell::after { content: ""; position: absolute; inset: 0; z-index: 1; background: transparent; pointer-events: none; }
+@media (hover: hover) { .ts-feed-collage__cell:hover::after { background: var(--ts-media-hover-layer); } }
+.ts-feed-collage__cell.is-hover::after { background: var(--ts-media-hover-layer); }
+.ts-feed-collage__cell:active, .ts-feed-collage__cell.is-pressed { transform: scale(var(--ts-press-scale-card)); transition-duration: var(--ts-dur-press); }
+.ts-root .ts-feed-collage__cell:focus-visible, .ts-root .ts-feed-collage__cell.is-focus { outline-offset: calc(var(--ts-collage-gap) * -1); z-index: 1; }
+/* a picture that has not come keeps its own loading look (the kit's breathing placeholder, D150); no text, no glyph */
+.ts-feed-collage:active:not(:has(.ts-feed-collage__cell:active)), .ts-feed-collage.is-pressed { transform: scale(var(--ts-press-scale-card)); }
+/* the waiting placeholder lies over the cells (UI-10's rule: z-index 2); a click on it opens the gallery like the frame */
+.ts-feed-collage__wait { cursor: pointer; }
+/* studio name on the frame (C-F20; the scene card's rule is FD-05's: this one is scoped to the collage) */
+.ts-feed-collage > .ts-feed-media__studio { position: absolute; z-index: 3; top: var(--ts-space-3); inset-inline-end: var(--ts-space-3); max-width: 70%; margin: 0; font: var(--ts-label-lg); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-130); text-align: end; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  color: color-mix(in srgb, var(--ts-media-ink) 75%, transparent); /* owner 2026-11-14: no box; the app's label opacity on the ink */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow), var(--ts-media-shadow); pointer-events: none; }
+/* The placeholder's breathing, drawn as a color change instead of the brightness filter of ui-10.css: the same look (the
+   skeleton color at 100 %, then 85 % as bright), but a filter animation on a box inside a rounded, clipped frame left a
+   black square outside the rounded corner in headless Chromium (measured in the component gallery, 2026-11-14). */
+.ts-feed-collage.is-waiting > span.ts-feed-collage__wait { animation: ts-feed-wait-bg var(--ts-dur-breath) ease-in-out infinite; }
+@keyframes ts-feed-wait-bg { 0%, 100% { background-color: var(--ts-skeleton); } 50% { background-color: color-mix(in srgb, var(--ts-skeleton) 85%, black); } }
+@media (prefers-reduced-motion: reduce) { .ts-feed-collage.is-waiting > span.ts-feed-collage__wait { animation: none; } }
+/* the keyboard ring of a cell is drawn on its overlay so the picture (its own stacking layer) cannot cover it */
+.ts-root .ts-feed-collage__cell:focus-visible, .ts-root .ts-feed-collage__cell.is-focus { outline: none; }
+.ts-root .ts-feed-collage__cell:focus-visible::after, .ts-root .ts-feed-collage__cell.is-focus::after { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: calc(var(--ts-collage-gap) * -1); }

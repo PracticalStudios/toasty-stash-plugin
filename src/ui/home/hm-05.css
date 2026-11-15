@@ -1,0 +1,33 @@
+/* family: home (HM-05); blocks: ts-home-firstload (C-H07), ts-progress (C-H07), ts-quiet-line (C-H08, C-H41), ts-grid and ts-card (skeleton layout, C-H24).
+   Rules copied unchanged from the prototype's components/home.css, states.css and card.css (same class names, same tokens);
+   the card rules here are the skeleton layout only: the card pieces own the full card rules. The lines after the copies are HM-05's additions. */
+.ts-home-firstload { display: grid; grid-template-rows: 1fr; background: var(--ts-wall); transition: grid-template-rows var(--ts-dur-fold) var(--ts-ease-sheet); }
+.ts-home-firstload__inner { min-height: 0; overflow: hidden; }
+.ts-home-firstload__ready { display: block; padding: 2px var(--ts-gutter) var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-home-firstload.is-collapsed { grid-template-rows: 0fr; }
+.ts-home-firstload.is-hidden { display: none; }
+@media (prefers-reduced-motion: reduce) { .ts-home-firstload { transition: none; } }
+
+/* The quiet line (C-H08, C-H41) is the shared component src/ui/QuietLine.tsx; its rules are in src/ui/states/quiet-line.css. */
+
+/* ---- thin progress line (3 px) with a label over it ---- */
+.ts-progress { display: block; padding: 2px var(--ts-gutter) var(--ts-space-1); background: var(--ts-wall); overflow: hidden; }
+.ts-progress__label { display: block; font: var(--ts-body-sm); color: var(--ts-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-progress__bar { display: block; height: 3px /* typed: C-H07, 3 dp line; no app token */; margin-top: var(--ts-space-1); border-radius: 2px /* typed: C-H07, 2 dp line end; no app token */; background: var(--ts-fill-strong); overflow: hidden; }
+.ts-progress__bar > i { display: block; height: 100%; width: calc(var(--ts-progress, 0) * 100%); border-radius: 2px /* typed: C-H07, 2 dp line end; no app token */; background: var(--ts-accent); transition: width var(--ts-dur-state) linear; }
+.ts-progress.is-hidden { display: none; }
+
+.ts-card { display: flex; flex-direction: column; min-width: 0; position: relative; color: var(--ts-text); }
+.ts-card__meta { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2) var(--ts-space-2); min-width: 0; }
+.ts-card__text { flex: 1; min-width: 0; text-decoration: none; color: inherit; border-radius: var(--ts-radius-sm); }
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(var(--ts-grid-min-card), 100%), calc((100% - (var(--ts-grid-max-cols) - 1) * var(--ts-card-gap)) / var(--ts-grid-max-cols))), 1fr)); /* at most --ts-grid-max-cols columns: a wide window gets bigger cards, not more of them */ gap: var(--ts-card-gap); padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-4); align-items: start; }
+.ts-grid--gallery { grid-template-columns: repeat(auto-fill, minmax(min(160px /* typed: the narrowest gallery tile; no token */, calc(50% - var(--ts-card-gap) / 2)), 1fr)); }
+.ts-grid--image { grid-template-columns: repeat(auto-fill, minmax(min(200px /* typed: the narrowest image tile; no token */, calc(50% - var(--ts-space-3) / 2)), 1fr)); gap: var(--ts-space-3); }
+.ts-grid__full { grid-column: 1 / -1; min-width: 0; margin-inline: calc(-1 * var(--ts-gutter)); }
+@media (min-width: 600px) { .ts-grid { padding-inline: var(--ts-gutter-roomy); } .ts-grid--image { gap: var(--ts-space-3); } .ts-grid__full { margin-inline: calc(-1 * var(--ts-gutter-roomy)); } }
+
+/* ---- HM-05 additions: the skeleton sizes of the prototype's specimens (C-H24) ---- */
+.ts-home-skel-title .ts-skeleton--text { width: 80%; height: 1em; /* typed: the prototype's title line is 1em tall */ }
+.ts-home-skel-sub .ts-skeleton--text { width: 50%; margin-top: var(--ts-space-1); }
+.ts-home-skel--gallery .ts-skeleton--media { aspect-ratio: 2 / 3; }
+.ts-home-skel--image .ts-skeleton--media { aspect-ratio: 4 / 3; }
