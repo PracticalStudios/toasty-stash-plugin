@@ -18,6 +18,16 @@ import { FeedRangeVisibility } from "./tracking";
 import type { FeedCardVisibility } from "./api";
 import { FeedOfflineBlock } from "./FeedStates";
 import { BackToTop, BACK_TO_TOP_AFTER_PX, scrollPageToTop } from "./BackToTop";
+import { CardHeaderRow, CardFooter, NotForMeButton } from "./CardParts";
+import type { SceneHeaderProps } from "./CardParts";
+import { GalleryCountBadge } from "./GalleryCard";
+import { Fold } from "../ui/Fold";
+import { LikeButton } from "../ui/LikeButton";
+import { feedGalleryPlaceholderHeight } from "./albumLayout";
+import {
+  FEED_FALLBACK_METRICS, PROBE_CLASS, TitleWidths, feedCardHeight, feedScenePictureHeight, feedTitleLines, normalizeTitle, readFeedCardMetrics,
+} from "./cardHeight";
+import type { FeedCardMetrics, FeedCardShape } from "./cardHeight";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Columns per width (C-F10)
@@ -34,11 +44,6 @@ const GUTTER_ROOMY_PX = 24;
  *  (token --ts-feed-card-max, 760 px). Read from the tokens at use; these are the fallbacks. */
 const CARD_GAP_FALLBACK_PX = 24;
 const CARD_MAX_FALLBACK_PX = 760;
-/** Height of a scene card besides its 16:9 picture: header row (56 + 4 + 4 padding + 8 margin... measured 64) and footer row
- *  (48 touch target + 4 margin). The list measures real heights; this only has to be near. */
-const CARD_CHROME_PX = 116;
-/** A gallery card's picture when the assembly gives no height: a 4:3 collage. */
-const GALLERY_ASPECT = 0.75;
 
 /** One column or two for a list that is `widthPx` wide. A width that is not a positive number gives one column. */
 export function feedColumnsFor(widthPx: number): 1 | 2 {
@@ -141,7 +146,21 @@ export interface FeedListExtras {
   /** "More can be loaded now" (VirtualList's `moreKey`): the list asks again for more when this changes even if the row count did not (a short painted list whose
    *  first ask came before the session inputs were ready: the controller's loadPage returned early and nothing else would ask again). */
   readonly moreKey?: boolean;
+  /** The Feed width choice: a card's largest width in px (the Feed sets the token --ts-feed-card-max to the same value on its
+   *  box, so the CSS and these estimates agree). Absent: the token's own value (today's 760 px). */
+  readonly maxCardPx?: number;
+  /** The assembly's part of the list's estimateKey: a new value when anything its estimates read changes besides the card width (the grid
+   *  size, the window size the gallery batch reads, the folds). */
+  readonly estimateKey?: string | number;
+  /** What the estimate needs of a card besides its picture (title, meta line, avatar, count badge, fold), from the data the card draws.
+   *  Absent or null: a one-line title with the meta line, the avatar and the badge. */
+  readonly cardShapeOf?: (key: ItemKey) => FeedCardShape | null;
 }
+
+/** The Feed width steps: a card's largest width (px). Step 2 is the token's own value (--ts-feed-card-max, 760): the default.
+ *  The old Stash feed plugin's range is 300 to 1300 px (default 600); here 520 is the smallest step that still holds a card with
+ *  its header and footer rows, and 1280 the largest (the list is never wider than the page: its box has max-width and 100 % width). */
+export const FEED_WIDTH_STEPS_PX: Readonly<Record<1 | 2 | 3 | 4, number>> = { 1: 520, 2: CARD_MAX_FALLBACK_PX, 3: 1000, 4: 1280 };
 
 interface FeedEntry {
   readonly key: ItemKey;
@@ -200,13 +219,84 @@ export function FeedListHold(props: { readonly children: React.ReactNode; readon
 }
 
 /** The frame (C-F11): the box around one card. One per post, keyed by the post (VirtualList keys the cells by it). */
-function CardFrame(props: { readonly itemKey: ItemKey; readonly children: React.ReactNode }): React.ReactElement {
+function CardFrame(props: { readonly itemKey: ItemKey; readonly est?: number; readonly children: React.ReactNode }): React.ReactElement {
+  // data-feed-est: the estimate the Feed gives the list for this card at the current width (the audit hook; nothing visible).
   return (
-    <div className="ts-feed-frame" data-component="C-F11" data-feed-key={props.itemKey}>
+    <div className="ts-feed-frame" data-component="C-F11" data-feed-key={props.itemKey} data-feed-est={props.est !== undefined && Number.isFinite(props.est) ? props.est.toFixed(2) : undefined}>
       {props.children}
     </div>
   );
 }
+
+/** The root font size (px), read once per synchronous run (a list rebuild asks for thousands of estimates). */
+let rootFontCache: number | null = null;
+function rootFontNow(): number {
+  if (rootFontCache !== null) return rootFontCache;
+  let v = 16;
+  try {
+    v = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  } catch { /* none */ }
+  rootFontCache = v;
+  queueMicrotask(() => { rootFontCache = null; });
+  return v;
+}
+/** A fallback reading (the probe had no layout) is kept for the rest of the synchronous run only, then the probe is read again. */
+let fallbackFresh = false;
+function markFallbackFresh(): void {
+  if (fallbackFresh) return;
+  fallbackFresh = true;
+  queueMicrotask(() => { fallbackFresh = false; });
+}
+
+const PROBE_LONG_TITLE = "M ".repeat(300).trim();
+const noop = (): void => undefined;
+function probeHeader(lines: 1 | 2, meta: boolean, avatar: boolean): SceneHeaderProps {
+  return {
+    title: lines === 1 ? "A" : PROBE_LONG_TITLE, href: "#", performers: meta ? [{ id: "p", name: "A" }] : [], studio: null, sortValue: null,
+    avatar: avatar ? { name: "A", imageUrl: null, size: "md", href: "#", onPress: noop } : null, onOpen: noop, onMenu: noop,
+  };
+}
+const PROBE_VARIANTS: ReadonlyArray<readonly [1 | 2, boolean, boolean]> = [
+  [1, false, false], [1, false, true], [1, true, false], [1, true, true], [2, false, false], [2, false, true], [2, true, false], [2, true, true],
+];
+
+/** The hidden probe (ENGINE-OPEN-POINTS-RULING piece 2): the real header row in its eight forms (title lines x meta line x avatar), a
+ *  scene footer, a gallery footer with its count badge and a fold line, one card wide. Not seen, not read aloud, not focusable, no pointer
+ *  input; drawn after the list so a page query finds the real cards first. cardHeight.ts reads it. */
+const FeedCardProbe = React.memo(function FeedCardProbe(props: { readonly widthPx: number; readonly probeRef: React.Ref<HTMLDivElement> }): React.ReactElement {
+  return (
+    <div
+      ref={props.probeRef}
+      className={PROBE_CLASS}
+      aria-hidden="true"
+      style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", insetInlineStart: 0, top: 0, width: props.widthPx > 0 ? props.widthPx : undefined, contain: "layout" }}
+    >
+      {PROBE_VARIANTS.map(([l, m, a]) => (
+        <article key={`${l}${m ? 1 : 0}${a ? 1 : 0}`} className="ts-feed-card" data-probe-header={`${l}${m ? 1 : 0}${a ? 1 : 0}`}>
+          <CardHeaderRow header={probeHeader(l, m, a)} />
+        </article>
+      ))}
+      <article className="ts-feed-card" data-probe-footer="scene">
+        <CardFooter liked={false} meh={false} onLike={noop} onMeh={noop} />
+      </article>
+      <article className="ts-feed-card" data-probe-footer="gallery">
+        <div className="ts-feed-card__footer">
+          <GalleryCountBadge count={88} onOpen={noop} />
+          <div className="ts-feed-card__reactions">
+            <NotForMeButton on={false} onToggle={noop} />
+            <LikeButton liked={false} onToggle={noop} />
+          </div>
+        </div>
+      </article>
+      <div data-probe-fold="">
+        <Fold fold={{ text: text("feedUndo"), onUndo: noop }}>{null}</Fold>
+      </div>
+      <p className="ts-feed-card__title" style={{ position: "absolute", top: 0, insetInlineStart: 0 }}>
+        <span data-probe-nowrap="" style={{ position: "absolute", top: 0, insetInlineStart: 0, whiteSpace: "nowrap" }} />
+      </p>
+    </div>
+  );
+});
 
 export function FeedList(props: FeedListProps & FeedListExtras): React.ReactElement {
   const { items, columns, end } = props;
@@ -230,18 +320,100 @@ export function FeedList(props: FeedListProps & FeedListExtras): React.ReactElem
   }, []);
 
   const gap = readPx("--ts-feed-card-gap", CARD_GAP_FALLBACK_PX);
-  const max = readPx("--ts-feed-card-max", CARD_MAX_FALLBACK_PX);
+  const max = props.maxCardPx !== undefined && props.maxCardPx > 0 ? props.maxCardPx : readPx("--ts-feed-card-max", CARD_MAX_FALLBACK_PX);
   const cardW = feedCardWidth(widthPx, cols, gap, max);
 
   const entries = React.useMemo<ReadonlyArray<FeedEntry>>(() => items.map((it) => ({ key: it.key, isScene: it.isScene })), [items]);
 
   // Estimates from the post's shape: a scene is a 16:9 picture plus the header and footer rows; a gallery is its collage
   // (when the assembly knows its height) or a 4:3 picture, plus the same rows.
-  const estimate = React.useCallback((it: FeedEntry): number => {
-    if (it.isScene) return Math.round((cardW * 9) / 16 + CARD_CHROME_PX);
-    const h = cb.current.galleryMediaHeightPx?.(it.key, cardW);
-    return Math.round((typeof h === "number" && Number.isFinite(h) && h > 0 ? h : cardW * GALLERY_ASPECT) + CARD_CHROME_PX);
-  }, [cardW]);
+  // The card's drawn height (cardHeight.ts): the chrome is read from the hidden probe below (once per root font size; a font that finishes
+  // loading reads it again and bumps the key), the title has 1 or 2 lines by its unbroken width, nothing is rounded.
+  const probeRef = React.useRef<HTMLDivElement | null>(null);
+  const metricsRef = React.useRef<{ readonly font: number; readonly m: FeedCardMetrics; readonly fallback: boolean } | null>(null);
+  const titleWidths = React.useRef(new TitleWidths());
+  const [metricsVersion, bumpMetrics] = React.useReducer((n: number) => n + 1, 0);
+  // A text size change is a new reading of the card metrics (the chrome follows the root font size): the key the list gets changes with it, so
+  // the list reads every estimate again (ENGINE-OPEN-POINTS-RULING piece 2: each new reading bumps the version). Seen at render, because a text
+  // size change reaches the Feed as a render; the cached reading and the title widths are dropped here, the next estimate reads the probe.
+  const fontSeen = React.useRef<number | null>(null);
+  const fontStep = React.useRef(0);
+  {
+    const f = rootFontNow();
+    if (fontSeen.current !== null && fontSeen.current !== f) {
+      fontStep.current += 1;
+      metricsRef.current = null;
+      titleWidths.current.clear();
+    }
+    fontSeen.current = f;
+  }
+  const metricsKey = metricsVersion + fontStep.current;
+  const metricsNow = React.useCallback((): FeedCardMetrics => {
+    const font = rootFontNow();
+    const c = metricsRef.current;
+    if (c !== null && c.font === font && (!c.fallback || fallbackFresh)) return c.m;
+    const p = probeRef.current;
+    const read = p !== null && p.isConnected ? readFeedCardMetrics(p) : null;
+    const m = read ?? FEED_FALLBACK_METRICS;
+    metricsRef.current = { font, m, fallback: read === null };
+    if (read === null) markFallbackFresh();
+    return m;
+  }, []);
+  React.useEffect(() => {
+    const fonts = typeof document !== "undefined" ? (document as Document & { fonts?: FontFaceSet }).fonts : undefined;
+    if (fonts === undefined || typeof fonts.addEventListener !== "function") return undefined;
+    const on = (): void => {
+      metricsRef.current = null;
+      titleWidths.current.clear();
+      bumpMetrics();
+    };
+    fonts.addEventListener("loadingdone", on);
+    return () => fonts.removeEventListener("loadingdone", on);
+  }, []);
+  /** The page's own unbroken width of a title (the probe's no-wrap span), for a title within 2 px of its box. */
+  const pageTitleWidth = (title: string): number => {
+    const sp = probeRef.current?.querySelector<HTMLElement>("[data-probe-nowrap]") ?? null;
+    if (sp === null) return NaN;
+    sp.textContent = title;
+    const w = sp.getBoundingClientRect().width;
+    sp.textContent = "";
+    return w;
+  };
+  /** The estimate of one card at width w. */
+  const estimateFor = (it: FeedEntry, w: number): number => {
+    const p = cb.current;
+    const m = metricsNow();
+    const shape = p.cardShapeOf?.(it.key) ?? null;
+    let pic: number;
+    if (it.isScene) pic = feedScenePictureHeight(w);
+    else {
+      // The drawn collage follows the cell's width in CSS (an aspect ratio, no JavaScript width), so its height at the list's cell width w is
+      // what the assembly gives for w; the card's own width (cardW, one render later after a resize) only picks its pictures and arrangement.
+      const g = p.galleryMediaHeightPx?.(it.key, w);
+      pic = typeof g === "number" && Number.isFinite(g) && g > 0 ? g : feedGalleryPlaceholderHeight(null, null, w);
+    }
+    let lines: 1 | 2 = 1;
+    if (shape !== null && m.titleFont !== null) {
+      const t = normalizeTitle(shape.title);
+      if (t !== "") {
+        const box = w - (shape.avatar ? m.titleInset.avatar : m.titleInset.none);
+        lines = feedTitleLines(titleWidths.current.width(t, m.titleFont, m.titleSpacing), box, () => pageTitleWidth(t));
+      }
+    }
+    return feedCardHeight({
+      kind: it.isScene ? "scene" : "gallery", pictureH: pic, lines,
+      meta: shape?.meta ?? true, avatar: shape?.avatar ?? true, badge: shape?.badge ?? true, fold: shape?.fold ?? "none",
+    }, m);
+  };
+  /** The cell width the list last laid out for (its third argument), for data-feed-est. */
+  const listCellW = React.useRef(0);
+  // The width is the list's cell width when the list gives it (the width it lays out for: the Feed's own cardW comes from a ResizeObserver
+  // and a state update, one render after the list's own measure of a resize), else cardW.
+  const estimate = React.useCallback((it: FeedEntry, _i: number, cellWidthPx?: number): number => {
+    const w = cellWidthPx !== undefined && cellWidthPx > 0 ? cellWidthPx : cardW;
+    if (cellWidthPx !== undefined && cellWidthPx > 0) listCellW.current = cellWidthPx;
+    return estimateFor(it, w);
+  }, [cardW]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const renderItem = React.useCallback((it: FeedEntry, index: number): React.ReactNode => {
     const p = cb.current;
@@ -256,8 +428,9 @@ export function FeedList(props: FeedListProps & FeedListExtras): React.ReactElem
     } else {
       body = p.renderCard(it.key, index);
     }
-    return <CardFrame itemKey={it.key}>{body}</CardFrame>;
-  }, [cardW]);
+    const est = estimateFor(it, listCellW.current > 0 ? listCellW.current : cardW);
+    return <CardFrame itemKey={it.key} est={est}>{body}</CardFrame>;
+  }, [cardW, metricsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The cards in view -> FeedRangeVisibility's set form -> onVisibility; the place -> onPlace; the keys -> onKeysInView.
   const visibility = React.useRef(new FeedRangeVisibility());
@@ -411,6 +584,7 @@ export function FeedList(props: FeedListProps & FeedListExtras): React.ReactElem
               items={entries}
               keyOf={keyOfEntry}
               estimateHeight={estimate}
+              estimateKey={(props.estimateKey ?? "") + "|m" + metricsKey}
               renderItem={renderItem}
               columns={cols}
               layout="masonry"
@@ -426,6 +600,7 @@ export function FeedList(props: FeedListProps & FeedListExtras): React.ReactElem
               pinVar="--ts-feed-pin-h"
               footer={<FeedListEnd state={end} onRetry={props.onRetryMore} />}
             />}
+            <FeedCardProbe widthPx={cardW} probeRef={probeRef} />
           </div>
         </div>
       </div>

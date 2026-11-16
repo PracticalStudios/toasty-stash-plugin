@@ -61,7 +61,7 @@ import type { NameKind, NamePage, NameRow, IdLabel, CriterionSpec, CriterionModi
   SavedFilter, FilterEntity } from "../filters/api";
 import type { ReelsInputAction, ReelsSortOption, ReelsPickKind, ReelsMatch, ReelsLength, ReelsResolution,
   ReelsRating, ReelsFlag, ReelsProgressView, ReelsClickZone, ReelsState, ReelsIntent, ReelsPicks } from "../reels/types";
-import type { BrowseItem, EditorRowView, FirstLoadLine, ForYouRow, HomeChip, PremadeRow } from "../home/api";
+import type { BrowseItem, EditorRowView, ForYouRow, HomeChip, PremadeRow } from "../home/api";
 import type { FeedSort, FeedVerifyRow } from "../feed/api";
 import type { SearchScene, SearchLinkKind, SearchPhase } from "../search/api";
 import type { FeedFilterMode } from "../engine/api";
@@ -370,6 +370,10 @@ export interface AnchoredWindowProps {
   /** Optional (default off, no change for any other window): hold the window inside the screen's content frame (never over the side
    *  panel or rail) and let its height be the room left under the anchor instead of the fixed cap. */
   readonly fitFrame?: boolean;
+  /** Optional (default off, no change for any other window): while open, keep the place it holds when the page layout moves its anchor
+   *  without a scroll or a resize (a choice made inside the window changes the layout). A scroll still follows the anchor vertically, a
+   *  resize places it afresh, every clamp still applies, and the next open places it beside its anchor as usual. */
+  readonly holdPosition?: boolean;
   readonly onDismiss: () => void;
   readonly children: React.ReactNode;
 }
@@ -621,7 +625,9 @@ export interface ThumbScrubProps {
 export interface VirtualListProps<T> {
   readonly items: ReadonlyArray<T>;
   readonly keyOf: (item: T, index: number) => string;
-  readonly estimateHeight: (item: T, index: number) => number;
+  /** The height (px) of an item before it is drawn. `cellWidthPx`: the cell width the list is laying out for (given when known, > 0);
+   *  a caller whose heights follow the width uses it instead of a width of its own, which may arrive one render later. */
+  readonly estimateHeight: (item: T, index: number, cellWidthPx?: number) => number;
   readonly renderItem: (item: T, index: number) => React.ReactNode;
   /** 1 or 2 columns (C-F10; the plugin's grid uses gridColumnsFor). */
   readonly columns?: number;
@@ -739,7 +745,8 @@ export interface SoundControlProps {
 export interface SegmentedProps<V extends string | number> extends Pinnable {
   readonly componentId?: ComponentId;
   readonly label?: Text;
-  readonly options: ReadonlyArray<{ readonly value: V; readonly text: Text | string; readonly label?: Text }>;
+  /** `disabled`: this one option is drawn in the disabled look (aria-disabled), cannot be chosen and is skipped by the arrow keys. */
+  readonly options: ReadonlyArray<{ readonly value: V; readonly text: Text | string; readonly label?: Text; readonly disabled?: boolean }>;
   readonly value: V | null;
   /** ts-segmented--hug. */
   readonly hug?: boolean;
@@ -820,11 +827,6 @@ export interface EdgeScrollerProps {
 // Home (HM-02..HM-07; home.css, card.css, editor.css)
 // =====================================================================================================================
 
-/** C-H07 (HM-05): home/api.ts FirstLoadLine without `copyDone` (one state, the precedence there). Wording: building in
- *  the names pass webDataBuildRunning; building in the scenes or galleries pass the line with done / total; queued
- *  webStatusBuildQueued; notBuilt failed webDataBuildFailed { reason } from webReasonKey(code); ended_without_result
- *  webStatusBuildEnded; stopped webStatusBuildStopped. (Omit applied per member, so each state keeps its fields.) */
-export type FirstLoadLineProps = FirstLoadLine extends infer L ? (L extends unknown ? Omit<L, "copyDone"> : never) : never;
 /** C-H09 (HM-02): For you, the row chips, Customize; edge buttons (C-W15); skeleton chips (C-H12) while loading. */
 export interface ChipBarProps {
   readonly chips: ReadonlyArray<HomeChip>;
@@ -1133,18 +1135,6 @@ export interface VerifyIndexRowProps {
   readonly row: FeedVerifyRow;
   readonly onVerify: () => void;
 }
-/** C-F56 (FD-12) build banner. */
-export interface BuildBannerProps {
-  readonly shown: boolean;
-  readonly done: number;
-  readonly total: number | null;
-  readonly look: "sliver" | "card";
-  /** The running pass counts galleries (IndexStatus.pass "galleries"): the progress line reads feedBuildGalleries
-   *  instead of feedBuildScenes, as the app's FeedBuildProgress.galleries does (feed_states.dart 268-272). Absent:
-   *  scenes. Batch 6 item 18: declared; FD-12's banner draws it in its follow-up. */
-  readonly galleries?: boolean;
-}
-
 // =====================================================================================================================
 // Filter windows: the Feed's (FD-11a..FD-11e) and the shared name picker; criteria from src/filters/api.ts
 // =====================================================================================================================
@@ -1263,9 +1253,6 @@ export interface ReelsStageProps {
   /** Paging locked: scrubbing, 2x, trackpad pinch. */
   readonly locked: boolean;
   readonly hidden: boolean;
-  /** Not read by the stage (design 3: the frame has the video's own shape; Fill is the page's own flag). */
-  readonly landscape?: boolean;
-  readonly fill?: boolean;
   readonly renderPage: (page: number) => React.ReactNode;
   /** What lies over the frame, inside .ts-reel-pager after the pages (prototype order): the chrome (RL-06), the flash,
    *  seek feedback and hearts (RL-07), the info row and Like (RL-08), the scrub bar (RL-09), a state page (batch 6
@@ -1294,8 +1281,6 @@ export interface ReelsRailProps {
   readonly nextDisabled: boolean;
   /** The frame fills the stage (C-W13 pressed look, aria-pressed true). */
   readonly fill: boolean;
-  /** Not read since design 3: the column stands on the wall, never on the media (the gallery's old specimen still passes it). */
-  readonly onMedia?: boolean;
   readonly onPrevious: () => void;
   readonly onNext: () => void;
   /** Fill or fit (C-W13; the F key does the same). */
@@ -1357,11 +1342,8 @@ export interface ReelsInfoRowProps {
   readonly title: string;
   readonly subLine: string;
   readonly disabled: boolean;
-  /** Not read: Like stands in the column (design 3 decision 3e). Kept optional for the gallery's specimens. */
-  readonly liked?: boolean;
   // ON HOLD: owner decision, scope correction 1 item 12 (saved, onSave, onSaveTo; C-R16)
   readonly onOpenInfo: () => void;
-  readonly onLike?: (liked: boolean) => void;
 }
 /** C-R18 (RL-09): the scrub bar is a slider (Arrow Left / Right 5 s, Home, End while focused). */
 export interface ScrubBarProps {
@@ -1659,10 +1641,10 @@ export interface ComponentPropsById {
   "C-W01": Pinnable; "C-W02": TooltipProps; "C-W03": MenuProps; "C-W04": { readonly shown: boolean };
   "C-W05": ReelsStageProps; "C-W07": Record<string, never>; "C-W08": ReelsStageProps;
   "C-W09": IconButtonProps; "C-W10": NoticeProps; "C-W11": IconButtonProps; "C-W12": ReelsRailProps;
-  "C-W13": IconButtonProps; "C-W14": IconButtonProps; "C-W15": EdgeScrollerProps; "C-W16": ThumbScrubProps;
+  "C-W13": IconButtonProps; "C-W15": EdgeScrollerProps; "C-W16": ThumbScrubProps;
   "C-W17": SearchResultsListProps; "C-W18": SearchLinksRowProps;
   // ---- Home
-  "C-H01": SpinnerProps; "C-H07": FirstLoadLineProps; "C-H08": QuietLineProps; "C-H09": ChipBarProps;
+  "C-H01": SpinnerProps; "C-H08": QuietLineProps; "C-H09": ChipBarProps;
   "C-H10": ChipProps; "C-H11": Record<string, never>; "C-H12": SkeletonProps; "C-H13": ChipProps;
   "C-H14": ChipSwitcherProps; "C-H15": ChipListProps; "C-H16": ChipListProps; "C-H17": HomeCardProps;
   "C-H18": ShelfProps; "C-H19": ShelfTileProps; "C-H20": PerformerLineProps; "C-H21": HomeCardProps;
@@ -1686,7 +1668,7 @@ export interface ComponentPropsById {
   "C-F44": VerifyIndexRowProps;
   "C-F45": FeedFilterWindowProps; "C-F46": TextFieldProps; "C-F47": SegmentedProps<"scenes" | "galleries">;
   "C-F48": FilterPanelProps; "C-F49": SavedFilterListProps; "C-F50": SavedFilterListProps; "C-F54": FoldProps;
-  "C-F55": SkeletonProps; "C-F56": BuildBannerProps; "C-F57": StateBlockProps; "C-F59": StateBlockProps;
+  "C-F55": SkeletonProps; "C-F57": StateBlockProps; "C-F59": StateBlockProps;
   "C-F60": StateBlockProps; "C-F61": ListEndProps;
   "C-F62": FilterPanelProps; "C-F63": ChipRowProps; "C-F64": ChipProps; "C-F65": ChipProps; "C-F66": ChipProps;
   "C-F67": SectionLabelProps; "C-F68": { readonly shown: boolean }; "C-F69": CriterionRowProps;

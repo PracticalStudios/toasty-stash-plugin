@@ -468,7 +468,8 @@ export class HomeForYouListImpl extends HomeListBase {
         pending.push(i);
       }
     }
-    this.pendingPage = pending.length === 0 ? null : pending;    if (retainedRanking !== null && pending.length > 0) this.patch({ savedAppendPageSize: pending.length });
+    this.pendingPage = pending.length === 0 ? null : pending;
+    if (retainedRanking !== null && pending.length > 0) this.patch({ savedAppendPageSize: pending.length });
     // H-124: save what was actually shown, only after the run guard accepted it (first 24 in order).
     if (this.st.items.length > 0) this.snapshot.write(this.st.items);
   }

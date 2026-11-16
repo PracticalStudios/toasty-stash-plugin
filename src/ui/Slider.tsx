@@ -32,6 +32,8 @@ export function Slider(props: SliderProps): React.ReactElement {
   const thumbRef = React.useRef<HTMLSpanElement | null>(null);
   const [live, setLive] = React.useState<number | null>(null); // the value while dragging
   const liveRef = React.useRef<number | null>(null);
+  const [keying, setKeying] = React.useState(false);
+  const keyTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const shownValue = live !== null ? live : snap(value, min, max, step);
   const span = max - min;
   const fraction = span > 0 ? (shownValue - min) / span : 0;
@@ -96,13 +98,18 @@ export function Slider(props: SliderProps): React.ReactElement {
     if (next === null) return;
     e.preventDefault();
     const v = snap(next, min, max, step);
+    // Q4: a key move marks the slider "is-keying" for a moment (a style may show the bubble then; the kit's own CSS does not use it)
+    setKeying(true);
+    if (keyTimer.current) clearTimeout(keyTimer.current);
+    keyTimer.current = setTimeout(() => setKeying(false), 900);
     if (v === shownValue) return;
     if (onInput) onInput(v);
     onChange(v);
   };
+  React.useEffect(() => () => { if (keyTimer.current) clearTimeout(keyTimer.current); }, []);
 
   const stopCount = step > 0 && span / step <= MAX_STOPS_STEPS ? Math.round(span / step) + 1 : 0;
-  const cls = classes("ts-slider", look === "auto" ? "ts-slider--auto" : look === "warn" ? "ts-slider--warn" : "", live !== null || pin === "pressed" ? "is-dragging" : "", disabled ? "is-disabled" : "", vertical ? "ts-slider--vertical" : "", pin === "hover" || pin === "focus" ? "is-" + pin : "");
+  const cls = classes("ts-slider", look === "auto" ? "ts-slider--auto" : look === "warn" ? "ts-slider--warn" : "", live !== null || pin === "pressed" ? "is-dragging" : "", disabled ? "is-disabled" : "", keying ? "is-keying" : "", vertical ? "ts-slider--vertical" : "", pin === "hover" || pin === "focus" ? "is-" + pin : "");
   return (
     <>
       <div
@@ -123,6 +130,7 @@ export function Slider(props: SliderProps): React.ReactElement {
         onPointerMove={onPointerMove}
         onPointerUp={() => finish(true)}
         onPointerCancel={() => finish(false)}
+        onBlur={() => setKeying(false)}
         onKeyDown={onKeyDown}
       >
         <span className="ts-slider__track">

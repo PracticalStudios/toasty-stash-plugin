@@ -28,11 +28,20 @@ export function createQuietRetry(platform: Platform): QuietRetry {
   const timers = new Map<number, number>();
   const tries = new Map<number, number>();
 
+  /** R2-N2: slots whose timer fired while the tab was hidden: the try waits (uncounted) for the tab to be shown; the value removes the listener. */
+  const waits = new Map<number, () => void>();
+  const isHidden = (): boolean => typeof document !== "undefined" && document.visibilityState === "hidden";
+
   function stop(slot: number): void {
     const h = timers.get(slot);
     if (h !== undefined) {
       platform.scheduler.clearTimeout(h);
       timers.delete(slot);
+    }
+    const w = waits.get(slot);
+    if (w !== undefined) {
+      waits.delete(slot);
+      w();
     }
   }
 
@@ -40,18 +49,36 @@ export function createQuietRetry(platform: Platform): QuietRetry {
     schedule(slot, attempt) {
       stop(slot);
       const done = tries.get(slot) ?? 0;
-      if (done >= QUIET_RETRY_LIMIT) return;
+      if (done >= QUIET_RETRY_LIMIT) return false;
       const handle = platform.scheduler.setTimeout(() => {
         if (timers.get(slot) !== handle) return;
         timers.delete(slot);
-        tries.set(slot, (tries.get(slot) ?? 0) + 1);
-        try {
-          attempt();
-        } catch (err) {
-          platform.log.warn("[toasty] quiet retry attempt threw", err instanceof Error ? err.message : String(err));
+        const fire = (): void => {
+          tries.set(slot, (tries.get(slot) ?? 0) + 1);
+          try {
+            attempt();
+          } catch (err) {
+            platform.log.warn("[toasty] quiet retry attempt threw", err instanceof Error ? err.message : String(err));
+          }
+        };
+        if (!isHidden()) {
+          fire();
+          return;
         }
+        // R2-N2: no request while the tab is hidden: the try runs (and is counted) when the tab is shown again.
+        const onShow = (): void => {
+          if (isHidden()) return;
+          document.removeEventListener("visibilitychange", onShow);
+          if (waits.get(slot) !== release) return;
+          waits.delete(slot);
+          fire();
+        };
+        const release = (): void => document.removeEventListener("visibilitychange", onShow);
+        waits.set(slot, release);
+        document.addEventListener("visibilitychange", onShow);
       }, quietRetryDelayMs(done));
       timers.set(slot, handle);
+      return true;
     },
     reset(slot) {
       stop(slot);
@@ -61,7 +88,7 @@ export function createQuietRetry(platform: Platform): QuietRetry {
       stop(slot);
     },
     cancelAll() {
-      for (const slot of [...timers.keys()]) stop(slot);
+      for (const slot of [...timers.keys(), ...waits.keys()]) stop(slot);
       tries.clear();
     },
   };

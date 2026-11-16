@@ -48,8 +48,9 @@ export function createWatchTracking(args: {
           everPlayed = true;
           endedHandled = false;
           if (!playing) { playing = true; tracker.setPlaying(true, positionSec()); }
-        } else if (e.phase === "paused" || e.phase === "failed" || e.phase === "ended" || e.phase === "loading") {
+        } else if (e.phase === "paused" || e.phase === "failed" || e.phase === "ended" || e.phase === "loading" || e.phase === "buffering") {
           // "loading" mid-play = a transcode restarting after a seek: no play time counts until "playing" comes back (W10)
+          // S-25: "buffering" (waiting / stalled) is not play time either; the next "playing" resumes the tracker
           if (playing) { playing = false; tracker.setPlaying(false, positionSec()); }
         }
       } else if (e.type === "position") {

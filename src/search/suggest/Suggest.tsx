@@ -95,8 +95,8 @@ function recentLine(r: RecentScene, nowMs: number): string {
 function Bold(props: { readonly name: string; readonly q: string }): React.ReactElement {
   const m = matchSpan(props.name, props.q);
   return (
-    <span className="ts-suggest__name" dir="auto" title={props.name}>
-      {m === null ? props.name : <React.Fragment>{m[0]}<b>{m[1]}</b>{m[2]}</React.Fragment>}
+    <span className="ts-suggest__name" title={props.name}>
+      <bdi>{m === null ? props.name : <React.Fragment>{m[0]}<b>{m[1]}</b>{m[2]}</React.Fragment>}</bdi>
     </span>
   );
 }
@@ -331,7 +331,7 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
               <div key={id} className="ts-suggest__row ts-suggest__row--plain">
                 <div id={id} role="option" aria-selected={i === safeActive} aria-label={label} className={cls} onClick={pick}>
                   <span className="ts-suggest__lead ts-suggest__lead--icon" aria-hidden="true"><span className="ts-icon ts-icon--search" /></span>
-                  <span className="ts-suggest__body"><span className="ts-suggest__name ts-suggest__name--two" dir="auto" title={label}>{label}</span></span>
+                  <span className="ts-suggest__body"><span className="ts-suggest__name ts-suggest__name--two" title={label}><bdi>{label}</bdi></span></span>
                 </div>
                 <span className="ts-suggest__tail" aria-hidden="true" />
               </div>

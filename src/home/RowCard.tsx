@@ -16,6 +16,7 @@ import { Avatar } from "../ui/Performer";
 import { Icon } from "../ui/Icon";
 import { resolveText, text } from "../ui/text";
 import { formatTime } from "../engine/math";
+import { StudioLink } from "./StudioLink";
 
 /** What the row card takes beyond HomeCardProps (an interface file; the line is in the hand-back). */
 export interface RowCardExtras {
@@ -36,6 +37,8 @@ export interface RowView {
   /** The picture is shown whole on the surface colour (image cards, logos), not cropped. */
   readonly fit: boolean;
   readonly studio: string | null;
+  /** The studio's id (from the same card read), or null: the name is then plain text. */
+  readonly studioId: string | null;
   readonly specs: { readonly res: string | null; readonly dur: string } | null;
   readonly progress: number | null;
   /** Image count of a gallery (its badge). */
@@ -125,7 +128,7 @@ function leadOf(item: BrowseItem): string | null {
 /** Reads the fields the card draws from an item of any kind. */
 export function rowViewOf(item: BrowseItem, sortKey: string | null | undefined): RowView {
   const value = sortValueOf(item, sortKey);
-  const empty = { preview: null, fit: false, studio: null, specs: null, progress: null, count: null, performers: [], lead: null };
+  const empty = { preview: null, fit: false, studio: null, studioId: null, specs: null, progress: null, count: null, performers: [], lead: null };
   switch (item.kind) {
     case "scene": {
       const c = item.card;
@@ -134,7 +137,7 @@ export function rowViewOf(item: BrowseItem, sortKey: string | null | undefined):
       const progress = c.resume_time !== null && c.resume_time > 0 && dur > 0 ? Math.min(1, c.resume_time / dur) : null;
       return {
         ...empty, title: titleOf(c.title, c.files), cover: c.paths.screenshot ? c.paths.screenshot : null, shape: "wide",
-        preview: c.paths.preview ? c.paths.preview : null, studio: c.studio ? c.studio.name : null,
+        preview: c.paths.preview ? c.paths.preview : null, studio: c.studio ? c.studio.name : null, studioId: c.studio ? c.studio.id : null,
         specs: file === null ? null : { res: file.height > 0 ? file.height + "p" : null, dur: formatTime(file.duration) },
         progress, performers: c.performers, value,
       };
@@ -143,7 +146,7 @@ export function rowViewOf(item: BrowseItem, sortKey: string | null | undefined):
       const c = item.card;
       return {
         ...empty, title: titleOf(c.title, c.files), cover: c.paths.cover ? c.paths.cover : null, shape: "portrait",
-        studio: c.studio ? c.studio.name : null, count: c.image_count, performers: c.performers, value: null, // the app hides the sort value on a portrait gallery card (BrowseItemCard)
+        studio: c.studio ? c.studio.name : null, studioId: c.studio ? c.studio.id : null, count: c.image_count, performers: c.performers, value: null, // the app hides the sort value on a portrait gallery card (BrowseItemCard)
       };
     }
     case "image": {
@@ -208,7 +211,6 @@ export function RowCard(props: HomeCardProps & RowCardExtras): React.ReactElemen
 
   const overlays = (
     <React.Fragment>
-      {v.studio !== null && item.kind !== "gallery" ? <span className="ts-thumb__studio">{v.studio}</span> : null}
       {v.specs !== null ? (
         <span className="ts-thumb__specs">{v.specs.res !== null ? <b>{v.specs.res}</b> : null}{" " + v.specs.dur}</span>
       ) : null}
@@ -218,14 +220,17 @@ export function RowCard(props: HomeCardProps & RowCardExtras): React.ReactElemen
       {v.count !== null ? <span className="ts-thumb__badge"><Icon name="photo-library" />{v.count}</span> : null}
     </React.Fragment>
   );
+  // The scope holds the picture's link and, beside it (never inside it), the studio's link: the studio name lies above the picture
+  // and a click on it opens the studio page only (StudioLink); the hover preview goes on while the pointer is on it.
   const media = (
-    <Pressable className="ts-card__media" href={href} onPress={onPress} onMenu={onMenu} disabled={disabled}
-      pin={pin === "focus" ? "focus" : undefined} ariaLabel={ariaLabel}>
-      <PreviewHover previewUrl={v.preview} fallbackUrl={null} enabled={previewEnabled && v.preview !== null}>
+    <PreviewHover previewUrl={v.preview} fallbackUrl={null} enabled={previewEnabled && v.preview !== null}>
+      <Pressable className="ts-card__media" href={href} onPress={onPress} onMenu={onMenu} disabled={disabled}
+        pin={pin === "focus" ? "focus" : undefined} ariaLabel={ariaLabel}>
         <Picture src={v.cover} alt="" shape={v.shape} fit={v.fit ? "contain" : "cover"} />
-      </PreviewHover>
-      {overlays}
-    </Pressable>
+        {overlays}
+      </Pressable>
+      {v.studio !== null && item.kind !== "gallery" ? <StudioLink id={v.studioId} name={v.studio} className="ts-thumb__studio" /> : null}
+    </PreviewHover>
   );
 
   const avatar = circle === null ? null : (

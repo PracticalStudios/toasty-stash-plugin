@@ -1,0 +1,19 @@
+/* A1 (piece 1B): while a scene is taken over (the Home player's page is the first child of Stash's .row), Stash's empty player container is hidden
+   and the page fills the row. Without this the container keeps its width beside the page, and Stash's own "Loading..." line for the lazy player
+   chunk shows beside it for about 70 to 130 ms. Scoped by :has(), so Stash's own page (door, a scene with no file, plugin off) is untouched.
+   Loaded with the screens stylesheet (dist/app/screens.css: every src/ui/**\/*.css that is not *.shell.css) when the takeover module loads
+   (watch/index.tsx calls ensureScreensStylesheet() at import). */
+.row:has(> .ts-sceneopen) {
+  display: block;
+  margin-left: 0;
+  margin-right: 0;
+}
+.row:has(> .ts-sceneopen) > .scene-player-container {
+  display: none !important;
+}
+.ts-sceneopen {
+  flex: 0 0 100%;
+  width: 100%;
+  max-width: 100%;
+  padding: 0;
+}

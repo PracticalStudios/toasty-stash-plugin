@@ -5,6 +5,7 @@
 // bare glyph and label, no fill, the media shadow). It has its own gradient from the top edge and fades with the controls (watch-controls.css `.ts-wc__top`).
 import * as React from "react";
 import type { SceneDetailFields } from "../core/contract";
+import { StudioSubLine } from "../home/StudioLink";
 
 /** "Studio · Performer A, Performer B, Performer C" (the first three performers), the parts that exist; "" when none. */
 export function watchTopSubtitleOf(d: Pick<SceneDetailFields, "studio" | "performers">): string {
@@ -18,6 +19,8 @@ export function watchTopSubtitleOf(d: Pick<SceneDetailFields, "studio" | "perfor
 export interface WatchTopBarProps {
   readonly title: string;
   readonly subtitle: string;
+  /** The studio (id and name): its name at the start of the subtitle is a link to Stash's studio page. */
+  readonly studio?: { readonly id: string; readonly name: string } | null;
   /** Like and the O-count (the page's own controls, placed at the end of the bar). */
   readonly actions: React.ReactNode;
 }
@@ -27,7 +30,7 @@ export function WatchTopBar(props: WatchTopBarProps): React.ReactElement {
     <div className="ts-wc__top" data-testid="watch-top-bar">
       <div className="ts-wc__top-titles">
         <div className="ts-wc__top-title" data-testid="watch-top-title">{props.title}</div>
-        {props.subtitle !== "" ? <div className="ts-wc__top-sub" data-testid="watch-top-sub">{props.subtitle}</div> : null}
+        {props.subtitle !== "" ? <div className="ts-wc__top-sub" data-testid="watch-top-sub"><StudioSubLine sub={props.subtitle} studio={props.studio} /></div> : null}
       </div>
       <div className="ts-wc__top-acts" data-testid="watch-top-actions">{props.actions}</div>
     </div>

@@ -13,6 +13,8 @@ import { Pressable } from "../ui/Pressable";
 import { resolveText, text } from "../ui/text";
 import { formatClock } from "../watch/format";
 import { watchMarkerName } from "../watch/chapters";
+import { ScenePageLink } from "../watch/scenePageLink";
+import { useLeaveAfterClose } from "../watch/leaveAfterClose";
 
 type Marker = SceneDetailFields["scene_markers"][number];
 
@@ -66,12 +68,19 @@ export function PagerChaptersSheet(props: { readonly open: boolean; readonly mar
 }
 
 export function PagerMoreSheet(props: { readonly open: boolean; readonly markerCount: number; readonly overlays: OverlayHistory;
-  readonly onMarkers: () => void; readonly onDetails: () => void; readonly onDismiss: () => void }): React.ReactElement | null {
+  readonly onMarkers: () => void; readonly onDetails: () => void; readonly onDismiss: () => void;
+  /** R2-3: the close used when "Open scene page" leaves: like `onDismiss` but it must NOT resume a video the window paused. Absent: `onDismiss`. */
+  readonly onLeaveDismiss?: () => void;
+  /** GAP-A: "Open scene page" (a link to Stash's own scene page at the player's position). Absent: no row. */
+  readonly scenePage?: { readonly sceneId: string; readonly getPositionSec: () => number | null; readonly onGo: (routerPath: string) => void } }): React.ReactElement | null {
+  // Open scene page leaves the way the viewer's linkOut does: the window closes, its history entry is gone, then the page is pushed (review L1)
+  const leave = useLeaveAfterClose(props.open, props.overlays, props.onLeaveDismiss ?? props.onDismiss);
   return (
     <Sheet open={props.open} title={text("playerMore")} onDismiss={props.onDismiss} overlays={props.overlays} flush>
       <div data-testid="feedplay-more-list">
         {props.markerCount > 0 ? <div data-testid="feedplay-more-markers"><OptionRow text={text("playerMarkersCount", { count: props.markerCount })} onPress={props.onMarkers} /></div> : null}
         <div data-testid="feedplay-more-details"><OptionRow text={text("playerSceneDetails")} onPress={props.onDetails} /></div>
+        {props.scenePage !== undefined ? <ScenePageLink form="row" testId="feedplay-more-scene-page" sceneId={props.scenePage.sceneId} getPositionSec={props.scenePage.getPositionSec} onGo={(path) => leave(() => props.scenePage?.onGo(path))} /> : null}
       </div>
     </Sheet>
   );

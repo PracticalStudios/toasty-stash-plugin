@@ -1,21 +1,7 @@
-/* family: home (HM-05); blocks: ts-home-firstload (C-H07), ts-progress (C-H07), ts-quiet-line (C-H08, C-H41), ts-grid and ts-card (skeleton layout, C-H24).
+/* family: home (HM-05); blocks: ts-quiet-line (C-H08, C-H41), ts-grid and ts-card (skeleton layout, C-H24).
    Rules copied unchanged from the prototype's components/home.css, states.css and card.css (same class names, same tokens);
    the card rules here are the skeleton layout only: the card pieces own the full card rules. The lines after the copies are HM-05's additions. */
-.ts-home-firstload { display: grid; grid-template-rows: 1fr; background: var(--ts-wall); transition: grid-template-rows var(--ts-dur-fold) var(--ts-ease-sheet); }
-.ts-home-firstload__inner { min-height: 0; overflow: hidden; }
-.ts-home-firstload__ready { display: block; padding: 2px var(--ts-gutter) var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ts-home-firstload.is-collapsed { grid-template-rows: 0fr; }
-.ts-home-firstload.is-hidden { display: none; }
-@media (prefers-reduced-motion: reduce) { .ts-home-firstload { transition: none; } }
-
 /* The quiet line (C-H08, C-H41) is the shared component src/ui/QuietLine.tsx; its rules are in src/ui/states/quiet-line.css. */
-
-/* ---- thin progress line (3 px) with a label over it ---- */
-.ts-progress { display: block; padding: 2px var(--ts-gutter) var(--ts-space-1); background: var(--ts-wall); overflow: hidden; }
-.ts-progress__label { display: block; font: var(--ts-body-sm); color: var(--ts-text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ts-progress__bar { display: block; height: 3px /* typed: C-H07, 3 dp line; no app token */; margin-top: var(--ts-space-1); border-radius: 2px /* typed: C-H07, 2 dp line end; no app token */; background: var(--ts-fill-strong); overflow: hidden; }
-.ts-progress__bar > i { display: block; height: 100%; width: calc(var(--ts-progress, 0) * 100%); border-radius: 2px /* typed: C-H07, 2 dp line end; no app token */; background: var(--ts-accent); transition: width var(--ts-dur-state) linear; }
-.ts-progress.is-hidden { display: none; }
 
 .ts-card { display: flex; flex-direction: column; min-width: 0; position: relative; color: var(--ts-text); }
 .ts-card__meta { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2) var(--ts-space-2); min-width: 0; }

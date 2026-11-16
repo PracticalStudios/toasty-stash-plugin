@@ -1,42 +1,65 @@
 /**
- * PL-01: choose the stream a browser can play (rule B-STREAM, decision G-2). Implements `chooseStreams`,
- * `playableSceneOf` and `sourceAt` of `src/player/api.ts`. Pure: the browser's `canPlayType` and the media URL rule are
- * injected, nothing touches the DOM, the network or a clock.
+ * PL-01: the list of sources a scene offers (rule B-STREAM; STREAMS-SPEC rules S-01 to S-04, piece E1). Implements
+ * `chooseStreams`, `playableSceneOf` and `sourceAt` of `src/player/api.ts`. Pure: the media URL rule is injected, nothing
+ * touches the DOM, the network or a clock.
  *
- * The decision table (one pass over `scene.sceneStreams`, in the server's order):
- *   1. The original ("Direct stream", URL path ending `/stream`) comes first, but only when the browser accepts the
- *      primary file. The server labels every direct stream `video/mp4`, even for an MKV or HEVC file, so the
- *      probe is built from the file's own container and codecs (`files[0]`), e.g. `video/mp4; codecs="hvc1.1.6.L93.B0"`.
- *      When the file's container or codec is not known, the probe falls back to the stream's own MIME type.
- *   2. Every other entry follows in the server's order, kept only when the browser accepts its MIME type
- *      (`canPlayType` is non-empty): Stash's live transcodes (`stream.mp4`, `stream.webm`, the MKV rewrap) and
- *      HLS where the browser plays it natively (Safari). DASH is dropped unless the browser says it plays it
- *      (none does without a helper library; the plan uses the MP4 transcode and no helper library, decision G-2).
- *   3. An entry of an unknown kind follows the same rule: kept only if `canPlayType` accepts its MIME type.
- *   Nothing playable (a scene without a file, or without streams) returns [], which the page shows as a failure.
- * Seeking: a byte-range stream (the original, HLS) is seeked by the element; a live transcode (mp4, webm, mkv) is
- * restarted with `start=<seconds>` and the element's clock is behind the scene's clock by that offset (A-13b).
+ * The list is the server's `scene.sceneStreams`, as Stash's own player takes it (ScenePlayer.tsx, source-selector.ts):
+ *   - S-01 the same entries in the SAME ORDER with the server's labels (a missing label shows the MIME type); nothing is
+ *     reordered, and nothing is dropped because of what the browser says about codecs. Only an entry without an address,
+ *     a repeated address, and (S-03) a live file transcode in Safari are left out.
+ *   - S-02 the Direct stream is not filtered by a codec check: it is tried first (when the server lists it first, as it
+ *     does) and found out by playing it. The old probe of the file's container and codecs against `canPlayType` is gone
+ *     from the decision (it dropped a file Chrome plays and then started a transcode on the server). `canPlayType` stays
+ *     in the signatures because the callers pass it; it is not read.
+ *   - S-03 Safari (desktop and iOS) gets no live file transcode (`.mp4`, `.webm`, `.mkv` stream paths); Direct, HLS and
+ *     DASH stay.
+ *   - S-04 HLS and DASH entries stay in the list (a menu shows them) but are `playable: false` until their libraries are
+ *     built (pieces E5 and E6): the automatic walk skips them. `NOT_PLAYABLE_YET` below is the ONE place; E5 / E6 remove
+ *     their kind from it.
+ * Kinds and seek modes come from the URL PATH first (Stash's `isDirect`): `/stream` = the Direct stream, `.m3u8` / `.mpd`
+ * = segmented (HLS / DASH, the element or its library seeks), `.mp4` / `.webm` / `.mkv` = a live transcode, seeked by a
+ * restart with `start=<seconds>` and an element clock that is behind the scene's clock by that offset (A-13b, A5).
  * The length is ALWAYS `files[0].duration` (never `video.duration`, which is wrong for transcodes, A-13b).
  *
  * Sources: ref/DATA-CONTRACT.md rule 6 (media URLs), research/07-stream-endpoints.md (list order, labels, mimes,
- * `start`), app features/player/domain/stream_selection.dart `classifyStream` (kind from label, mime and path) and
- * stream_fallback.dart (the app's no-fallback rule, which decision G-2 reverses for the plugin only).
+ * `start`), app features/player/domain/stream_selection.dart `classifyStream` (kind from label, mime and path),
+ * .planning/plugin/ref/STREAMS-SPEC.md.
  */
 
 import type { SceneDetailFields } from "../core/contract";
-import type { PlayableScene, StreamChoice, StreamKind } from "./api";
+import type { PlayableScene, SeekMode, StreamChoice, StreamKind } from "./api";
 
 type CanPlayType = (mime: string) => "" | "maybe" | "probably";
 type MediaUrl = (u: string | null | undefined) => string | null;
 type RawStream = SceneDetailFields["sceneStreams"][number];
-type PrimaryFile = SceneDetailFields["files"][number];
 
 /** Stash's label of the original file. */
 const DIRECT_LABEL = "Direct stream";
 
+/** S-04: the kinds of source the plugin cannot play yet. The ONE place: E5 (HLS) and E6 (DASH) take their kind out. */
+export const NOT_PLAYABLE_YET: ReadonlySet<StreamKind> = new Set<StreamKind>(["hls", "dash"]);
+
 function pathOf(url: string): string {
   const cut = url.search(/[?#]/);
   return (cut < 0 ? url : url.slice(0, cut)).toLowerCase();
+}
+
+/** S-03: is this user agent Safari (desktop, or any browser on iOS, which is WebKit)? Chrome, Chromium, Edge, Opera,
+ *  Firefox desktop and Android browsers all carry "Safari/" in their string too, so they are excluded by name. */
+// DEVIATION from Stash (N3): every iOS browser counts as Safari here (all are WebKit); Stash's UAParser names Chrome / Firefox on iOS by their own name and so serves them converted streams. Safer for the server.
+export function isSafariUserAgent(ua: string): boolean {
+  if (/\b(iPhone|iPad|iPod)\b/.test(ua)) return true;
+  if (!/\bSafari\//.test(ua)) return false;
+  // "Chrome" has no leading word boundary on purpose: headless Chromium says "HeadlessChrome/<v> Safari/537.36".
+  return !/(Chrome|Chromium|CriOS|FxiOS)|\b(Edg|EdgA|Edge|OPR|Opera|Android|SamsungBrowser)\b/.test(ua);
+}
+
+function browserIsSafari(): boolean {
+  try {
+    return typeof navigator !== "undefined" && typeof navigator.userAgent === "string" && isSafariUserAgent(navigator.userAgent);
+  } catch {
+    return false;
+  }
 }
 
 /** Kind of one `sceneStreams` entry: label, then MIME type, then URL path (the app's `classifyStream`, with the
@@ -45,8 +68,15 @@ export function classifyStream(s: { url: string; mime_type: string | null; label
   const label = (s.label ?? "").trim();
   const mime = (s.mime_type ?? "").toLowerCase();
   const path = pathOf(s.url);
-  if (label === DIRECT_LABEL || /\/stream$/.test(path)) return "original";
+  // F3: "original" only when the one decision says native: a `.mp4` / `.webm` / `.mkv` path is converted whatever the label says, so it can never be retried quietly or probed.
+  if ((label === DIRECT_LABEL || /\/stream$/.test(path)) && isNativeByOrder(s.url, s.label, s.mime_type)) return "original";
+  // The order's step 2: a file-extension path is converted whatever its label or MIME type says, so its kind comes from the extension alone and can never be hls / dash (the two answers cannot disagree).
+  if (/\.mp4$/.test(path)) return "mp4";
+  if (/\.webm$/.test(path)) return "webm";
+  if (/\.mkv$/.test(path)) return "other";
   const family = label.split(" ")[0].toUpperCase();
+  // the order's step 3: an exact HLS / DASH label or MIME type wins over an MKV MIME type on a path that is not a file extension
+  if (!/\.(mp4|webm|mkv)$/.test(path) && labelOrMimeSaysNative(label, mime)) return label === "DASH" || mime.includes("dash+xml") ? "dash" : "hls";
   if (family === "MKV" || mime === "video/x-matroska" || path.endsWith(".mkv")) return "other";
   if (family === "HLS" || mime.includes("mpegurl") || path.endsWith(".m3u8")) return "hls";
   if (family === "DASH" || mime === "application/dash+xml" || path.endsWith(".mpd")) return "dash";
@@ -55,129 +85,62 @@ export function classifyStream(s: { url: string; mime_type: string | null; label
   return "other";
 }
 
-function isMkvEntry(s: RawStream): boolean {
-  const family = (s.label ?? "").trim().split(" ")[0].toUpperCase();
-  return family === "MKV" || (s.mime_type ?? "").toLowerCase() === "video/x-matroska" || pathOf(s.url).endsWith(".mkv");
+/** The label or MIME type says Direct stream, HLS or DASH (label exact, trimmed, case-sensitive; MIME mpegurl / dash+xml). */
+function labelOrMimeSaysNative(label: string | null | undefined, mime: string | null | undefined): boolean {
+  const t = typeof label === "string" ? label.trim() : "";
+  const m = typeof mime === "string" ? mime.toLowerCase() : "";
+  return t === DIRECT_LABEL || t === "HLS" || t === "DASH" || m.includes("mpegurl") || m.includes("dash+xml");
 }
 
-function accepts(canPlayType: CanPlayType, mime: string): boolean {
-  try {
-    return canPlayType(mime) !== "";
-  } catch {
-    return false;
-  }
+/** THE ONE DECISION (STREAMS-SPEC S-03 "The exact order"): true = native (seeked by the element, never `start=`, kept in Safari); false = a file transcode
+ *  (offset seek, removed in Safari). (1) path ends /stream, /stream.mpd, /stream.m3u8 = native; (2) path ends .mp4, .webm, .mkv = transcode, whatever the
+ *  label or MIME type says; (3) otherwise native only by an exact Direct stream / HLS / DASH label or an HLS / DASH MIME type. The Safari filter and the seek
+ *  mode both call this, so they cannot disagree. */
+export function isNativeByOrder(url: string, label: string | null | undefined, mime: string | null | undefined): boolean {
+  const path = pathOf(url);
+  if (/\/stream(\.mpd|\.m3u8)?$/.test(path)) return true;
+  if (/\.(mp4|webm|mkv)$/.test(path)) return false;
+  return labelOrMimeSaysNative(label, mime);
 }
 
-// --- the primary file's probe -----------------------------------------------------------------------------------
-
-type Container = "mp4" | "webm" | "mkv" | "unsupported" | "unknown";
-
-function containerOf(file: PrimaryFile): Container {
-  const fmt = (file.format ?? "").toLowerCase();
-  const base = (file.basename ?? "").toLowerCase();
-  const ext = base.includes(".") ? base.slice(base.lastIndexOf(".") + 1) : "";
-  if (fmt.includes("matroska") || ext === "mkv") return "mkv";
-  if (fmt.includes("webm") || ext === "webm") return "webm";
-  if (fmt.includes("mp4") || fmt.includes("mov") || fmt === "m4v" || ["mp4", "m4v", "mov"].includes(ext)) return "mp4";
-  if (fmt === "" && ext === "") return "unknown";
-  // avi, wmv, flv, mpegts and the like: no browser plays these directly.
-  return "unsupported";
-}
-
-function videoCodecString(codec: string): string | null {
-  switch (codec.toLowerCase()) {
-    case "h264":
-    case "avc":
-    case "avc1":
-      return "avc1.640028";
-    case "h265":
-    case "hevc":
-      return "hvc1.1.6.L93.B0";
-    case "vp8":
-      return "vp8";
-    case "vp9":
-      return "vp09.00.10.08";
-    case "av1":
-      return "av01.0.05M.08";
-    default:
-      return null;
-  }
-}
-
-function audioCodecString(codec: string, container: Container): string | null {
-  switch (codec.toLowerCase()) {
-    case "aac":
-      return "mp4a.40.2";
-    case "mp3":
-      return container === "mp4" ? "mp4a.6B" : "mp3";
-    case "opus":
-      return "opus";
-    case "vorbis":
-      return "vorbis";
-    default:
-      return null;
-  }
-}
-
-/** Can the browser play the original (primary) file? `null`: not enough known about the file, use the stream's MIME. */
-function originalPlayable(file: PrimaryFile | undefined, canPlayType: CanPlayType): boolean | null {
-  if (!file) return null;
-  const container = containerOf(file);
-  if (container === "unsupported") return false;
-  if (container === "unknown") return null;
-  const mime = container === "mp4" ? "video/mp4" : container === "webm" ? "video/webm" : "video/x-matroska";
-  const v = videoCodecString(file.video_codec ?? "");
-  if (v === null) return (file.video_codec ?? "") === "" ? accepts(canPlayType, mime) : false;
-  const a = audioCodecString(file.audio_codec ?? "", container);
-  const codecs = a ? v + ", " + a : v;
-  return accepts(canPlayType, mime + '; codecs="' + codecs + '"');
+/** How the source is seeked: see `isNativeByOrder`. */
+export function seekModeOf(url: string, label: string | null | undefined, mime: string | null | undefined): SeekMode {
+  return isNativeByOrder(url, label, mime) ? "native" : "offset";
 }
 
 // --- choose -----------------------------------------------------------------------------------------------------
 
-export function chooseStreams(scene: SceneDetailFields, canPlayType: CanPlayType, mediaUrl: MediaUrl): StreamChoice[] {
+/** `safari`: forced by a test; absent = the browser's own user agent. `canPlayType` is not read (S-02). */
+export function chooseStreams(
+  scene: SceneDetailFields,
+  _canPlayType: CanPlayType,
+  mediaUrl: MediaUrl,
+  env?: { readonly safari?: boolean },
+): StreamChoice[] {
   const out: StreamChoice[] = [];
   const seen = new Set<string>();
-  const file: PrimaryFile | undefined = scene.files?.[0];
   // A scene without a file (deleted or not scanned) has nothing to play, whatever the server lists.
-  if (!file) return out;
+  if (!scene.files?.[0]) return out;
+  const safari = env !== undefined && env.safari !== undefined ? env.safari : browserIsSafari();
   for (const raw of scene.sceneStreams ?? []) {
     if (!raw || typeof raw.url !== "string" || raw.url === "") continue;
     const url = mediaUrl(raw.url);
     if (url === null || url === "" || seen.has(url)) continue;
     const kind = classifyStream(raw);
-    const mime = raw.mime_type && raw.mime_type !== "" ? raw.mime_type : null;
-    let ok: boolean;
-    if (kind === "original") {
-      const byFile = originalPlayable(file, canPlayType);
-      ok = byFile !== null ? byFile : mime !== null && accepts(canPlayType, mime);
-    } else if (isMkvEntry(raw)) {
-      // The rewrap carries the original codecs inside Matroska; the server labels it video/mp4 ("to trick the client"),
-      // so the browser is asked about Matroska, with the file's codecs when known.
-      const v = file ? videoCodecString(file.video_codec ?? "") : null;
-      const a = file && v ? audioCodecString(file.audio_codec ?? "", "mkv") : null;
-      ok = accepts(canPlayType, v ? 'video/x-matroska; codecs="' + (a ? v + ", " + a : v) + '"' : "video/x-matroska");
-    } else if (kind === "hls") {
-      ok = accepts(canPlayType, "application/vnd.apple.mpegurl") || accepts(canPlayType, "application/x-mpegURL");
-    } else if (kind === "dash") {
-      ok = accepts(canPlayType, "application/dash+xml");
-    } else {
-      // A live transcode (mp4, webm) is re-encoded by the server: the browser only has to accept its container.
-      ok = mime !== null && accepts(canPlayType, mime);
-    }
-    if (!ok) continue;
+    const seekMode = seekModeOf(url, raw.label, raw.mime_type);
+    if (safari && seekMode === "offset") continue; // S-03: Safari never gets a live file transcode
     seen.add(url);
+    const mime = raw.mime_type && raw.mime_type !== "" ? raw.mime_type : null;
     out.push({
       url,
       mime,
-      label: raw.label && raw.label !== "" ? raw.label : null,
+      label: raw.label && raw.label !== "" ? raw.label : mime, // S-01: the server's label; the MIME type when it has none
       kind,
-      seekByRestart: kind === "mp4" || kind === "webm" || (kind === "other" && isMkvEntry(raw)),
+      seekByRestart: seekMode === "offset",
+      seekMode,
+      playable: !NOT_PLAYABLE_YET.has(kind), // S-04
     });
   }
-  // The original comes first when it is playable, whatever its place in the server's list.
-  const i = out.findIndex((c) => c.kind === "original");
-  if (i > 0) out.unshift(out.splice(i, 1)[0]);
   return out;
 }
 
@@ -185,7 +148,12 @@ function finitePositive(n: number | null | undefined): number | null {
   return typeof n === "number" && Number.isFinite(n) && n > 0 ? n : null;
 }
 
-export function playableSceneOf(scene: SceneDetailFields, canPlayType: CanPlayType, mediaUrl: MediaUrl): PlayableScene {
+export function playableSceneOf(
+  scene: SceneDetailFields,
+  canPlayType: CanPlayType,
+  mediaUrl: MediaUrl,
+  env?: { readonly safari?: boolean },
+): PlayableScene {
   const file = scene.files?.[0];
   const resume = scene.resume_time;
   return {
@@ -196,7 +164,7 @@ export function playableSceneOf(scene: SceneDetailFields, canPlayType: CanPlayTy
     posterUrl: mediaUrl(scene.paths?.screenshot),
     vttUrl: mediaUrl(scene.paths?.vtt),
     spriteUrl: mediaUrl(scene.paths?.sprite),
-    streams: chooseStreams(scene, canPlayType, mediaUrl),
+    streams: chooseStreams(scene, canPlayType, mediaUrl, env),
     resumeTimeSec: finitePositive(resume),
   };
 }
@@ -208,7 +176,8 @@ function startText(sec: number): string {
 
 export function sourceAt(choice: StreamChoice, startSec: number): { url: string; clockOffsetSec: number } {
   const start = typeof startSec === "number" && Number.isFinite(startSec) && startSec > 0 ? startSec : 0;
-  if (!choice.seekByRestart || start === 0) {
+  if (!choice.seekByRestart || start === 0 || isNativeByOrder(choice.url, choice.label, choice.mime)) {
+    if (isNativeByOrder(choice.url, choice.label, choice.mime)) return { url: choice.url, clockOffsetSec: 0 };
     // A byte-range stream is seeked by the element; a transcode at 0 needs no start (and loses any earlier one).
     return { url: choice.seekByRestart ? withoutStart(choice.url) : choice.url, clockOffsetSec: 0 };
   }

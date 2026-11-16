@@ -108,7 +108,11 @@ function markOverflow(el: HTMLElement): void {
 }
 
 /** Puts `el` (position: fixed) beside `anchor`. Returns false when the anchor is no longer on the visible page. */
-function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fitFrame = false, bounds: HTMLElement | null = null): boolean {
+/** holdPosition's memory: the viewport place the window was last put at (left / top of its box), and which parts of it the next
+ *  place() reuses instead of reading the anchor. Written by place(). */
+interface HeldPlace { left: number; top: number; keepLeft: boolean; keepTop: boolean }
+
+function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fitFrame = false, bounds: HTMLElement | null = null, hold: HeldPlace | null = null): boolean {
   if (!anchor.isConnected) return false;
   const root = document.documentElement;
   const vw = root.clientWidth;
@@ -149,10 +153,12 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
   const room = Math.max(0, useBelow ? below : above);
   const usedH = Math.min(h, room > 0 ? room : h);
   let top = useBelow ? r.bottom + GAP : r.top - GAP - usedH;
+  if (hold !== null && hold.keepTop) top = hold.top;
   top = Math.max(minTop, Math.min(top, maxBottom - usedH));
+  if (hold !== null) hold.top = top;
   if (h > room && room > 0) el.style.maxHeight = Math.floor(room) + "px";
 
-  let left = (align === "start") !== rtl ? r.left : r.right - w;
+  let left = hold !== null && hold.keepLeft ? hold.left : (align === "start") !== rtl ? r.left : r.right - w;
   // bounds (optional): an element the window is kept inside (MARGIN from each edge; a window wider than it starts at its near edge).
   // Placed here, in the same pass as the anchor rule, so the first frame is already the final place and a resize follows it.
   if (bounds !== null && bounds.isConnected) {
@@ -161,6 +167,7 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
   }
   left = Math.max(minLeft, Math.min(left, maxRight - w));
   if (maxRight - w < minLeft) left = minLeft;
+  if (hold !== null) hold.left = left;
   set("--ts-window-left", Math.round(left - b0.left) + "px");
   set("--ts-window-top", Math.round(top - b0.top) + "px");
   // The window grows from the middle of the control that opened it, on the window's near edge (anchored_window.dart anchoredGrowOrigin:
@@ -175,7 +182,7 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
 
 /** The anchored window. Extra optional prop `overlays`: the shared OverlayHistory when the opener holds it. */
 export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: HTMLElement | null }): React.ReactElement | null {
-  const { bounds = null, componentId, open, anchor, align = "end", variant, title, onDismiss, children, overlays, ariaLabel, footer, back, focusReturn, fitFrame = false } = props;
+  const { bounds = null, componentId, open, anchor, align = "end", variant, title, onDismiss, children, overlays, ariaLabel, footer, back, focusReturn, fitFrame = false, holdPosition = false } = props;
   const [mounted, setMounted] = React.useState(open);
   const [shown, setShown] = React.useState(false);
   const elRef = React.useRef<HTMLDivElement>(null);
@@ -228,6 +235,12 @@ export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: 
     if (!mounted || !open || !el || !anchor) return undefined;
     let frame = 0;
     let dead = false;
+    // holdPosition (opt-in, default off): the window keeps its place while the layout moves its anchor because of a choice made inside
+    // it (the anchor's ancestors or the window itself changed size: no scroll, no resize). A real resize places it afresh; a scroll
+    // follows the anchor vertically and keeps the held left edge. The place still obeys every clamp (viewport, strip, frame, bounds).
+    // The memory lives in this effect: a new open, or a new anchor, starts afresh.
+    const held: HeldPlace | null = holdPosition ? { left: 0, top: 0, keepLeft: false, keepTop: false } : null;
+    let cause: "layout" | "scroll" | "resize" = "layout";
     const run = () => {
       frame = 0;
       if (!elRef.current) return;
@@ -239,14 +252,22 @@ export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: 
         Promise.all(moving.map((a) => a.finished)).then(again, again);
         return;
       }
-      if (!place(elRef.current, anchor, align, fitFrame, bounds)) dismissRef.current();
+      if (held !== null) {
+        held.keepLeft = cause !== "resize";
+        held.keepTop = cause === "layout";
+      }
+      cause = "layout";
+      if (!place(elRef.current, anchor, align, fitFrame, bounds, held)) dismissRef.current();
       if (elRef.current) markOverflow(elRef.current);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(run); };
-    place(el, anchor, align, fitFrame, bounds);
+    place(el, anchor, align, fitFrame, bounds, held);
     markOverflow(el);
-    window.addEventListener("scroll", schedule, true);
-    window.addEventListener("resize", schedule);
+    // a resize outranks a scroll outranks a layout change when several arrive in one frame
+    const onScroll = () => { if (cause === "layout") cause = "scroll"; schedule(); };
+    const onResize = () => { cause = "resize"; schedule(); };
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
     const RO = (window as unknown as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
     const ro = RO ? new RO(schedule) : null;
     if (ro) ro.observe(el);
@@ -264,12 +285,12 @@ export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: 
     return () => {
       dead = true;
       if (frame) cancelAnimationFrame(frame);
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
       if (ro) ro.disconnect();
       if (body) body.removeEventListener("scroll", onBodyScroll);
     };
-  }, [mounted, open, anchor, align, variant, fitFrame, bounds]);
+  }, [mounted, open, anchor, align, variant, fitFrame, bounds, holdPosition]);
 
   // focus in, once the window is shown
   React.useEffect(() => {

@@ -42,6 +42,8 @@ const START_LOCK_WAIT_MS = 10_000;
 interface Request {
   readonly trigger: IndexTrigger;
   readonly force: boolean;
+  /** observe(): join a job of ours or read `status`, nothing else (never starts a task or an operation; its follow-ups are observes too). */
+  readonly observe?: boolean;
 }
 
 export function createLibraryIndex(backend: BackendClient, platform: Platform): LibraryIndex {
@@ -142,20 +144,31 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
 
   let retryStep = 0;
   let retryTimer: number | null = null;
+  let retryReal = false; // the pending retry was set by a real request: an observe request never cancels, replaces or delays it
   function clearRetry(): void {
-    if (retryTimer !== null) { scheduler.clearTimeout(retryTimer); retryTimer = null; }
+    if (retryTimer !== null) { scheduler.clearTimeout(retryTimer); retryTimer = null; retryReal = false; }
   }
-  function scheduleRetry(why: string): void {
+  function scheduleRetry(why: string, observe = false): void {
+    if (observe && retryTimer !== null && retryReal) return; // a real retry is pending: an observe adds nothing that could shadow it
     clearRetry();
+    retryReal = !observe;
     const delay = RETRY_DELAYS_MS[Math.min(retryStep, RETRY_DELAYS_MS.length - 1)] as number;
     retryStep++;
     log.info("index: trying again in " + Math.round(delay / 1000) + " s (" + why + ")");
-    retryTimer = scheduler.setTimeout(() => { retryTimer = null; request({ trigger: "page_open", force: false }); }, delay);
+    retryTimer = scheduler.setTimeout(() => { retryTimer = null; retryReal = false; request({ trigger: "page_open", force: false, ...(observe ? { observe: true } : {}) }); }, delay);
   }
 
   let othersTimer: number | null = null;
-  function clearOthers(): void {
-    if (othersTimer !== null) { scheduler.clearTimeout(othersTimer); othersTimer = null; }
+  let othersReal = false; // the pending poll was set by a real request: an observe request never cancels or replaces it
+  function clearOthers(observe = false): void {
+    if (observe && othersReal) return;
+    if (othersTimer !== null) { scheduler.clearTimeout(othersTimer); othersTimer = null; othersReal = false; }
+  }
+  function scheduleOthers(observe: boolean): void {
+    if (observe && othersTimer !== null && othersReal) return; // a real poll is pending: an observe adds nothing
+    clearOthers();
+    othersReal = !observe;
+    othersTimer = scheduler.setTimeout(() => { othersTimer = null; othersReal = false; request({ trigger: "page_open", force: false, ...(observe ? { observe: true } : {}) }); }, OTHERS_POLL_MS);
   }
 
   // ---- the pipeline: single flight with ONE queued follow-up (IX-208) -------------------------------------------------
@@ -166,7 +179,10 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
 
   function request(req: Request): void {
     if (pipeline !== null) {
-      queued = queued === null ? req : { trigger: queued.trigger, force: queued.force || req.force };
+      queued = queued === null ? req : {
+        trigger: queued.trigger, force: queued.force || req.force,
+        ...(queued.observe === true && req.observe === true ? { observe: true } : {}), // one real request among them makes the follow-up real
+      };
       return;
     }
     pipeline = (async (): Promise<void> => {
@@ -182,7 +198,7 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
   /** The backend is known to run, or null with the reason logged (Python missing and "old" end here). */
   async function ensureBackend(req: Request): Promise<boolean> {
     let state: BackendState = backend.state();
-    if (state === "unknown" || (state === "unavailable" && (req.trigger === "page_open" || req.trigger === "pull"))) {
+    if (state === "unknown" || (state === "unavailable" && req.observe !== true && (req.trigger === "page_open" || req.trigger === "pull"))) {
       state = await backend.detect(); // BACKEND-CONTRACT 1.5 (4b): a screen opening re-checks
       commit();
     }
@@ -202,25 +218,26 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
   }
 
   async function step(req: Request): Promise<void> {
-    clearOthers();
+    clearOthers(req.observe === true);
     if (!(await ensureBackend(req))) return;
 
     // 1. a job of ours already exists (this page earlier, another tab, a page before a reload): join it, start none
     const found = await findOurJob();
-    if (!found.ok) { log.warn("index: job lookup failed", errorFacts(found.error)); scheduleRetry("job lookup"); return; }
-    if (found.value !== null) { await followAny(found.value.jobId, found.value.kind, false); return; }
+    const obs = req.observe === true;
+    if (!found.ok) { log.warn("index: job lookup failed", errorFacts(found.error)); scheduleRetry("job lookup", obs); return; }
+    if (found.value !== null) { await followAny(found.value.jobId, found.value.kind, false, obs); return; }
 
     // 2. what the copy is now
-    if (!(await readStatus()) || rawStatus === null || rawTask === null) { scheduleRetry("status"); return; }
-    retryStep = 0;
-    clearRetry();
+    if (!(await readStatus()) || rawStatus === null || rawTask === null) { scheduleRetry("status", obs); return; }
+    if (!(obs && retryReal)) { retryStep = 0; clearRetry(); } // an observe leaves a real retry (and its back-off) alone
     const status = rawStatus;
 
     // 3. another job holds the lease (a Tasks-page run or an operation-mode writer): never start over it; follow `status`
     if (rawTask.lease_held) {
-      othersTimer = scheduler.setTimeout(() => { othersTimer = null; request({ trigger: "page_open", force: false }); }, OTHERS_POLL_MS);
+      scheduleOthers(obs);
       return;
     }
+    if (obs) return; // observe() stops here: nothing below starts anything
 
     // 4. due?
     const now = platform.clock.nowMs();
@@ -247,20 +264,20 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
     const started = await startLocked(kind, req.force);
     if (started === null) return;
     if (!started.ok) { log.warn("index: " + kind + " task not started", errorFacts(started.error)); scheduleRetry("start"); return; }
-    await followAny(started.value.jobId, started.value.kind, started.value.fresh);
+    await followAny(started.value.jobId, started.value.kind, started.value.fresh, false);
   }
 
   /** Follow our job of any kind to its end, then decide again (a verify that ended leaves the build or update to the next step). */
-  async function followAny(jobId: string, kind: OurKind, fresh: boolean): Promise<void> {
-    if (kind !== "verify") { await follow(jobId, kind, fresh); return; }
+  async function followAny(jobId: string, kind: OurKind, fresh: boolean, observe: boolean): Promise<void> {
+    if (kind !== "verify") { await follow(jobId, kind, fresh, observe); return; }
     if (!watching && verifyFollow === null) {
       // the Feed sheet is closed: verifyRun is not followed (5.4); start nothing over the job and look again later
-      othersTimer = scheduler.setTimeout(() => { othersTimer = null; request({ trigger: "page_open", force: false }); }, OTHERS_POLL_MS);
+      scheduleOthers(observe);
       return;
     }
     const mine = verifyFollow;
     if (mine !== null) await mine.done; else await followVerify(jobId, fresh);
-    if (queued === null) queued = { trigger: "page_open", force: false }; // decide again now that the verify job has ended
+    if (queued === null) queued = { trigger: "page_open", force: false, ...(observe ? { observe: true } : {}) }; // decide again now that the verify job has ended
   }
 
   /** The update as an operation (5.2). One at a time (the pipeline is single flight). Cut by a page leave: nothing is
@@ -275,7 +292,7 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
       if (r.error.kind === "cancelled") return;
       log.warn("index: update operation failed", errorFacts(r.error));
       if (r.error.backendCode === "lease_held") {
-        othersTimer = scheduler.setTimeout(() => { othersTimer = null; request({ trigger: "page_open", force: false }); }, OTHERS_POLL_MS);
+        scheduleOthers(false);
       } else scheduleRetry("update operation");
       return;
     }
@@ -311,7 +328,7 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
   }
 
   /** Follow our job to its end (BackendClient.followJob polls FindJob every 2 s; each tick reads `status` for the counts). */
-  async function follow(jobId: string, kind: "build" | "incremental", fresh: boolean): Promise<void> {
+  async function follow(jobId: string, kind: "build" | "incremental", fresh: boolean, observe = false): Promise<void> {
     flight = { jobId, kind };
     if (kind === "build" && fresh) buildRun = { kind: "queued" }; // just started: READY until the first tick says otherwise
     commit();
@@ -329,7 +346,7 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
         log.warn("index: lost the " + kind + " job (it keeps running; found again by its identifier)", errorFacts(res.error));
         setRun({ kind: "idle" });
         commit();
-        scheduleRetry("follow");
+        scheduleRetry("follow", observe);
       } else commit();
       return;
     }
@@ -494,6 +511,11 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
 
     refresh(trigger: IndexTrigger): void {
       request({ trigger, force: trigger === "pull" });
+    },
+
+    observe(): void {
+      if (copyDone) return; // the first copy exists for this server: the indicator never shows again, so nothing to look at
+      request({ trigger: "page_open", force: false, observe: true });
     },
 
     ready(timeoutMs: number, opts?: RequestOptions): Promise<IndexView> {

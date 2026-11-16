@@ -35,7 +35,8 @@ import type { StringKey } from "../core/strings";
 import { itemHref, itemOpenTarget, stashHref } from "../home/itemOpen";
 import { homeCardMenuForRightClick, homeCardMenuItems } from "../home/menus";
 import type { HomeMenuDeps } from "../home/menus";
-import { WATCH_LIST, WATCH_POSTER_STATE } from "../watch/address";
+import { WATCH_LIST } from "../watch/address";
+import { watchOpenState } from "../watch/shape";
 import { Menu } from "../ui/Menu";
 import { keepFocusClear } from "../ui/keepFocusClear";
 import { QuietLine } from "../ui/QuietLine";
@@ -231,7 +232,7 @@ export default function Search(): React.ReactElement {
     if (target.kind === "watch_page") {
       const href = target.href.includes("list=") ? target.href
         : target.href + (target.href.includes("?") ? "&" : "?") + "list=" + encodeURIComponent(watchList);
-      router.push(routerPathOf(href, document.baseURI), target.poster !== null ? { [WATCH_POSTER_STATE]: target.poster } : undefined);
+      router.push(routerPathOf(href, document.baseURI), watchOpenState(target.poster, target.size));
       return;
     }
     if ("href" in target) go(target.href);

@@ -68,6 +68,9 @@ export const WEB_MESSAGES = {
   "webWatchFlashSpeed": "Speed {rate}x",
   "webWatchFlashFill": "Zoom to fill",
   "webWatchFlashFit": "Fit to window",
+  // The gear window's Quality list (the sources Stash's server offers; the row's title is the app's playerSettingsQuality, the labels are the server's own and never translated).
+  "webQualityFailed": "Failed",
+  "webQualityNotYet": "Not available yet",
   // The theater button while theater is on (design 5: the glyph and the tooltip flip).
   "webWatchDefaultView": "Default view",
   "webRefreshing": "Refreshing…",
@@ -96,6 +99,10 @@ export const WEB_MESSAGES = {
   "webKeyM": "M",
   "webKeyL": "L",
   "webKeySlash": "/",
+
+  // --- The image viewer's Previous and Next edge buttons (IV-07; the prototype's labels; the app swipes, it has no such buttons). ---
+  "webViewerPrevious": "Previous image",
+  "webViewerNext": "Next image",
 
   // --- Navigation (C-N04, C-N05, C-N12). Stash's own entries and sections (Settings, Statistics, Help, Donate, New, Log out,
   // Scenes ... Tags) take their labels from Stash's own language strings at run time: no key of ours copies them
@@ -171,6 +178,34 @@ export const WEB_MESSAGES = {
   "webDataCheckRunning": "Checking the library copy…",
   "webDataCheckDone": "Library copy checked: {removed} removed, {added} added",
 
+  // --- The build indicator (C-N12, INDEX-PROGRESS-DESIGN section 2): lead = line 1, count and sentence = line 2, short =
+  // the narrow form. The percent's "·" is drawn by the style sheet, not here. The old webStatus* and webData* texts above stay
+  // until their screens stop using them. ---
+  "webBuildLeadQueued": "Waiting to build the library copy",
+  "webBuildLeadBuilding": "Building the library copy",
+  "webBuildLeadReady": "Library copy ready",
+  "webBuildLeadFailed": "Couldn't build the library copy",
+  "webBuildLeadStopped": "The library copy build was stopped",
+  "webBuildPercent": "{percent}%",
+  "webBuildCountVideos": "{totalCount, plural, =1{{done} of 1 video.} other{{done} of {total} videos.}}",
+  "webBuildCountGalleries": "{totalCount, plural, =1{{done} of 1 gallery.} other{{done} of {total} galleries.}}",
+  "webBuildSoFarVideos": "{doneCount, plural, =1{1 video so far.} other{{done} videos so far.}}",
+  "webBuildSoFarGalleries": "{doneCount, plural, =1{1 gallery so far.} other{{done} galleries so far.}}",
+  "webBuildKeepBrowsing": "You can keep browsing.",
+  "webBuildReadySentence": "Refresh to personalize For you.",
+  "webBuildLogsHint": "Stash's Settings > Logs page may say why.",
+  "webBuildShortQueued": "Waiting",
+  "webBuildShortBuilding": "Building",
+  "webBuildShortReady": "Ready",
+  "webBuildShortFailed": "Build failed",
+  "webBuildShortStopped": "Build stopped",
+  "webBuildTryAgain": "Try again",
+  "webBuildTryAgainNamed": "{lead}. Try again",
+  "webBuildTipQueued": "The build is in Stash's job list and starts when the jobs before it finish. You can keep browsing. Until the build finishes, For you is not fully personalized.",
+  "webBuildTipBuilding": "Toasty Stash reads your library once so For you can rank it. You can keep browsing. Until it finishes, For you is not fully personalized.",
+  "webBuildTipReady": "For you uses your whole library from the next refresh.",
+  "webBuildTipFailedTail": "Stash's Settings > Logs page may say why. Try again starts the build as a Stash task.",
+
   // --- The Feed's toolbar, states and info sheet: texts the app has no key for (it types them or leaves the control unnamed) ---
   "webFeedFilterWithCount": "{filtersCount, plural, =1{Filter feed, 1 filter applied} other{Filter feed, {filters} filters applied}}",
   "webFeedModeGroup": "Show",
@@ -189,6 +224,11 @@ export const WEB_MESSAGES = {
   "webFeedColumnsLabel": "Columns",
   "webFeedColumnsOne": "1 column",
   "webFeedColumnsTwo": "2 columns",
+  "webFeedWidthLabel": "Feed width",
+  "webFeedWidthNarrow": "Narrow",
+  "webFeedWidthStandard": "Standard",
+  "webFeedWidthWide": "Wide",
+  "webFeedWidthWider": "Wider",
   "webFeedVerifyAction": "Check the library copy",
   "webFeedVerifyFailed": "Couldn't check the library copy",
   "webFeedVerifyFailedReason": "Couldn't check the library copy: {reason}",
@@ -340,6 +380,12 @@ export interface WebStringParams {
   "webSearchSeeAllInStash": { "kind": string };
   "webStatusBuildingVideos": { "done": number; "total": number };
   "webStatusBuildingGalleries": { "done": number; "total": number };
+  "webBuildPercent": { "percent": number };
+  "webBuildCountVideos": { "done": number; "total": number };
+  "webBuildCountGalleries": { "done": number; "total": number };
+  "webBuildSoFarVideos": { "done": number };
+  "webBuildSoFarGalleries": { "done": number };
+  "webBuildTryAgainNamed": { "lead": string };
   "webSearchNoResults": { "query": string };
   "webDataBuildFailed": { "reason": WebReasonKey };
   "webFeedVerifyFailedReason": { "reason": WebReasonKey };
@@ -384,6 +430,10 @@ export interface WebStringParams {
 const COUNT_PARAMS: Partial<Record<WebStringKey, readonly string[]>> = {
   "webStatusBuildingVideos": ["done", "total"],
   "webStatusBuildingGalleries": ["done", "total"],
+  "webBuildCountVideos": ["done", "total"],
+  "webBuildCountGalleries": ["done", "total"],
+  "webBuildSoFarVideos": ["done"],
+  "webBuildSoFarGalleries": ["done"],
   "webDataCheckDone": ["removed", "added"],
   "webLogPassStarted": ["total"],
   "webLogTaskFinishedBuild": ["scenes", "galleries"],
@@ -437,6 +487,15 @@ export function webLogReasonKey(code: string | null | undefined): WebLogReasonKe
     case "addon_schema_unknown": return "webLogReasonAddonUnreadable";
     default: return "webLogReasonGeneric";
   }
+}
+
+/** Line 2 of a failed build (C-N12): the reason text with a capital first letter and a period ("Toasty Stash couldn't reach
+ *  Stash."), or null when the code has no specific reason (generic, unknown, null): the caller then shows webBuildLogsHint. */
+export function webBuildReasonSentence(code: string | null | undefined): string | null {
+  const key = webReasonKey(code);
+  if (key === null || key === "webReasonGeneric") return null;
+  const text = WEB_MESSAGES[key];
+  return text.charAt(0).toUpperCase() + text.slice(1) + ".";
 }
 
 export function webReasonKey(code: string | null | undefined): WebReasonKey | null {

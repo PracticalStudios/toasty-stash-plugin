@@ -27,17 +27,18 @@ import { useHistory } from "react-router-dom";
 import type { ToastyError } from "../core/api";
 import type { FoldSurface } from "../foryou/api";
 import { isConnectivityError } from "../core/errors";
-import type { BrowseItem, BrowseKind, FirstLoadLine as FirstLoadLineState, ForYouRow, HomeChip, HomeRowSpec, HomeState,
+import type { BrowseItem, BrowseKind, ForYouRow, HomeChip, HomeRowSpec, HomeState,
   ItemOpenTarget } from "./api";
 import { HOME_PAGE_SIZE } from "./constants";
-import { createHomeController, firstLoadLineOf } from "./controller";
+import { createHomeController } from "./controller";
 import type { HomeListBase, HomeListStateFull } from "./lists";
 import { DEFAULT_SORT_OF_KIND, HOME_FOR_YOU_CHIP, isRandomSort } from "./rows";
 import { IconButton } from "../ui/IconButton";
 import { gridColumnsFor, layoutForYou, shelfBandFor } from "./shelfLayout";
 import type { ForYouShelfBand } from "./api";
 import { itemHref, itemOpenTarget, stashHref } from "./itemOpen";
-import { WATCH_LIST, WATCH_POSTER_STATE } from "../watch/address";
+import { WATCH_LIST } from "../watch/address";
+import { watchOpenState } from "../watch/shape";
 import { rowGridOf } from "./Grid";
 import { ChipBar } from "./ChipBar";
 import { ConnectedFrontPageEditor } from "./FrontPageEditor";
@@ -49,7 +50,6 @@ import type { HomeActions } from "./menuGlue";
 import { ChipSwitcher } from "./ChipSwitcher";
 import { ChipList } from "./ChipList";
 import { ForYouList } from "./ForYouList";
-import { FirstLoadLine } from "./FirstLoadLine";
 import { ForYouEmpty, ForYouLoading, QuietLine } from "./HomeStates";
 import type { ChipListProps, ListEndProps, MenuItemSpec, PressInfo, Text } from "../ui/props";
 import { Menu } from "../ui/Menu";
@@ -66,6 +66,9 @@ import type { ScreenServices } from "../shell/screenServices";
 import { ScreenToast } from "../shell/ScreenToast";
 import { ScreenFrame } from "../shell/ScreenFrame";
 import { scrollPageToTop } from "../feed/BackToTop";
+import { USE_PLUGIN_VIEWER } from "../viewer/flag";
+import type { ViewerOrigin } from "../viewer/open";
+import { openGalleryInViewer, pressedCard, rectOf, reportListRestored } from "./viewerOpen";
 
 // =====================================================================================================================
 // The page-load state of Home
@@ -76,8 +79,6 @@ interface HomeSession {
   readonly controller: ReturnType<typeof createHomeController>;
   /** For you's first position in view when Home was left (given back once as restoreIndex). */
   forYouPlace: number | null;
-  /** The first-load line's previous state (firstLoadLineOf's `previous`), kept across mounts. */
-  line: FirstLoadLineState | null;
   /** The For you card actions on the surface "home" and the entity Never show row (menuGlue.ts), kept for the page load. */
   readonly actions: HomeActions;
   /** The never-show chooser of the mounted screen (set by the screen; the actions call it). */
@@ -97,7 +98,7 @@ function homeSession(): HomeSession {
     likes: s.likes, folds: s.folds, settings: s.forYouSettings,
   });
   const created: HomeSession = {
-    services: s, controller, forYouPlace: null, line: null,
+    services: s, controller, forYouPlace: null,
     chooseNever: () => Promise.resolve(null),
     actions: null as unknown as HomeActions,
   };
@@ -187,25 +188,6 @@ function useListState(list: HomeListBase | null): HomeListStateFull | null {
     return off;
   }, [list]);
   return list ? list.state() : null;
-}
-
-/** The first-load line from the library copy's view (C-H07); the 5 s "ready" hold is the line's own. */
-function useFirstLoadLine(h: HomeSession): { line: FirstLoadLineState; collapsed: () => void } {
-  const compute = React.useCallback((): FirstLoadLineState => {
-    const next = firstLoadLineOf(h.services.index.view(), h.line);
-    h.line = next;
-    return next;
-  }, [h]);
-  const [line, setLine] = React.useState<FirstLoadLineState>(compute);
-  React.useEffect(() => {
-    setLine(compute());
-    return h.services.index.subscribe(() => setLine(compute()));
-  }, [h, compute]);
-  const collapsed = React.useCallback(() => {
-    h.line = { state: "hidden", copyDone: true };
-    setLine(h.line);
-  }, [h]);
-  return { line, collapsed };
 }
 
 /** The content width the For you grid has (the element's width less its two gutters) and the window height. */
@@ -309,7 +291,6 @@ export default function Home(): React.ReactElement {
   const s = h.services;
   const router = useHistory();
   const st = useController(h);
-  const { line, collapsed } = useFirstLoadLine(h);
   const folds = useFolds(h);
   const overlays = React.useMemo(shellOverlayHistory, []);
   const never = useNeverChooser({ overlays });
@@ -366,6 +347,13 @@ export default function Home(): React.ReactElement {
   // interface's HomeList overload, so the built type is restored here.
   const list = React.useMemo(() => h.controller.list(chosen) as HomeListBase | null, [h, chosen]);
   const listState = useListState(list);
+  // IV-18 (the viewer's host, H3): a reload on a viewer address opens the viewer once the list has taken its saved place. The list
+  // takes it when it mounts (a layout effect of the windowed list); this is a NORMAL effect, which runs after it. Until it runs the host
+  // waits (at most 1500 ms).
+  const listShown = list !== null && listState !== null && listPhase(listState) !== "loading";
+  React.useEffect(() => {
+    if (listShown) reportListRestored(router.location.pathname);
+  }, [listShown, router]);
   // D85.5 / home_chip_list.dart:156 (_refresh): a new list (a refresh) takes the placeholders of the old one with it. Not at the
   // screen's mount: the folds a card made stay while Home is left and entered again (the Feed or Stash's pages in between).
   const generations = React.useRef(new Map<string, number>());
@@ -396,10 +384,27 @@ export default function Home(): React.ReactElement {
   const watchList = chosen === HOME_FOR_YOU_CHIP ? WATCH_LIST.forYou : WATCH_LIST.home(chosen);
   const lightboxHook = React.useMemo(galleryLightboxHook, []);
   const [lightbox, setLightbox] = React.useState<{ readonly id: string; readonly n: number } | null>(null);
-  const openTarget = React.useCallback((target: ItemOpenTarget, item: BrowseItem) => {
+  /** Stash's own lightbox on a gallery (USE_PLUGIN_VIEWER false, or the plugin's viewer could not start). */
+  const openStashLightbox = React.useCallback((galleryId: string, item: BrowseItem) => {
+    if (lightboxHook !== null) {
+      setLightbox((l) => ({ id: galleryId, n: l === null ? 1 : l.n + 1 }));
+      return;
+    }
+    navigate(itemHref(item));
+  }, [lightboxHook, navigate]);
+  const openTarget = React.useCallback((target: ItemOpenTarget, item: BrowseItem, from: ViewerOrigin | null = null) => {
     if (target.kind === "lightbox") {
-      if (target.galleryId !== null && lightboxHook !== null) {
-        setLightbox((l) => ({ id: target.galleryId as string, n: l === null ? 1 : l.n + 1 }));
+      if (target.galleryId !== null && USE_PLUGIN_VIEWER) {
+        // IV-18: the plugin's viewer, from the card's rectangle, at image 1 (grid mode is not built: single). The click waits for the
+        // viewer's host if it is not attached yet, so the first click opens. Nothing is written to Stash.
+        const galleryId = target.galleryId;
+        void openGalleryInViewer({ galleryId, index: 0, imageId: null, origin: from, grid: false, title: null }).then((r) => {
+          if (r === "unavailable") openStashLightbox(galleryId, item);
+        });
+        return;
+      }
+      if (target.galleryId !== null) {
+        openStashLightbox(target.galleryId, item);
         return;
       }
       navigate(itemHref(item));
@@ -409,12 +414,16 @@ export default function Home(): React.ReactElement {
       // The watch page: the card's picture goes along in the location state (the poster shows at once); `list` is added when the target has none.
       const href = target.href.includes("list=") ? target.href
         : target.href + (target.href.includes("?") ? "&" : "?") + "list=" + encodeURIComponent(watchList);
-      router.push(routerPath(href), target.poster !== null ? { [WATCH_POSTER_STATE]: target.poster } : undefined);
+      router.push(routerPath(href), watchOpenState(target.poster, target.size));
       return;
     }
     navigate(target.href);
-  }, [navigate, lightboxHook, router, watchList]);
-  const open = React.useCallback((item: BrowseItem, _info: PressInfo) => openTarget(itemOpenTarget(item, "home"), item), [openTarget]);
+  }, [navigate, openStashLightbox, router, watchList]);
+  const open = React.useCallback((item: BrowseItem, info: PressInfo) => {
+    // The card's rectangle (the viewer's open flight starts from it), read at the press: a row card, a photo set or a For you card.
+    const from = USE_PLUGIN_VIEWER && item.kind === "gallery" ? rectOf(pressedCard(info.at, ".ts-card, .ts-tile")) : null;
+    openTarget(itemOpenTarget(item, "home"), item, from);
+  }, [openTarget]);
 
   // ---- the card menu (HM-07): the button, the Menu key and a right click; a right click also offers "Open in new tab" ----
   const onMenu = React.useCallback((item: BrowseItem, info: PressInfo) => {
@@ -446,8 +455,8 @@ export default function Home(): React.ReactElement {
 
   // ---- For you ----
   const bodyRef = React.useRef<HTMLDivElement>(null);
-  // The first-load line and the chip bar stay under the top strip while the list scrolls (the app keeps them in a column above its
-  // list, home_root_screen.dart 360-430). Their height (two lines at large text, the line's collapse) goes to the screen as
+  // The chip bar stays under the top strip while the list scrolls (the app keeps it in a column above its
+  // list, home_root_screen.dart 360-430). Its height (two lines at large text) goes to the screen as
   // --ts-home-pin-h, which the cards' scroll-margin-top reads so a Tab-focused card is never left under the bar (hm-02.css).
   const pinRef = React.useRef<HTMLDivElement>(null);
   React.useLayoutEffect(() => {
@@ -510,14 +519,22 @@ export default function Home(): React.ReactElement {
     }
   }
 
-  // first_load_line_view.dart ForYouNotPersonalizedLine: shown while Home's page is a plain pick; when the first copy finishes
-  // its text goes at once ("For you is now personalized" in the header) but its room stays through the "ready" moment and
-  // collapses with the line. The app does not read the list again at that point: the next refresh ranks it.
-  const plainPage = chosen === HOME_FOR_YOU_CHIP && listState !== null && listState.phase === "ready" && listState.plain;
-  const notPersonalized = plainPage && !(line.copyDone && line.state !== "ready");
+  // first_load_line_view.dart ForYouNotPersonalizedLine: shown while Home's page is a plain pick. It stays through the end of the
+  // library copy's build and goes only when the list is read again (a refresh); nothing re-reads the list by itself.
+  // INDEX-PROGRESS-DESIGN 5: if the list turns not-plain while it is not restarted (the build ended and a next page came), the
+  // line keeps its box (the text is hidden, the 40 px stay) so nothing in Home changes height; the space is given back when the
+  // list is read again (a refresh: the list's generation changes) or another list is shown.
+  const lineSeen = React.useRef<{ readonly list: unknown; readonly generation: number } | null>(null);
+  const notPersonalized = chosen === HOME_FOR_YOU_CHIP && listState !== null && listState.phase === "ready" && listState.plain;
+  let lineHeld = false;
+  if (notPersonalized && listState !== null) lineSeen.current = { list, generation: listState.generation };
+  else if (lineSeen.current !== null) {
+    if (chosen === HOME_FOR_YOU_CHIP && listState !== null && listState.phase === "ready" && lineSeen.current.list === list
+      && lineSeen.current.generation === listState.generation) lineHeld = true;
+    else lineSeen.current = null;
+  }
   const chipState: "loading" | "ready" | "retry" = st.phase === "loading" ? "loading"
     : st.phase === "error" && st.failure !== null && !isConnectivityError(st.failure) ? "retry" : "ready";
-  const { copyDone: _copyDone, ...lineProps } = line;
   // D66.3 (home_root_screen.dart:293-299): a shown random-sorted row offers Reshuffle; it reads that row again (a new seed) and the
   // list starts at its top. For you and the other rows have none.
   const reshuffle = chosenChip !== null && chosenChip.kind === "row" && list !== null
@@ -531,14 +548,13 @@ export default function Home(): React.ReactElement {
   return (
     <ScreenFrame screen="home" className="ts-home">
       <div ref={pinRef} className="ts-home__pin">
-      <FirstLoadLine line={lineProps} scheduler={s.platform.scheduler} onCollapsed={collapsed} />
       <ChipBar chips={st.chips} labelOf={chipLabel} selectedId={chosen} state={chipState} customizeDisabled={false}
         joiningIds={EMPTY_IDS} onSelect={(id) => h.controller.selectChip(id)} onReselect={toTop}
         onForYouMenu={(chip) => setQuick(quickWindowOpenedAt(chip))} onCustomize={() => setEditorOpen(true)}
         onRetry={() => void h.controller.load()} refreshNode={refreshButton} onReshuffle={reshuffle} />
       </div>
       {chosen === HOME_FOR_YOU_CHIP ? <ForYouLearningPausedLine settings={s.forYouSettings} toasts={s.toasts} /> : null}
-      {notPersonalized ? <QuietLine componentId="C-H08" text={text("homeForYouNotPersonalized")} collapsing={line.state === "ready"} /> : null}
+      {notPersonalized || lineHeld ? <QuietLine componentId="C-H08" text={text("homeForYouNotPersonalized")} collapsing={lineHeld} /> : null}
       <div ref={bodyRef} className="ts-home__body" onContextMenuCapture={onBodyContextMenu}>
         <ChipSwitcher activeKey={chosen} fromSide={fromSide}>{body}</ChipSwitcher>
       </div>

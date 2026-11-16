@@ -636,6 +636,9 @@ class FeedControllerImpl implements FeedController {
         const pre = this.prefetch;
         this.prefetch = null;
         r = pre !== null && pre.gen === gen && pre.page === page ? await pre.result : await this.produce(page);
+        // A stored read-ahead that FAILED is never reused: it is dropped and the page is read afresh, so an ask after a
+        // connection blip (the reader reaching the end, Retry, the connection back) makes a real request.
+        if (!r.ok && pre !== null && pre.gen === gen && pre.page === page) r = await this.produce(page);
       } else {
         r = await this.pipeline.sortedPage({
           sort, mode: this.state.settings.filterMode, filters: this.state.filters, page, hidden: this.state.hidden,

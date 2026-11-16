@@ -10,10 +10,10 @@ export const PAGER_WARM_DELAY_MS = 1200;
 /** Neighbours warmed at most (player_pager.dart `slots`: the next and the previous one). */
 export const PAGER_WARM_SLOTS = 2;
 
-/** The address to read ahead for `scene`: its first stream when that is a plain file, else null. */
+/** The address to read ahead for `scene`: its first stream when that is the Direct stream (native, playable), else null: never an HLS / DASH or converted address, in any browser (S-23). */
 export function warmUrlOf(scene: PlayableScene): string | null {
   const s = scene.streams.length > 0 ? scene.streams[0] : null;
-  return s !== null && !s.seekByRestart ? s.url : null;
+  return s !== null && s.kind === "original" && s.seekMode === "native" && s.playable !== false && !s.seekByRestart ? s.url : null;
 }
 
 /** Starts reading `url` ahead; the returned function stops it and frees the element. */

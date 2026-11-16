@@ -20,6 +20,7 @@ import { Spinner } from "../ui/Spinner";
 import { formatTime } from "../engine/math";
 import { feedNeverFoldKey } from "../feed/actions";
 import { PhotoSets } from "./PhotoSets";
+import { StudioLink } from "./StudioLink";
 import { ListEnd } from "./ChipList";
 import { useGuardedPlace } from "./placeGuard";
 import type { VirtualListExtras } from "../ui/VirtualList";
@@ -34,6 +35,8 @@ interface CardView {
   readonly cover: string | null;
   readonly preview: string | null;
   readonly studio: string | null;
+  /** The studio's id (the same card read), or null: the name is then plain text. */
+  readonly studioId: string | null;
   /** Resolution label ("720p") and duration ("0:09") of the first file; null when the item has no file. */
   readonly specs: { readonly res: string | null; readonly dur: string } | null;
   /** Share of the scene watched (0 to 1), or null for none. */
@@ -57,6 +60,7 @@ function viewOf(item: BrowseItem): CardView {
       cover: c.paths.cover ? c.paths.cover : null,
       preview: null,
       studio: c.studio ? c.studio.name : null,
+      studioId: c.studio ? c.studio.id : null,
       specs: null,
       progress: null,
       count: c.image_count,
@@ -74,6 +78,7 @@ function viewOf(item: BrowseItem): CardView {
       cover: c.paths.screenshot ? c.paths.screenshot : null,
       preview: c.paths.preview ? c.paths.preview : null,
       studio: c.studio ? c.studio.name : null,
+      studioId: c.studio ? c.studio.id : null,
       specs: file === null ? null : { res: file.height > 0 ? file.height + "p" : null, dur: formatTime(file.duration) },
       progress,
       count: null,
@@ -81,7 +86,7 @@ function viewOf(item: BrowseItem): CardView {
       date: c.date,
     };
   }
-  return { title: "", cover: null, preview: null, studio: null, specs: null, progress: null, count: null, performers: [], date: null };
+  return { title: "", cover: null, preview: null, studio: null, studioId: null, specs: null, progress: null, count: null, performers: [], date: null };
 }
 
 /** Shape of the card's picture: 16:9 for a scene, 2:3 for a gallery (C-H17), 4:3 for an image. */
@@ -126,7 +131,6 @@ export function HomeCard(props: HomeCardProps & HomeCardExtras): React.ReactElem
 
   const overlays = (
     <React.Fragment>
-      {v.studio !== null ? <span className="ts-thumb__studio">{v.studio}</span> : null}
       {v.specs !== null ? (
         <span className="ts-thumb__specs">{v.specs.res !== null ? <b>{v.specs.res}</b> : null}{" " + v.specs.dur}</span>
       ) : null}
@@ -138,12 +142,17 @@ export function HomeCard(props: HomeCardProps & HomeCardExtras): React.ReactElem
   );
 
   const picture = <Picture src={v.cover} alt="" shape={shape} />;
+  // The scope holds the picture's link and, beside it (never inside it), the studio's link (StudioLink): a click on the name opens
+  // the studio page only, and the hover preview goes on while the pointer is on it.
   const media = (
-    <Pressable className="ts-card__media" href={href} onPress={onPress} onMenu={onMenu} disabled={disabled}
-      pin={pin === "focus" ? "focus" : undefined} ariaLabel={ariaLabel}>
-      <PreviewHover previewUrl={v.preview} fallbackUrl={null} enabled={previewEnabled}>{picture}</PreviewHover>
-      {overlays}
-    </Pressable>
+    <PreviewHover previewUrl={v.preview} fallbackUrl={null} enabled={previewEnabled}>
+      <Pressable className="ts-card__media" href={href} onPress={onPress} onMenu={onMenu} disabled={disabled}
+        pin={pin === "focus" ? "focus" : undefined} ariaLabel={ariaLabel}>
+        {picture}
+        {overlays}
+      </Pressable>
+      {v.studio !== null ? <StudioLink id={v.studioId} name={v.studio} className="ts-thumb__studio" /> : null}
+    </PreviewHover>
   );
 
   // The performer circle: UI-07's Avatar (C-H32, "performer tap on a card"); a press target only with a callback.

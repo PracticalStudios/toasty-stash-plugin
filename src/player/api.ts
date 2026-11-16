@@ -22,8 +22,8 @@
  * Rules:
  * - Desktop browsers only. At most 3 video elements for Reels and the pager (A-14; page mod 3), at most the app's
  *   count for previews; an element that leaves is emptied (src removed, load() called).
- * - Playback falls back to Stash's own conversion: original first when canPlayType accepts it, then down the server's
- *   sceneStreams list (decision G-2). A transcode is seeked by restarting it with a start time (A-13b).
+ * - Playback falls back to Stash's own conversion: the list is the server's sceneStreams in the server's order, the
+ *   Direct stream first and found out by playing it (STREAMS-SPEC S-01, S-02; `canPlayType` is no longer read). A transcode is seeked by restarting it with a start time (A-13b).
  * - The length of a scene ALWAYS comes from server data (PlayableScene.durationSec), never from video.duration (A-13b).
  * - Pool commands are synchronous (they start work and return); what happens arrives as PlayerEvent through
  *   subscribe(). A refused play() (NotAllowedError) is never an error: it is the "blocked" sound state (B5, PL-03).
@@ -52,7 +52,15 @@ export interface StreamChoice {
   readonly kind: StreamKind;
   /** True for live transcodes: seek = new request with a start time. */
   readonly seekByRestart: boolean;
+  /** STREAMS-SPEC E1: how the source is seeked, from the URL PATH: "offset" = a live file transcode (`.mp4`, `.webm`, `.mkv`:
+   *  restart with `start=`, the element's clock is behind the scene's); "native" = the Direct stream and the segmented sources.
+   *  Absent (a hand-made fixture): read `seekByRestart`. */
+  readonly seekMode?: SeekMode;
+  /** STREAMS-SPEC S-04: false = the plugin cannot play this kind yet (HLS and DASH until pieces E5 / E6): kept in the list for
+   *  the menu, skipped by the automatic walk. Absent: playable. Set in ONE place (`NOT_PLAYABLE_YET`, streams.ts). */
+  readonly playable?: boolean;
 }
+export type SeekMode = "native" | "offset";
 /** What the player needs of a scene; built from FindSceneDetail. */
 export interface PlayableScene {
   readonly id: string;
@@ -246,7 +254,8 @@ export interface PageVisibility {
 export { createPageVisibility } from "./visibility";
 /** reels_players_retry.dart (D150): delays 5, 15, 30, 60 s, then 60 s; at most 10 tries per slot. */
 export interface QuietRetry {
-  schedule(slot: number, attempt: () => void): void;
+  /** `false`: nothing was scheduled (the limit of tries is reached). Anything else (a timer set, or no answer from a fake) counts as scheduled. */
+  schedule(slot: number, attempt: () => void): boolean | void;
   reset(slot: number): void;
   cancel(slot: number): void;
   cancelAll(): void;

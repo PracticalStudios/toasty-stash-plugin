@@ -23,6 +23,7 @@ import { frontPageShowsStash, onFrontPageShowsStash } from "./frontPage";
 import { navModel, stashItemCurrent } from "./nav";
 import { TopStripConnected, pageTitleFor } from "./TopStrip";
 import { Logo, installTabIcon } from "./Logo";
+import { ViewerHost } from "../viewer";
 
 const ICON_LINK_ID = "toasty-tab-icon";
 
@@ -140,7 +141,7 @@ export function ShellFrame(props: ShellChromeProps): React.ReactElement {
   const { route, pathname } = props;
   const panel = sidePanel();
   const side = useSidePanel(panel);
-  // S1: the watch page has no rail; read the form again whenever the address changes (before paint).
+  // S2: a viewing page has no rail; read the form again whenever the address changes (before paint; the router's changes, Stash's included).
   React.useLayoutEffect(() => { panel.refresh(); }, [panel, pathname]);
   const router = useHistory();
   const { items: stash, ready } = useStashNav(pathname);
@@ -195,6 +196,7 @@ export function ShellFrame(props: ShellChromeProps): React.ReactElement {
     <>
       {children}
       <SideNav {...nav} onCloseDrawer={panel.closeDrawer} header={header} ready={ready} form={side.form} />
+      <ViewerHost />
     </>
   );
 }

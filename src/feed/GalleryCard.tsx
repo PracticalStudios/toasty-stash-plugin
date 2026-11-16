@@ -12,11 +12,12 @@ import type { Scheduler } from "../core/api";
 import type { PressInfo, PinnedState, GalleryCollageProps } from "../ui/props";
 import { Pressable } from "../ui/Pressable";
 import { Picture } from "../ui/Picture";
+import { StudioLink } from "../home/StudioLink";
 import { resolveText, text } from "../ui/text";
 import { effectiveBatchSize, feedGalleryReadSize } from "./albumLayout";
 import type { GalleryCardLayout, WindowSize } from "./api";
 import {
-  createCollageCache, createGalleryReveal, createPreparedGalleries, preparedPictureOf,
+  createCollageCache, createGalleryReveal, createPreparedGalleries, galleryPicturesFor, preparedPictureOf,
 } from "./galleryPrep";
 import type {
   CollageCache, GalleryRevealState, PrepGallery, PreparedGalleries, PreparedPicture, ReadGalleryImages,
@@ -115,32 +116,49 @@ export interface GalleryCollageViewProps extends GalleryCollageProps {
   readonly frozen?: boolean;
   /** True when the pictures are not known yet (no cells): the placeholder is the whole frame. */
   readonly pending?: boolean;
+  /** The width (px) the layout (heightPx, the cells, the box) was computed for. When given, the frame is `width: 100 %` with
+   *  `aspect-ratio: frameWidthPx / heightPx` and every cell and the box sit in percent of that width and height, so the drawn collage
+   *  follows the card's width in the same layout pass (no JavaScript width is read at draw time). Absent: px, as before. */
+  readonly frameWidthPx?: number;
+  /** The studio's id (the same post read): the name on the frame is then a link to Stash's studio page. */
+  readonly studioId?: string | null;
+  /** Real links (Home's rule): the frame is a link to the gallery's page, each cell a link to its image's page. A plain click is
+   *  still `onOpen` / `onOpenImage`; Ctrl, Cmd, Shift and middle clicks are left to the browser (a new tab). */
+  readonly frameHref?: string;
+  readonly cellHref?: (imageId: string) => string;
 }
 
 export function GalleryCollage(props: GalleryCollageViewProps): React.ReactElement {
-  const { state, heightPx, cells, studio, onOpenImage, onOpen, onCellDecoded, box, cellLabels, frameLabel, onMenu, pin, cellPin, frozen } = props;
+  const { state, heightPx, cells, studio, studioId, onOpenImage, onOpen, onCellDecoded, box, cellLabels, frameLabel, onMenu, pin, cellPin, frozen, frameHref, cellHref, frameWidthPx } = props;
   const wait = state !== "revealed";
+  // Percent of the layout's own width and height (frameWidthPx, heightPx): the frame's box and every cell scale with the card's width.
+  const scaled = frameWidthPx !== undefined && frameWidthPx > 0 && heightPx > 0;
+  const fw = frameWidthPx as number;
+  const pctW = (v: number): string => (v / fw * 100) + "%";
+  const pctH = (v: number): string => (v / heightPx * 100) + "%";
   const waitStyle: React.CSSProperties = {};
-  if (box) { waitStyle.left = box.left; waitStyle.right = "auto"; waitStyle.width = box.width; }
+  if (box) { waitStyle.left = scaled ? pctW(box.left) : box.left; waitStyle.right = "auto"; waitStyle.width = scaled ? pctW(box.width) : box.width; }
   if (state === "revealing" && !frozen) waitStyle.opacity = 0; // the fade runs from the waiting look to nothing
   return (
     <div
       className={"ts-feed-collage is-" + state + (pin === "pressed" ? " is-pressed" : "") + (pin === "focus" ? " is-focus" : "")}
       data-component="C-F31 C-F34"
-      style={{ height: heightPx }}
+      style={scaled ? { aspectRatio: fw + " / " + heightPx } : { height: heightPx }}
     >
       <Pressable
         className="ts-feed-collage__hit"
+        href={frameHref}
         labelText={frameLabel}
         attrs={{ "aria-description": resolveText(text("feedOpenTheaterHint")) }}
         onPress={() => onOpen()}
         onMenu={onMenu}
       />
       {cells.map((c, i) => (
-        <div key={c.imageId} className="ts-feed-collage__cellbox" style={{ left: c.x, top: c.y, width: c.w, height: c.h }}>
+        <div key={c.imageId} className="ts-feed-collage__cellbox" style={scaled ? { left: pctW(c.x), top: pctH(c.y), width: pctW(c.w), height: pctH(c.h) } : { left: c.x, top: c.y, width: c.w, height: c.h }}>
           <Pressable
             className="ts-feed-collage__cell"
             componentId="C-F33"
+            href={cellHref !== undefined ? cellHref(c.imageId) : undefined}
             labelText={cellLabels && cellLabels[i] !== undefined ? cellLabels[i] : undefined}
             pin={cellPin && cellPin.index === i ? cellPin.state : undefined}
             onPress={() => onOpenImage(c.imageId)}
@@ -160,7 +178,7 @@ export function GalleryCollage(props: GalleryCollageViewProps): React.ReactEleme
           onContextMenu={(e) => { if (onMenu) { e.preventDefault(); onMenu({ at: { x: e.clientX, y: e.clientY }, shift: e.shiftKey, source: "pointer" }); } }}
         />
       ) : null}
-      {studio !== null && studio !== "" ? <p className="ts-feed-media__studio" data-component="C-F20">{studio}</p> : null}
+      {studio !== null && studio !== "" ? <StudioLink tag="p" id={studioId} name={studio} className="ts-feed-media__studio" component="C-F20" /> : null}
     </div>
   );
 }
@@ -175,6 +193,8 @@ export interface GalleryCardProps {
   readonly title: string;
   /** The studio name drawn on the frame's top end, or null. */
   readonly studio: string | null;
+  /** The studio's id (the same post read): the name is then a link to Stash's studio page. */
+  readonly studioId?: string | null;
   readonly galleryCount: number | null;
   readonly postCount: number | null;
   /** The card's data is loaded (an unloaded card is never hidden). */
@@ -200,6 +220,9 @@ export interface GalleryCardProps {
   readonly onOpenImage: (imageId: string, index: number) => void;
   /** The card's menu (right-click, Menu key). */
   readonly onMenu?: (info: PressInfo) => void;
+  /** The gallery's page address and a picture's page address: the real links of the frame and the cells. */
+  readonly frameHref?: string;
+  readonly cellHref?: (imageId: string) => string;
   readonly collages?: CollageCache;
   readonly scheduler?: Scheduler;
   /** Reduced motion; absent: the browser's setting. */
@@ -245,8 +268,10 @@ export function GalleryCard(props: GalleryCardProps): React.ReactElement | null 
       <GalleryCollage
         state={state}
         heightPx={layout.frameHeight}
+        frameWidthPx={cells.length > 0 ? Math.floor(props.cardWidth) : props.cardWidth}
         cells={cells}
         studio={props.studio}
+        studioId={props.studioId}
         onOpenImage={(id) => props.onOpenImage(id, idOf(id))}
         onOpen={props.onOpen}
         onCellDecoded={(id) => { const u = shown[idOf(id)]; if (u !== undefined && u.url !== null && u.url !== "") rememberLoadedThumb(u.url); reveal.onCellDecoded(idOf(id)); }}
@@ -254,6 +279,8 @@ export function GalleryCard(props: GalleryCardProps): React.ReactElement | null 
         cellLabels={shown.map((p) => p.title)}
         frameLabel={props.title}
         onMenu={props.onMenu}
+        frameHref={props.frameHref}
+        cellHref={props.cellHref}
         pin={props.pin}
         cellPin={props.cellPin}
         frozen={props.forceState !== undefined}
@@ -306,9 +333,13 @@ export function useGalleryPictures(a: {
   const size = effectiveBatchSize(gridSize, cardWidth, win);
   const fetchSize = feedGalleryReadSize(gridSize, cardWidth, win);
   const [, bump] = React.useReducer((n: number) => n + 1, 0);
-  const ready = gallery.hydrated ? prepared.batch(gallery.id, size, gallery.count) : null;
+  // The same source the list's estimate reads (galleryPicturesFor): the batch this need is met by, else the pictures read earlier (a card that
+  // showed its collage keeps it while the larger batch is read; it never goes back to the waiting placeholder).
+  const got = galleryPicturesFor(prepared, gallery, size);
+  const ready = got.pictures;
+  const exact = got.exact;
   React.useEffect(() => {
-    if (ready !== null || !gallery.hydrated || gallery.count <= 0) return undefined;
+    if (exact || !gallery.hydrated || gallery.count <= 0) return undefined;
     let live = true;
     readImages([gallery.id], fetchSize).then((r) => {
       if (!live || !r.ok) return;
@@ -318,7 +349,7 @@ export function useGalleryPictures(a: {
       bump();
     }, () => undefined);
     return () => { live = false; };
-  }, [ready, prepared, readImages, gallery.id, gallery.hydrated, gallery.count, fetchSize, mediaUrl]);
+  }, [exact, prepared, readImages, gallery.id, gallery.hydrated, gallery.count, fetchSize, mediaUrl]);
   return ready ?? EMPTY;
 }
 const EMPTY: ReadonlyArray<PreparedPicture> = [];

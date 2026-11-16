@@ -30,11 +30,12 @@
  * Size: no strings table here (boot bundle budget, CONVENTIONS); only literal log lines.
  */
 import * as React from "react";
-import { useLocation } from "react-router-dom";
+import { useHistory, useLocation } from "react-router-dom";
 import { SafeBoundary } from "../stash/SafeBoundary";
 import { matchRoute } from "./routes";
+import { noteAddress, onTakeoverChange } from "../sceneopen/door";
 import type { RouteName } from "./api";
-import { SIDE_MIN_KEY, onWatchPage, sideRoomFor } from "./Drawer";
+import { SIDE_MIN_KEY, onViewingPage, sideRoomFor } from "./Drawer";
 
 export const PLUGIN_ID = "toasty-stash";
 export const ACTIVE_CLASS = "toasty-active";
@@ -283,7 +284,9 @@ function reserveSideRoom(): void {
     if (!b || state.failed || state.active) return;
     const base = new URL(document.baseURI).pathname.replace(/\/?$/, "/");
     const p = window.location.pathname;
-    if (!matchRoute(p.startsWith(base) ? "/" + p.slice(base.length) : p)) return;
+    const routerPath = p.startsWith(base) ? "/" + p.slice(base.length) : p;
+    noteAddress({ pathname: routerPath, hash: window.location.hash }, "POP"); // SO-06 / SO-09: a cold load at a scene address with the door's mark is Stash's page
+    if (!matchRoute(routerPath)) return;
     let min = false;
     try {
       min = window.sessionStorage.getItem(SIDE_MIN_KEY) === "1";
@@ -291,8 +294,8 @@ function reserveSideRoom(): void {
       /* no storage: open */
     }
     const root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 14;
-    // S1: the watch page has no rail, so no room is kept for one from the first frame.
-    b.style.setProperty("--toasty-pre-w", onWatchPage() ? "0px" : Math.round(sideRoomFor(window.innerWidth, root, min) * 1000) / 1000 + "px");
+    // S2: a viewing page (watch, Feed player, Reels, a gallery, the image viewer) has no rail, so no room is kept for one from the first frame.
+    b.style.setProperty("--toasty-pre-w", onViewingPage() ? "0px" : Math.round(sideRoomFor(window.innerWidth, root, min) * 1000) / 1000 + "px");
     b.classList.add(RESERVE_CLASS);
   } catch {
     /* the screen simply jumps once, as before */
@@ -405,6 +408,10 @@ export function keepStashTopBarOf(plugins: unknown): boolean {
 
 function ShellRoot(): React.ReactElement | null {
   const location = useLocation();
+  const routerHistory = useHistory();
+  const drawnRoute = React.useRef<string>(""); // the route this render answered, to see a change that came before the subscription below
+  const pathRef = React.useRef<string>(location.pathname);
+  pathRef.current = location.pathname;
   const conf = useConfigurationOrNone();
   const keep = keepStashTopBarOf(conf?.data?.configuration?.plugins);
   const [, setTick] = React.useState(0);
@@ -418,14 +425,19 @@ function ShellRoot(): React.ReactElement | null {
     const l = () => setTick((n) => n + 1);
     chromeListeners.add(l);
     const offFailure = onShellFailure(l);
+    const offTakeover = onTakeoverChange(l); // SO-09: a scene Stash shows itself (a scene with no file, the takeover off) changes the frame
     // Our stylesheet arriving after the first commits (watchShellStylesheet) turns the shell on without a commit.
     const again = () => evaluate(ref.current, keepRef.current);
     reevaluators.add(again);
     if (state.failed) l();
+    // A change between the first render and this subscription is not lost (the pattern of the failure state): read the answer again now.
+    const r0 = matchRoute(pathRef.current);
+    if ((r0 ? r0.name + ":" + JSON.stringify(r0.params) : "") !== drawnRoute.current) l();
     return () => {
       chromeListeners.delete(l);
       reevaluators.delete(again);
       offFailure();
+      offTakeover();
     };
   }, []);
 
@@ -454,7 +466,9 @@ function ShellRoot(): React.ReactElement | null {
     };
   }, []);
 
+  noteAddress(location, routerHistory.action); // SO-06: the door's memory follows the address (the mark, Back, leaving the scene addresses)
   const route = matchRoute(location.pathname);
+  drawnRoute.current = route ? route.name + ":" + JSON.stringify(route.params) : "";
   // Off for this page load: nothing of ours stays in the page, not even the empty shell element (the frame, unmounted
   // with it, puts the tab icon back).
   if (state.failed) return null;

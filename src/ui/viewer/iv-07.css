@@ -1,0 +1,29 @@
+/* family: viewer; blocks: ts-iv-pager
+   IV-07 (C-IV03): the image viewer's pager: the page strip (pages laid side by side, moved by one custom property), the Previous
+   and Next edge buttons (the kit's on-media round button: a 40 px disc inside a 48 px target), the stage. The 420 ms slide is the
+   app's durPush on the sheet curve. Prototype: components/gallery-viewer.css .ts-iv__slide, .ts-iv__prev, .ts-iv__next. The edge
+   toast is the kit's toast (src/ui/toast/ui-03.css), not drawn here. */
+.ts-iv-pager { position: absolute; inset: 0; overflow: hidden; outline: none; user-select: none; -webkit-user-select: none; touch-action: none; --iv-dir: 1; }
+.ts-iv-pager:focus, .ts-iv-pager:focus-visible { outline: none; }
+.ts-iv-pager[data-dir="rtl"] { --iv-dir: -1; }
+.ts-iv-pager__strip { position: absolute; inset: 0; overflow: hidden; }
+/* a page: laid at (its place - the shown place) x the stage's width, on the start side in left-to-right and on the end side in right-to-left;
+   a page that is not shown is hidden after the slide (no Tab stop, no reading) but stays visible while it slides away */
+.ts-iv-pager__page { position: absolute; inset: 0; will-change: transform; visibility: hidden;
+  transform: translateX(calc(var(--iv-off, 0) * var(--iv-dir, 1) * 100%));
+  transition: transform var(--ts-dur-push) var(--ts-ease-sheet), visibility 0s linear var(--ts-dur-push); }
+.ts-iv-pager__page[data-current] { visibility: visible; transition: transform var(--ts-dur-push) var(--ts-ease-sheet), visibility 0s; }
+.ts-iv-pager__strip.is-instant .ts-iv-pager__page { transition: none; }
+@media (prefers-reduced-motion: reduce) { .ts-iv-pager__page, .ts-iv-pager__page[data-current] { transition: none; } }
+
+/* the edge buttons: 16 px from the stage's start and end edge, centred on its height; the kit's button supplies the look */
+.ts-iv-pager .ts-iv-pager__prev, .ts-iv-pager .ts-iv-pager__next { position: absolute; z-index: 3; top: 50%; margin-top: calc(var(--ts-touch) / -2);
+  transition: opacity var(--ts-dur-chrome-fade) ease; }
+.ts-iv-pager .ts-iv-pager__prev { inset-inline-start: var(--ts-space-4); }
+.ts-iv-pager .ts-iv-pager__next { inset-inline-end: var(--ts-space-4); }
+/* at rest (no pointer for 2.5 s): hidden, but a keyboard-focused one stays; while zoomed, with the details open or in a slideshow: gone */
+.ts-iv-pager[data-edges="rest"] .ts-iv-pager__prev:not(:focus-visible), .ts-iv-pager[data-edges="rest"] .ts-iv-pager__next:not(:focus-visible) { opacity: 0; pointer-events: none; }
+.ts-iv-pager[data-edges="off"] .ts-iv-pager__prev, .ts-iv-pager[data-edges="off"] .ts-iv-pager__next { visibility: hidden; opacity: 0; pointer-events: none; }
+/* at an end of the list the button is dimmed; it stays focusable and its press shows the end toast */
+.ts-iv-pager[data-at-start] .ts-iv-pager__prev, .ts-iv-pager[data-at-end] .ts-iv-pager__next { opacity: var(--ts-disabled-opacity); }
+@media (prefers-reduced-motion: reduce) { .ts-iv-pager .ts-iv-pager__prev, .ts-iv-pager .ts-iv-pager__next { transition: none; } }

@@ -6,6 +6,14 @@
    under the page's bottom padding). */
 .ts-screen { background: var(--ts-wall); min-height: calc(100vh - var(--toasty-top-offset, 0px) - var(--toasty-strip-h, 48px)); }
 body:has(.ts-screen) { background: var(--ts-wall); }
+/* The page's scrollbar room: reserved while one of our screens that scrolls the page is shown, so a list's width does not depend on the page's
+   height. Without it a classic scrollbar appearing or disappearing changes every list's width, the cards (whose height follows their width) change
+   height, and a page whose content sits within a few px of the window's height flips for ever (the list engine measures again on each flip).
+   With overlay scrollbars (no room taken) the rule changes nothing. Reels and the Feed player never scroll the page (full-window players). */
+html:has(.ts-screen:not([data-screen="reels"], [data-screen="feedPlay"])) { scrollbar-gutter: stable; }
+/* Stash's own dialogs (Bootstrap modals, e.g. Help from the side panel) pad the body by the scrollbar's width while open; the reserved gutter already
+   holds that room, so the padding would narrow the page by that much. */
+html:has(.ts-screen:not([data-screen="reels"], [data-screen="feedPlay"])) body.modal-open { padding-right: 0 !important; }
 /* The gutters: Stash's container adds 15 px of padding (and 7 px on top) around what a route draws; our screens own their gutters
    (the screen's lists use --ts-gutter / --ts-gutter-roomy), so the container's padding goes while a screen is in it. */
 #root > .main:has(.ts-screen) { padding: 0; }

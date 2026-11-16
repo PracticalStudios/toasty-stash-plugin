@@ -3,16 +3,20 @@
 let locks = 0;
 let saved: { html: string; body: string; pad: string } | null = null;
 
-/** A modal layer opens: the page behind stops scrolling (its scrollbar's width is kept as padding so the page does not shift). */
+/** A modal layer opens: the page behind stops scrolling. The width the page really gains when it stops scrolling (the layout width of the root,
+ *  measured before and after: the scrollbar's room, 0 with an overlay scrollbar or with a reserved gutter, which `overflow: hidden` keeps) is
+ *  kept as padding so the page does not shift. `clientWidth` is not used: with a reserved gutter Chromium reports the full width in it while the
+ *  layout keeps the gutter. */
 export function lockScroll(): void {
   if (locks++ > 0) return;
   const de = document.documentElement;
   const b = document.body;
-  const bar = Math.max(0, window.innerWidth - de.clientWidth);
+  const before = de.getBoundingClientRect().width;
   saved = { html: de.style.overflow, body: b.style.overflow, pad: b.style.paddingRight };
   de.style.overflow = "hidden";
   b.style.overflow = "hidden";
-  if (bar > 0) b.style.paddingRight = (parseFloat(getComputedStyle(b).paddingRight) || 0) + bar + "px";
+  const gained = de.getBoundingClientRect().width - before;
+  if (gained > 0) b.style.paddingRight = (parseFloat(getComputedStyle(b).paddingRight) || 0) + gained + "px";
 }
 
 /** The matching close. */

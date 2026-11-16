@@ -1,7 +1,7 @@
-/* family: feed-sheets (FD-12); blocks: ts-fs-skel (C-F55 first-load skeleton), ts-fs-banner (C-F56 build banner).
+/* family: feed-sheets (FD-12); blocks: ts-fs-skel (C-F55 first-load skeleton).
    Rules copied from the prototype's components/feed-sheets.css (lines 60-86), same class names and tokens. The skeleton's
    boxes are the kit's Skeleton (src/ui/Skeleton.tsx), which takes no className: the media and the text-line rules therefore
-   select the kit's span inside its wrapper div. The state block (C-F57, C-F59, C-F60) and the progress line (.ts-progress) are
+   select the kit's span inside its wrapper div. The state block (C-F57, C-F59, C-F60) is
    UI-06's (src/ui/states/ui-06.css). */
 .ts-fs-skel { display: flex; flex-direction: column; gap: var(--ts-space-4); width: 100%; }
 /* F1: the skeleton sits on the list's own column (centered, the list's max width and side padding, its top padding), so it does not jump when the cards arrive */
@@ -23,21 +23,5 @@
 /* fade into the list: the skeleton thins out while the list fades in over it (at most 0.5 s) */
 .ts-fs-skel.is-fading { opacity: 0.45; transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet); }
 
-/* ---- build banner (C-F56): a card on the surface color; the sliver form spans the list ---- */
-.ts-fs-banner { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: var(--ts-space-1) var(--ts-space-3); width: 100%; max-width: var(--ts-feed-card-max); margin-inline: auto; padding: var(--ts-space-4); border-radius: var(--ts-radius-lg); background: var(--ts-surface); color: var(--ts-text);
-  transition: opacity var(--ts-dur-micro) linear; /* M-090: the fade is linear (feed_states.dart:164) */ }
-.ts-fs-banner--sliver { max-width: none; margin: var(--ts-space-3) var(--ts-gutter); width: auto; }
-.ts-fs-banner__spinner { grid-row: 1 / span 2; width: var(--ts-icon-md); height: var(--ts-icon-md); display: grid; place-items: center; margin-top: 2px; }
-.ts-fs-banner__spinner:empty { visibility: hidden; }
-.ts-fs-banner__title { margin: 0; font: var(--ts-title-sm); overflow-wrap: anywhere; }
-.ts-fs-banner__body { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
-.ts-fs-banner .ts-progress { grid-column: 1 / -1; padding-inline: 0; margin-top: var(--ts-space-2); background: transparent; }
-/* M-090: the banner grows and shrinks (size over durMicro 160 ms on easeSheet, SizeTransition from the top) while it fades; the list below moves through that
-   animation only, never in a jump (feed_states.dart:164,209-215). The wrapper animates the row height; the banner's own margins sit inside it. */
-.ts-fs-banner-wrap { display: grid; grid-template-rows: 1fr; transition: grid-template-rows var(--ts-dur-micro) var(--ts-ease-sheet), visibility 0s linear 0s; }
-.ts-fs-banner-wrap__clip { min-height: 0; overflow: hidden; }
-.ts-fs-banner-wrap.is-hidden { grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--ts-dur-micro) var(--ts-ease-sheet), visibility 0s linear var(--ts-dur-micro); }
-.ts-fs-banner.is-hidden { opacity: 0; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .ts-fs-banner, .ts-fs-banner-wrap, .ts-fs-banner-wrap.is-hidden { transition: none; } }
 /* the offline block's spoken-name group (FD-12; not in the prototype): it adds no box of its own */
 .ts-fs-offline { display: contents; }

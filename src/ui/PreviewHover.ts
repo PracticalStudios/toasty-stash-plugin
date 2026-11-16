@@ -100,10 +100,14 @@ function isMouse(e: PointerEvent): boolean {
   return e.pointerType !== "touch" && e.pointerType !== "pen"; // Firefox's synthetic mouse moves carry an empty pointerType
 }
 
+/** A link that lies above the picture without being inside it (a studio name, src/home/StudioLink.tsx): the pointer on it is still on the picture. */
+const ABOVE = "[data-ts-thumb-link]";
+
 function thumbOf(target: EventTarget | null, root: Element): Element | null {
   if (!(target instanceof Element)) return null;
   const t = target.closest(THUMB);
-  return t && root.contains(t) ? t : null;
+  if (t) return root.contains(t) ? t : null;
+  return root.contains(target) && target.closest(ABOVE) ? root.querySelector(THUMB) : null;
 }
 
 /** Inserts an element just above the cover (so the overlays that follow it, like the specs line, stay on top). */
@@ -192,7 +196,7 @@ export function PreviewHover(props: PreviewHoverProps): React.ReactElement {
     };
     const onOut = (e: PointerEvent): void => {
       if (!isMouse(e) || !current) return;
-      const to = e.relatedTarget instanceof Element ? e.relatedTarget.closest(THUMB) : null;
+      const to = thumbOf(e.relatedTarget, root);
       if (to !== current) stop();
     };
     const onFocusIn = (e: FocusEvent): void => {
@@ -303,7 +307,7 @@ export function ThumbScrub(props: ThumbScrubProps): React.ReactElement {
     };
     const onOut = (e: PointerEvent): void => {
       if (!isMouse(e) || !thumb) return;
-      const to = e.relatedTarget instanceof Element ? e.relatedTarget.closest(THUMB) : null;
+      const to = thumbOf(e.relatedTarget, root);
       if (to !== thumb) end();
     };
     root.addEventListener("pointerover", onOver as EventListener);

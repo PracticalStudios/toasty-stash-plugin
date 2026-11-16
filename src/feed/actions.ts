@@ -30,6 +30,8 @@ import type { FeedPost } from "../engine/api";
 import type { NamedRef, NeverShowKind } from "../engine/api";
 import type { ForYouFeedback, CardFold, ForYouFolds, FeedbackToken, FoldSurface } from "../foryou/api";
 import { stashHref } from "../home/itemOpen";
+import { routeUrl } from "../shell/routes";
+import { PLUGIN_GALLERY_PAGE } from "../viewer/flag";
 import { feedCardMenuItems } from "../ui/cardMenus";
 import type { AppText, MenuItemSpec, ToastHost } from "../ui/props";
 import { text } from "../ui/text";
@@ -297,7 +299,9 @@ class Actions implements FeedActions {
 
   /** "Open page" (C-F36, A5): Stash's own page of the item. */
   openPage(item: FeedItem): void {
-    const href = stashHref(item.post.type === "scene" ? "scene" : "gallery", item.post.id);
+    // F-081, GV-007: a gallery's "Details" is the gallery's page: the plugin's when PLUGIN_GALLERY_PAGE (not built yet), else Stash's own.
+    const href = item.post.type !== "scene" && PLUGIN_GALLERY_PAGE ? routeUrl("gallery", { galleryId: item.post.id })
+      : stashHref(item.post.type === "scene" ? "scene" : "gallery", item.post.id);
     if (this.d.navigate !== undefined) this.d.navigate(href);
     else if (typeof window !== "undefined") window.location.assign(href);
     else this.d.platform.log.warn("feed: no way to open " + href);

@@ -40,6 +40,7 @@ import { playableSceneOf } from "../player/streams";
 import { createPlayTracker } from "../player/playTracker";
 import type { ReelsPlayerPool, SoundState } from "../player/api";
 import { stashHref } from "../home/itemOpen";
+import { watchCardSize } from "../watch/shape";
 import { resolveText, text, webText } from "../ui/text";
 import { skipToggleAfterUnlock } from "../ui/soundLevel";
 import type { NameSearch, ReelsDetailsProps, ReelsFindNames, Text } from "../ui/props";
@@ -443,7 +444,7 @@ export default function Reels(): React.ReactElement {
   const lastButtonMoveAt = React.useRef(-Infinity);
   const onAction = React.useCallback((action: ReelsInputAction, source: "wheel" | "button" | "key"): void => {
     if (source === "button" && (action === "next" || action === "previous")) {
-      const t = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const t = h.services.platform.clock.nowMs();
       if (t - lastButtonMoveAt.current < PAGER_SLIDE_MS) return;
       lastButtonMoveAt.current = t;
     }
@@ -537,6 +538,7 @@ export default function Reels(): React.ReactElement {
         : []}
       markersExpanded={markersOpen}
       openInPlayerHref={detailsId !== null ? detailsHrefOf(detailsId) : stashHref("scene", "")}
+      openSize={watchCardSize(detailsScene)}
       onOpenInPlayer={detailsId !== null ? () => router.push(routerPath(detailsHrefOf(detailsId))) : undefined}
       onLike={() => rt.input("like", "button")}
       onNavigate={(kind, id) => rt.dispatch({ type: "ReelsInfoNavigate", destination: { kind, id } })}
@@ -679,6 +681,7 @@ export default function Reels(): React.ReactElement {
       <Pager
         ref={h.link.ref}
         componentId="C-R01"
+        nowMs={() => h.services.platform.clock.nowMs()}
         pageCount={count}
         settledPage={settled}
         locked={sc !== null && (sc.barDragging || sc.fast)}

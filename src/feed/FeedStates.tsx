@@ -1,15 +1,13 @@
-// FD-12: the Feed's state drawings. The first-load skeleton (C-F55), the build banner (C-F56), the error block (C-F57),
+// FD-12: the Feed's state drawings. The first-load skeleton (C-F55), the error block (C-F57),
 // the offline placeholder (C-F59) and the empty block (C-F60, also the everything-shown look). Each takes the values to show
 // as props and starts no reads and no timers (the spinner's 0.3 s and 0.5 s rule is the kit's Spinner). Texts come from the
 // strings tables through text() and resolveText() (src/ui/text.ts). Styles: src/ui/feed-sheets/fd-12.css; the state block, the
 // skeleton boxes and the progress line are the kit's (UI-06, src/ui/states/ui-06.css).
 import * as React from "react";
-import type { BuildBannerProps, StateBlockProps } from "../ui/props";
+import type { StateBlockProps } from "../ui/props";
 import { Skeleton } from "../ui/Skeleton";
-import { Spinner } from "../ui/Spinner";
 import { StateBlock } from "../ui/StateBlock";
 import { resolveText, text, webText } from "../ui/text";
-import { groupCount } from "../core/groupCount";
 
 /** Cards per column in the first-load skeleton (C-F55: six per column). */
 const SKELETON_CARDS_PER_COLUMN = 6;
@@ -53,34 +51,6 @@ export function FeedFirstLoadSkeleton(props: FeedFirstLoadSkeletonProps): React.
     <div className={classes} data-component="C-F55" data-columns={columnCount} role="status" aria-label={label} aria-busy="true">
       <div className="ts-fs-skel__cols">{columns}</div>
     </div>
-  );
-}
-
-/** C-F56: the build banner. A card (or the sliver over the list) with a spinner, a title, a body and a progress line with
- *  the count of scenes indexed. `shown` false draws the banner collapsed (the prototype's hidden state), so it can fade out.
- *  The progress reading is the same as Home's first-load line: a ratio of done to total, 0 while the total is unknown. */
-export function FeedBuildBanner(props: BuildBannerProps): React.ReactElement {
-  const classes = ["ts-fs-banner"];
-  if (props.look === "sliver") classes.push("ts-fs-banner--sliver");
-  if (!props.shown) classes.push("is-hidden");
-  const done = Number.isFinite(props.done) ? props.done : 0;
-  const ratio = props.total !== null && Number.isFinite(props.total) && props.total > 0 ? Math.min(1, done / props.total) : 0;
-  return (
-    <div className={props.shown ? "ts-fs-banner-wrap" : "ts-fs-banner-wrap is-hidden"}><div className="ts-fs-banner-wrap__clip">
-    <div className={classes.join(" ")} data-component="C-F56" role="status" aria-live="polite">
-      <span className="ts-fs-banner__spinner">
-        <Spinner size="sm" active={props.shown} />
-      </span>
-      <p className="ts-fs-banner__title">{resolveText(text("feedBuildingTitle"))}</p>
-      <p className="ts-fs-banner__body">{resolveText(text("feedBuildingBody"))}</p>
-      <span className="ts-progress">
-        <span className="ts-progress__label">{resolveText(text(props.galleries ? "feedBuildGalleries" : "feedBuildScenes", { count: groupCount(props.done) }))}</span>
-        <span className="ts-progress__bar">
-          <i style={{ ["--ts-progress" as string]: String(ratio) } as React.CSSProperties} />
-        </span>
-      </span>
-    </div>
-    </div></div>
   );
 }
 

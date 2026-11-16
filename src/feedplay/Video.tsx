@@ -187,6 +187,13 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
     setSheet(null);
     if (pausedForSheet.current) { pausedForSheet.current = false; const h = handleRef.current; if (h !== null) h.play(); }
   }, []);
+  // R2-3: the close for a leave (a link in Details or More): no play() before the push (no sound burst; the play-history tracker sees no "playing"
+  // after the click). A cancelled leave leaves the video paused; openSheet measures the phase again on the next open.
+  const closeSheetToLeave = React.useCallback((): void => {
+    sheetRef.current = null;
+    setSheet(null);
+    pausedForSheet.current = false;
+  }, []);
   const onEvent = React.useCallback((e: WatchStageEvent): void => {
     bus.emit(e);
     if (e.type === "failed" && e.final) setGaveUp(true);
@@ -198,6 +205,9 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
   }, [bus]);
   const onHandle = React.useCallback((h: WatchStageHandle | null): void => { handleRef.current = h; }, []);
   const getHandle = React.useCallback((): WatchStageHandle | null => handleRef.current, []);
+  // S-24: "Try again" reads the scene again (a fresh read, not the cache: v0.32.0's signed stream addresses expire) before any stream request.
+  const refreshScene = React.useCallback((): Promise<PlayableScene | null> => w.services.stash.sceneDetail(sceneId).then(
+    (r) => (r.ok && r.value !== null ? playableSceneOf(r.value, canPlayType, w.services.stash.mediaUrl) : null), () => null), [w, sceneId]);
 
   if (load.phase === "ready") {
     const { detail, scene } = load;
@@ -208,11 +218,11 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
     return (
       <div className="ts-feedplay__video" data-testid="feedplay-video" data-scene={sceneId}>
         <WatchStage key={scene.id} scene={scene} startSec={0} captions={captions} nativeControls={false}
-          posterUrl={posterUrl ?? scene.posterUrl} sound={w.sound} onEvent={onEvent} onHandle={onHandle}>
+          posterUrl={posterUrl ?? scene.posterUrl} sound={w.sound} onEvent={onEvent} onHandle={onHandle} refreshScene={refreshScene}>
           <WatchControls getHandle={getHandle} bus={bus} sound={w.sound} durationSec={scene.durationSec} hasCaptions={captions.length > 0}
             skipForwardSec={st.skipForwardSeconds} skipBackSec={st.skipBackSeconds} pager showOnOpen={showOnOpen} />
           {gaveUp ? <BufferingIndicator shown kind="buffering" /> : null}
-          <PagerChrome title={watchTitleOf(detail)} sub={sub} nav={nav} follow unplayed={!played}
+          <PagerChrome title={watchTitleOf(detail)} sub={sub} studio={detail.studio !== null ? { id: detail.studio.id, name: detail.studio.name } : null} nav={nav} follow unplayed={!played}
             actions={(
               <PagerActions like={nav.like}
                 oCount={<OCount sceneId={sceneId} count={detail.o_counter ?? 0} gql={w.services.gql} toasts={w.services.toasts ?? null}
@@ -220,13 +230,14 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
                 scene={{ hasChapters: markers.length > 0, onChapters: () => openSheet("chapters"), onDetails: () => openSheet("details"), onMore: () => openSheet("more") }} />
             )} />
         </WatchStage>
-        <WatchDetailsPanel open={sheet === "details"} onDismiss={closeSheet} overlays={overlays} detail={detail}
+        <WatchDetailsPanel open={sheet === "details"} onDismiss={closeSheet} onLeaveDismiss={closeSheetToLeave} overlays={overlays} detail={detail}
           hrefOf={(k, id) => stashHref(k, id)} onOpen={(k, id) => router.push(routerPathOf(stashHref(k, id)))}
           onSeek={(sec) => { const h = handleRef.current; if (h !== null) h.seek(sec); }} />
         <PagerChaptersSheet open={sheet === "chapters"} markers={markers} positionSec={sheetPos} mediaUrl={w.services.stash.mediaUrl} overlays={overlays}
           onSeek={(sec) => { const h = handleRef.current; if (h !== null) h.seek(sec); }} onDismiss={closeSheet} />
-        <PagerMoreSheet open={sheet === "more"} markerCount={markers.length} overlays={overlays} onDismiss={closeSheet}
-          onMarkers={() => openSheet("chapters")} onDetails={() => openSheet("details")} />
+        <PagerMoreSheet open={sheet === "more"} markerCount={markers.length} overlays={overlays} onDismiss={closeSheet} onLeaveDismiss={closeSheetToLeave}
+          onMarkers={() => openSheet("chapters")} onDetails={() => openSheet("details")}
+          scenePage={{ sceneId, getPositionSec: () => (handleRef.current !== null ? handleRef.current.positionSec() : lastPosRef.current), onGo: (path) => router.push(path) }} />
       </div>
     );
   }

@@ -19,10 +19,19 @@ import type { RouteName, StashNavItem, TopStripProps } from "./api";
 import { Logo } from "./Logo";
 import { Gear, settingsItemOf, useStashJobsRunning } from "./Gear";
 import { SearchField } from "./SearchField";
+import type { BuildStatusProps } from "./BuildStatus";
 
 /** The room the search field must keep in the wide form, in the strip's own text size (prototype shell.js FIELD_MIN_EM:
  *  measured there: the placeholder needs 9.4 em, plus 9.6 em of padding, hint and button). */
 export const FIELD_MIN_EM = 20;
+
+let room: boolean | undefined;
+/** Decided ONCE per page load, before the first paint (the keys are read synchronously from localStorage, as the index does): the copy is
+ *  not done for this server and the backend is not marked unavailable or old. A read that throws counts as absent. */
+function buildRoom(): boolean {
+  const has = (p: string): boolean => { try { return localStorage.getItem(p + document.baseURI) !== null; } catch { return false; } };
+  return room ??= !has("toasty.copydone.") && !has("toasty.buildroomoff.");
+}
 
 /** Words of the field and its buttons that Stash itself has (read from Stash's language strings at run time by the connected
  *  strip; the gallery gives fixed ones). */
@@ -53,6 +62,9 @@ export interface TopStripExtras {
   readonly folded?: boolean;
   /** The page's path: a move to another page folds an open field (folded strip only). */
   readonly path?: string;
+  /** C-N12: draws the build indicator. Called (at the strip's end, drawing nothing in flow) with the slot element
+   *  `.ts-strip__status` and the page's path, on pages of ours only (not while `folded`). The connected strip loads it lazily. */
+  readonly build?: (slot: HTMLElement | null, path: string | undefined) => React.ReactNode;
 }
 export type TopStripViewProps = TopStripProps & TopStripExtras;
 
@@ -78,13 +90,19 @@ function Bubble(props: { readonly text: string; readonly placement: "below-start
 
 /** Decides the form by room. Returns the strip's ref; `narrow` and `searching` are state. */
 export function useStripFit(onForm?: (f: TopStripProps["form"]) => void, initialSearching = false, folded = false): {
-  ref: React.RefObject<HTMLElement>; narrow: boolean; searching: boolean; setSearching: (on: boolean) => void;
+  ref: React.RefObject<HTMLElement>; narrow: boolean; compact: boolean; room: boolean; searching: boolean; setSearching: (on: boolean) => void;
 } {
   const ref = React.useRef<HTMLElement>(null);
+  // The room exists only while the probe is readable (latched: not readable -> readable, never back), so the code and the sheet never disagree.
+  const [probed, setProbed] = React.useState(false);
+  const wantRoom = !folded && buildRoom(); // no room on Stash's own pages
+  const withRoom = wantRoom && probed;
+  const lastR = React.useRef(0); // the room's last readable width in px (a text-size change updates it; an unreadable read keeps it)
   const [narrow, setNarrow] = React.useState(false);
+  const [compact, setCompact] = React.useState(false);
   const [searching, setSearchingState] = React.useState(initialSearching);
-  const latest = React.useRef({ narrow, searching, folded });
-  latest.current = { narrow, searching, folded };
+  const latest = React.useRef({ narrow, compact, searching, folded, withRoom, wantRoom });
+  latest.current = { narrow, compact, searching, folded, withRoom, wantRoom };
   const fit = React.useCallback(() => {
     const el = ref.current;
     if (!el) return;
@@ -93,17 +111,38 @@ export function useStripFit(onForm?: (f: TopStripProps["form"]) => void, initial
     if (!start || !end) return;
     const was = latest.current;
     const focusInField = !!el.querySelector(".ts-search")?.contains(document.activeElement); // U3: read before the classes move
-    // Measure the wide form: take both classes off, read, put them back to what React drew.
-    el.classList.remove("is-narrow", "is-searching", "is-folded");
+    // The decision is a pure function of the strip's width and of widths measured the same way in every form, so a render can never change its own
+    // inputs: the wide form is measured with the classes off, including has-build-room (the slot then adds 0 px in whichever group it sits, so no
+    // number from elsewhere is ever subtracted from a box that holds the slot). The room's width R, read from the strip's hidden ::after probe
+    // (sh-04.shell.css, the same 12.5rem), is only ever ADDED, to ask whether the full or the compact form leaves it.
+    //   narrow  = the field would get under 20 em: exactly the strip's rule without the room (the room never costs the field);
+    //   compact = the room is kept and the full form with the logo's word and all of R does not fit: the logo's word goes and the room shrinks
+    //             to what is left (at most R), never below what the field's minimum leaves.
+    el.style.removeProperty("--ts-room");
+    el.classList.remove("is-narrow", "is-compact", "is-searching", "is-folded", "has-build-room"); // without the room the slot adds 0 px wherever it sits
     const cs = getComputedStyle(el);
     const gap = parseFloat(cs.columnGap) || 0;
     const em = parseFloat(cs.fontSize) || 16;
     const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-    const need = start.scrollWidth + end.scrollWidth + 2 * gap + FIELD_MIN_EM * em + pad;
-    const isNarrow = el.clientWidth < need;
+    const probe = parseFloat(getComputedStyle(el, "::after").width); // the sheet's 12.5rem in px; NaN or 0 when the sheet is not applied
+    if (probe > 0 && probe < Infinity) lastR.current = probe;
+    const R = was.withRoom ? lastR.current : 0;
+    if (was.wantRoom && !was.withRoom && lastR.current > 0) setProbed(true); // the room begins, once; the next fit measures it
+    const base = end.scrollWidth + 2 * gap + FIELD_MIN_EM * em + pad;
+    const room = (w: number): number => el.clientWidth - w - base;
+    const isNarrow = room(start.scrollWidth) < 0;
+    const isCompact = !isNarrow && R > 0 && room(start.scrollWidth) < R;
+    if (isCompact) {
+      el.classList.add("is-compact");
+      el.style.setProperty("--ts-room", Math.min(R, room(start.scrollWidth)) + "px");
+      el.classList.remove("is-compact");
+    }
+    el.classList.toggle("has-build-room", was.withRoom);
     el.classList.toggle("is-narrow", was.narrow);
+    el.classList.toggle("is-compact", was.compact);
     el.classList.toggle("is-folded", was.folded && !was.narrow);
     el.classList.toggle("is-searching", (was.narrow || was.folded) && was.searching);
+    if (isCompact !== was.compact) setCompact(isCompact);
     if (isNarrow !== was.narrow) {
       setNarrow(isNarrow);
       if (!isNarrow && was.searching && !was.folded) setSearchingState(false); // the wide form shows the field itself (not while folded)
@@ -133,14 +172,14 @@ export function useStripFit(onForm?: (f: TopStripProps["form"]) => void, initial
   React.useEffect(() => {
     onForm?.(narrow ? "narrow" : "full");
   }, [narrow]);
-  return { ref, narrow, searching, setSearching: setSearchingState };
+  return { ref, narrow, compact, room: withRoom, searching, setSearching: setSearchingState };
 }
 
 /** C-N06. */
 export function TopStrip(props: TopStripViewProps): React.ReactElement {
   const { search, newButton, pluginEntries, utility, onMenu, menu, home, navigate, labels } = props;
   const folded = props.folded === true;
-  const { ref, narrow, searching, setSearching } = useStripFit(props.onForm, props.initialSearching, folded);
+  const { ref, narrow, compact, room: hasRoom, searching, setSearching } = useStripFit(props.onForm, props.initialSearching, folded);
   const findRef = React.useRef<HTMLButtonElement>(null);
   const wasSearching = React.useRef(searching);
   // The field is shown across the strip (narrow form) or in place of the magnifier (folded, on Stash's own pages).
@@ -207,9 +246,12 @@ export function TopStrip(props: TopStripViewProps): React.ReactElement {
     wasFolded.current = folded;
   }, [folded, props.path]);
   const gearItem = settingsItemOf(utility);
+  // C-N12: the slot always exists (0 px: its CSS gives it no content size), in the end group, or in the middle group in the narrow form.
+  const [slotEl, setSlotEl] = React.useState<HTMLElement | null>(null);
+  const slot = <span ref={setSlotEl} className="ts-strip__status" />;
   const menuName = webText("webNavMenuButton");
   return (
-    <header ref={ref} className={classes("ts-root", "ts-strip", narrow ? "is-narrow" : "", folded && !narrow ? "is-folded" : "", open ? "is-searching" : "")} data-component="C-N06" data-toasty-strip="">
+    <header ref={ref} className={classes("ts-root", "ts-strip", narrow ? "is-narrow" : "", compact ? "is-compact" : "", hasRoom ? "has-build-room" : "", folded && !narrow ? "is-folded" : "", open ? "is-searching" : "")} data-component="C-N06" data-toasty-strip="">
       <div className="ts-strip__start">
         <Tooltip text={menu.expanded ? webText("webNavCloseMenu") : webText("webNavMenuOpen")} placement="belowStart">
           <Pressable className="ts-icon-btn" onPress={onMenu} ariaLabel={menuName} attrs={{ "aria-expanded": String(menu.expanded), "aria-controls": menu.controls }}>
@@ -219,6 +261,7 @@ export function TopStrip(props: TopStripViewProps): React.ReactElement {
         <Logo href={home.href} onPress={() => (home.current ? home.onReselect() : navigate(home.href))} label={labels.home} />
       </div>
       <div className="ts-strip__middle">
+        {narrow ? slot : null}
         <button ref={findRef} className="ts-icon-btn ts-tooltip-host ts-strip__find" type="button" aria-label={labels.search} aria-expanded={open} onClick={() => { const a = document.activeElement; before.current = a === findRef.current ? null : a; setSearching(true); }}>
           {iconSpan("search")}
           <Bubble text={labels.search} placement="below-end" />
@@ -231,6 +274,7 @@ export function TopStrip(props: TopStripViewProps): React.ReactElement {
         </div>
       </div>
       <div className="ts-strip__end">
+        {narrow ? null : slot}
         {newButton ? (
           <Pressable className="ts-btn ts-btn--sm" href={newButton.href} onPress={() => navigate(newButton.href)} labelText={labels.newButton}>
             <span className="ts-icon ts-icon--add ts-btn__icon" aria-hidden="true" />
@@ -240,6 +284,7 @@ export function TopStrip(props: TopStripViewProps): React.ReactElement {
         <span className="ts-strip__plugins" data-component="C-N11">{pluginEntries.map((n, i) => <React.Fragment key={i}>{n}</React.Fragment>)}</span>
         {gearItem ? <Gear item={gearItem} jobsRunning={utility.jobsRunning} navigate={navigate} /> : null}
       </div>
+      {!folded && props.build ? props.build(slotEl, props.path) : null}
     </header>
   );
 }
@@ -271,6 +316,18 @@ export function StashPluginEntries(): React.ReactElement | null {
   const C = comps ? comps["MainNavBar.UtilityItems"] : undefined;
   return C ? <C /> : null;
 }
+
+/** C-N12 is its own chunk (the start-up files have no room for it): loaded once after the shell is up. A failed load is logged once
+ *  and leaves the strip exactly as it is without it. */
+let loadFailed = false;
+function LazyBuild(p: BuildStatusProps): React.ReactElement | null {
+  const [C, setC] = React.useState<React.ComponentType<BuildStatusProps> | null>(null);
+  React.useEffect(() => {
+    if (!loadFailed) void import("./BuildStatus").then((m) => setC(() => m.BuildStatus), (e) => { loadFailed = true; console.error("[toasty] the build indicator did not load; the strip stays as it is", e); });
+  }, []);
+  return C ? <C {...p} /> : null;
+}
+const connectedBuild: NonNullable<TopStripExtras["build"]> = (slot, path) => <LazyBuild slot={slot} path={path} />;
 
 export interface TopStripConnectedProps {
   readonly route: { readonly name: RouteName } | null;
@@ -337,6 +394,7 @@ export function TopStripConnected(props: TopStripConnectedProps): React.ReactEle
       labels={labels}
       folded={props.stashPage === true}
       path={props.pathname}
+      build={connectedBuild}
     />
   );
 }

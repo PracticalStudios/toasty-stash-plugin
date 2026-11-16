@@ -10,3 +10,4 @@ __pycache__/
 *.pyc
 .pytest_cache/
 plugin/dist.meta.json
+plugin/dist.build-ok

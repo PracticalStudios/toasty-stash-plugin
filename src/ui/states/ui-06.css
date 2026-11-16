@@ -12,8 +12,9 @@
 .ts-state--compact { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: var(--ts-space-2) var(--ts-space-3); padding: var(--ts-space-4); text-align: start; }
 .ts-state--compact .ts-state__action { margin-top: 0; }
 .ts-state--compact .ts-state__title { font: var(--ts-body-md); color: var(--ts-text-muted); }
-/* the quiet placeholder: no words, no red; a dim mark and (with a mouse) the refresh button */
-.ts-state--quiet .ts-state__icon { opacity: 0.35; }
+/* the quiet placeholder: no words, no red; a dim mark and (with a mouse) the refresh button. The mark carries meaning (offline), so it holds at
+   least 3:1 against the ground in every look (0.75 gives 3.3 to 5.9; the old 0.35 gave 1.6 to 2.4); every user of the quiet look (the Feed's C-F59 and Home's C-H26) shares it */
+.ts-state--quiet .ts-state__icon { opacity: 0.75; }
 /* on the black ground of Reels (always dark, both looks) */
 .ts-state--on-media { color: var(--ts-media-ink); }
 .ts-state--on-media .ts-state__title { color: var(--ts-media-ink); }

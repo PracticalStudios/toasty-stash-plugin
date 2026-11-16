@@ -13,17 +13,17 @@
  * - Events of a source are delivered to the owner together with the source's token, so a late event or a late play()
  *   promise of an earlier source can be recognized and ignored.
  *
- * Memory: one element, one fixed listener table (13 entries), O(1) state. Nothing here keeps a reference to a scene.
+ * Memory: one element, one fixed listener table (14 entries), O(1) state. Nothing here keeps a reference to a scene.
  */
 
 /** The media events a pool reacts to. */
 export type MediaSignal =
   | "loadedmetadata" | "loadeddata" | "canplay" | "canplaythrough" | "playing" | "pause" | "waiting" | "stalled"
-  | "timeupdate" | "ended" | "error" | "seeked" | "progress";
+  | "timeupdate" | "ended" | "error" | "seeked" | "seeking" | "progress";
 
 const SIGNALS: ReadonlyArray<MediaSignal> = [
   "loadedmetadata", "loadeddata", "canplay", "canplaythrough", "playing", "pause", "waiting", "stalled",
-  "timeupdate", "ended", "error", "seeked", "progress",
+  "timeupdate", "ended", "error", "seeked", "seeking", "progress",
 ];
 
 /** HTMLMediaElement.readyState HAVE_CURRENT_DATA: a frame for the current position is available (it is drawn). */

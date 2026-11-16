@@ -16,6 +16,7 @@ import type { SceneCardFields } from "../core/contract";
 import { OCount } from "./OCount";
 import { feedPostOfScene } from "../foryou/pool";
 import { WatchDescriptionContext } from "./Description";
+import { ScenePageLink } from "./scenePageLink";
 import { Chip } from "../ui/Chip";
 import { LikeButton } from "../ui/LikeButton";
 import { text } from "../ui/text";
@@ -30,6 +31,8 @@ export interface WatchActionRowProps {
   readonly toasts: ToastHost | null;
   /** W5: opens the Details panel (the pill shows where the description box is not on the page). Absent: the pill is disabled. */
   readonly onDetails?: () => void;
+  /** GAP-A: "Open scene page", the last quiet action: a link to Stash's own scene page at the player's position. Absent: not drawn. */
+  readonly scenePage?: { readonly getPositionSec: () => number | null; readonly onGo: (routerPath: string) => void };
 }
 
 /** The key the like store holds a scene under (Reels' SCENE_KEY_PREFIX + id; the Feed's item key). */
@@ -76,6 +79,7 @@ export function WatchActionRow(props: WatchActionRowProps): React.ReactElement {
       {inPage ? null : <Chip icon="info" label={text("playerSceneDetails")} onPress={props.onDetails} disabled={props.onDetails === undefined} />}
       {/* L5: More is a pill like its neighbours, icon only (player_action_row.dart PlayerAction.more: _PlayerActionButton, icon more_horiz, no label). */}
       <Chip icon="more-horiz" iconOnly label={text("playerMore")} disabled />
+      {props.scenePage !== undefined ? <ScenePageLink form="chip" sceneId={id} getPositionSec={props.scenePage.getPositionSec} onGo={props.scenePage.onGo} testId="watch-scene-page" /> : null}
     </div>
   );
 }

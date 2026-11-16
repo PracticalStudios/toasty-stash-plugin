@@ -75,7 +75,7 @@
 .ts-fy-slider-row__hint { margin: 0; padding-top: var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
 .ts-fy-slider-row .ts-slider__ends { margin-top: -2px; }
 /* the kit places the thumb on the slider edge, but the track is inset 10 px: keep the thumb on the track */
-.ts-fy-slider-row .ts-slider__thumb { left: calc(10px + (100% - 20px) * var(--ts-slider-value)) /* typed: the kit track inset is 10 dp, no app token */; }
+.ts-fy-slider-row .ts-slider__thumb { inset-inline-start: calc(10px + (100% - 20px) * var(--ts-slider-value)) /* typed: the kit track inset is 10 dp, no app token */; }
 .ts-fy-slider-row .ts-slider__bubble { left: 50%; }
 
 /* ---- Auto badge (C-Y07): filled on Auto, outlined with the undo icon once set; 32 px tall, label fixed at 12 px ---- */

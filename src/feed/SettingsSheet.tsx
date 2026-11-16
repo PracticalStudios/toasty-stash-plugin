@@ -66,6 +66,40 @@ export function ColumnsRow(props: { readonly value: 1 | 2; readonly onChange: (n
   );
 }
 
+/** The Feed width control: a labelled segmented control of four steps (Narrow, Standard = today's width, Wide, Wider), the same stacked
+ *  row as the grid size, each step shown by its name. `enabled[i]` false draws step i + 1 disabled (its card would be no wider than the
+ *  step below in this window). The old Stash feed plugin has a slider for the column's maximum width; here the kit's segmented control
+ *  does the same in steps. */
+export type FeedWidthStep = 1 | 2 | 3 | 4;
+export function WidthRow(props: {
+  readonly value: FeedWidthStep;
+  readonly onChange: (n: FeedWidthStep) => void;
+  readonly enabled?: ReadonlyArray<boolean>;
+}): React.ReactElement {
+  const label: Text = webText("webFeedWidthLabel");
+  const off = (i: number): boolean => props.enabled !== undefined && props.enabled[i] === false;
+  return (
+    <div className="ts-fs-settings__row ts-fs-settings__row--stack">
+      <span className="ts-fs-settings__label">{resolveText(label)}</span>
+      <div className="ts-fs-settings__control ts-fs-settings__control--width">
+        <Segmented
+          componentId="C-F43"
+          hug
+          label={label}
+          options={[
+            { value: 1, text: webText("webFeedWidthNarrow"), disabled: off(0) },
+            { value: 2, text: webText("webFeedWidthStandard"), disabled: off(1) },
+            { value: 3, text: webText("webFeedWidthWide"), disabled: off(2) },
+            { value: 4, text: webText("webFeedWidthWider"), disabled: off(3) },
+          ]}
+          value={props.value}
+          onChange={(n: number) => props.onChange(n === 1 ? 1 : n === 3 ? 3 : n === 4 ? 4 : 2)}
+        />
+      </div>
+    </div>
+  );
+}
+
 /** The one line the row shows for a state (no toast). Idle has none. */
 function lineOf(row: FeedVerifyRow): Text | null {
   if (row.kind === "queued") return webText("webFeedVerifyQueued");
@@ -113,6 +147,11 @@ export interface FeedSettingsSheetViewProps extends FeedSettingsSheetProps {
   /** The chosen number of columns (the row is drawn only when `onColumns` is given). */
   readonly columns?: 1 | 2;
   readonly onColumns?: (n: 1 | 2) => void;
+  /** The chosen Feed width step (the row is drawn only when `onWidth` is given). */
+  readonly widthStep?: FeedWidthStep;
+  readonly onWidth?: (n: FeedWidthStep) => void;
+  /** Per step (index 0 = step 1): false draws it disabled. */
+  readonly widthEnabled?: ReadonlyArray<boolean>;
   readonly pins?: { readonly forYou?: PinnedState; readonly grid?: PinnedState; readonly verify?: PinnedState };
 }
 
@@ -134,7 +173,7 @@ function VerifyWindowRow(props: VerifyIndexRowProps & { readonly pin?: PinnedSta
  *  title row as its head, no close button). The same four things as the old side panel, the same words; the sections' labels are
  *  not drawn (two dividers do their job). Pressing a segment does not close it; Escape and an outside click do. */
 export function FeedSettingsSheet(props: FeedSettingsSheetViewProps): React.ReactElement | null {
-  const { open, gridSize, gridSizes, onGridSize, columns = 1, onColumns, verify, onForYou, onDismiss, staticView, pins, overlays, anchor } = props;
+  const { open, gridSize, gridSizes, onGridSize, columns = 1, onColumns, widthStep = 2, onWidth, widthEnabled, verify, onForYou, onDismiss, staticView, pins, overlays, anchor } = props;
   const openForYou = (): void => {
     onDismiss();
     onForYou();
@@ -144,6 +183,7 @@ export function FeedSettingsSheet(props: FeedSettingsSheetViewProps): React.Reac
       <WindowRow componentId="C-F42" kind="nav" icon="sparkle" text={text("forYouSettingsShortcut")} sub={text("forYouSettingsShortcutDesc")} pin={pins?.forYou} onPress={openForYou} />
       <WindowDivider />
       {onColumns !== undefined ? <ColumnsRow value={columns} onChange={onColumns} /> : null}
+      {onWidth !== undefined ? <WidthRow value={widthStep} onChange={onWidth} enabled={widthEnabled} /> : null}
       <GridSizeRow value={gridSize} sizes={gridSizes} onChange={onGridSize} pin={pins?.grid} />
       <WindowDivider />
       <VerifyWindowRow row={verify.row} onVerify={verify.onVerify} pin={pins?.verify} />
@@ -153,7 +193,7 @@ export function FeedSettingsSheet(props: FeedSettingsSheetViewProps): React.Reac
     return <WindowFrame componentId="C-F42" open title={text("feedSettingsTitle")} titleId="ts-fs-settings-title">{body}</WindowFrame>;
   }
   return (
-    <AnchoredWindow componentId="C-F42" open={open && !!anchor} anchor={anchor ?? null} align="end" title={text("feedSettingsTitle")}
+    <AnchoredWindow componentId="C-F42" open={open && !!anchor} anchor={anchor ?? null} align="end" title={text("feedSettingsTitle")} holdPosition
       overlays={overlays} onDismiss={onDismiss}>
       {body}
     </AnchoredWindow>

@@ -13,11 +13,12 @@
 .ts-suggest__lead .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
 .ts-suggest__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .ts-suggest__name { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-body-lg); }
-/* dir="auto" gives the letter order; match-parent keeps the text at the row's own start side, next to the picture, for a name that begins with an RTL letter */
-.ts-suggest__name { text-align: match-parent; }
+/* the name sits in an inline <bdi>: it keeps its own letter order while the block keeps the page's direction, so the text starts beside its picture in every browser */
 .ts-suggest__name b { font-weight: 700; }
 .ts-suggest__name--two { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow-wrap: anywhere; }
 .ts-suggest__line { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+/* the keyboard-active row's tint lowers the muted kind line under 4.5 : 1 in four looks: there it reads in the text color (8.3 : 1 or more in every look) */
+.ts-suggest__opt.is-active .ts-suggest__line { color: var(--ts-text); }
 .ts-suggest__pic { position: relative; display: block; width: 40px; overflow: hidden; background: var(--ts-fill-strong); color: var(--ts-text-muted); }
 .ts-suggest__pic--round { height: 40px; border-radius: 50%; }
 .ts-suggest__pic--square { height: 40px; border-radius: var(--ts-space-2); }

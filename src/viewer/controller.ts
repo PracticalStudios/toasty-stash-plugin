@@ -124,6 +124,7 @@ export class ImageViewerController {
   private detailLoadingValue = false;
   private detailFailureValue: ToastyError | null = null;
   private detailEpoch = 0;
+  private detailHeld = false;
   private detailAbort: AbortController | null = null;
   private detailReadsValue = 0;
   private writesInFlight = 0;
@@ -257,6 +258,13 @@ export class ImageViewerController {
     this.notify();
   }
 
+  /** IV-15: while the grid is on screen no photo's detail is wanted (no detail request starts); letting go reads the current photo's detail. */
+  holdDetail(on: boolean): void {
+    if (this.detailHeld === on) return;
+    this.detailHeld = on;
+    if (!on) void this.loadDetail();
+  }
+
   /** Reads the current image's detail again (overlay retry). */
   reloadDetail(): void {
     this.detailId = null;
@@ -264,6 +272,7 @@ export class ImageViewerController {
   }
 
   private async loadDetail(): Promise<void> {
+    if (this.detailHeld) return;
     const c = this.images.itemAt(this.index);
     if (c === null || this.detailId === c.id) return;
     this.detailId = c.id;

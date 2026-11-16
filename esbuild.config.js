@@ -25,6 +25,13 @@ const root = __dirname;
 const out = path.resolve(process.env.TOASTY_OUT || path.join(root, "plugin", "dist"));
 const screensDir = path.resolve(process.env.TOASTY_SCREENS_DIR || path.join(root, "src", "screens"));
 const bootFile = path.resolve(process.env.TOASTY_BOOT_FILE || path.join(root, "src", "shell", "boot.ts"));
+// Scene open: two app modules besides the screens. dist/app/sceneopen/off.js (src/sceneopen/off.ts: tells the shell when the glue falls back) and dist/app/sceneopen/stub.js (src/sceneopen/stub.ts: the stubs' logic and the
+// failure state; the entry script's tiny glue loads it on the first scene draw) and dist/app/sceneopen/takeover.js
+// (src/sceneopen/Takeover.tsx, default export { Page, Player }; the stub loads it). Neither is a screen or wrapped in SafeBoundary
+// (the stub's boundaries catch). The entry registers its two patches only when the shell and both files exist (manifest.takeover).
+// Env (tests): TOASTY_TAKEOVER_FILE, TOASTY_STUB_FILE.
+const stubFile = path.resolve(process.env.TOASTY_STUB_FILE || path.join(root, "src", "sceneopen", "stub.ts"));
+const takeoverFile = path.resolve(process.env.TOASTY_TAKEOVER_FILE || path.join(root, "src", "sceneopen", "Takeover.tsx"));
 const build = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 // PluginApi.libraries names are Stash's (see src/stash/pluginApi.d.ts).
@@ -252,12 +259,18 @@ function stashPageBytes(entryBytes, cssBytes, appMeta) {
   return { entryBytes, cssBytes, boot, bootFiles, total: entryBytes + cssBytes + boot };
 }
 
+// A build that passed every check leaves this file next to the output folder as its very last step; tools/stage-plugin.mjs
+// refuses to stage without it, so the files of a refused build (written before the checks ran) are never installed.
+const okMarker = out + ".build-ok";
+
 async function run() {
+  fs.rmSync(okMarker, { force: true }); // very first step: a stale marker of an earlier good build must not vouch for this one
   fs.rmSync(out, { recursive: true, force: true });
   const list = screens();
   const hasBoot = fs.existsSync(bootFile);
   const screensCssFiles = uiCssFiles().screens;
-  const manifest = { build, boot: hasBoot, screensCss: screensCssFiles.length > 0, screens: list.map((s) => ({ name: s.name, routes: s.routes })) };
+  const hasTakeover = hasBoot && fs.existsSync(takeoverFile) && fs.existsSync(stubFile); // the takeover needs the shell (boot.js) as its frame
+  const manifest = { build, boot: hasBoot, takeover: hasTakeover, screensCss: screensCssFiles.length > 0, screens: list.map((s) => ({ name: s.name, routes: s.routes })) };
 
   const entryJob = {
     ...common,
@@ -293,6 +306,11 @@ async function run() {
   const byName = {};
   for (const s of list) { entryPoints["screens/" + s.name] = "toasty-screen:" + s.name; byName[s.name] = s.file; }
   if (hasBoot) entryPoints["boot"] = bootFile;
+  if (hasTakeover) {
+    entryPoints["sceneopen/stub"] = stubFile;
+    entryPoints["sceneopen/off"] = path.join(root, "src", "sceneopen", "off.ts");
+    entryPoints["sceneopen/takeover"] = takeoverFile;
+  }
   const appJob = {
     ...common,
     format: "esm",
@@ -339,6 +357,7 @@ async function run() {
   const p = stashPageBytes(rows[0][1], rows[1][1], appMeta);
   console.log(`  Stash page that is not ours loads: entry ${p.entryBytes} B + css ${p.cssBytes} B + boot ${p.boot} B (${p.bootFiles} file(s)) = ${p.total} B of ${budget} B budget; screens stylesheet ${screensCssBytes} B (loaded only with our own screens, not counted)`);
   if (p.total > budget) throw new Error(`a Stash page that is not ours would load ${p.total} B, over the ${budget} B budget (src/shell/boot.ts must not import the full strings table or other large modules; see ref/CONVENTIONS.md)`);
+  fs.writeFileSync(okMarker, "build ok " + new Date().toISOString()); // very last step: every check passed
 }
 
 run().catch((e) => {

@@ -10,6 +10,8 @@
 .ts-chip__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12.5rem /* typed: the longest chip label before it ends in an ellipsis (200 dp at 100 % text); in rem so the cap grows with the text size; no token */; }
 .ts-chip__icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); color: var(--ts-text-muted); flex: none; }
 .ts-chip--outline { background: transparent; border-color: var(--ts-outline); }
+/* GAP-A L4: "Open scene page" (src/watch/scenePageLink.tsx) draws its icon in the label's color, as the app's outline button does (stash_button.dart: fg for both) */
+.ts-scene-page-link .ts-chip__icon { color: var(--ts-text); }
 .ts-chip--sm { min-height: var(--ts-chip-h-sm); padding: 2px var(--ts-space-2); font: var(--ts-label-md); }
 .ts-chip--icon-only { padding-inline: var(--ts-space-2); }
 .ts-chip--static { cursor: default; }

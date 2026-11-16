@@ -85,7 +85,7 @@ export type ItemOpenTarget =
   | { readonly kind: "stash_page"; readonly href: string }
   /** The plugin's watch page (src/watch/address.ts): a scene card or a marker card of ours. `poster`: the card's picture
    *  (passed in the location state so the poster shows at once), or null. */
-  | { readonly kind: "watch_page"; readonly href: string; readonly poster: string | null }
+  | { readonly kind: "watch_page"; readonly href: string; readonly poster: string | null; readonly size?: { readonly width: number | null; readonly height: number | null } | null }
   /** Stash's lightbox in place (PluginApi.hooks.useGalleryLightbox / useLightbox). */
   | { readonly kind: "lightbox"; readonly galleryId: string | null; readonly imageId: string | null }
   /** Only from the Feed (feed/api.ts openFeedPager). */
@@ -312,18 +312,8 @@ export { createHomeSnapshotStore } from "./snapshot";
  *  "stopped", or status.build_error_code is set), ready (the 5 s after the copy became complete), hidden.
  *  `failed` is worded from `code` (never from a raw `message` or `build_error`). Automatic building starts again at the
  *  next opening of a screen. */
-export type FirstLoadLine = { readonly copyDone: boolean } & (
-  | { readonly state: "hidden" }
-  | { readonly state: "queued" }
-  | { readonly state: "building"; readonly pass: "names" | "scenes" | "galleries" | null; readonly done: number;
-      /** library_scenes in the scenes pass, library_galleries in the galleries pass; null in the names pass or before
-       *  the count (an indeterminate bar). */
-      readonly total: number | null }
-  | { readonly state: "ready" }
-  | { readonly state: "notBuilt"; readonly reason:
-      | { readonly kind: "failed"; readonly code: BackendErrorCode | null }
-      | { readonly kind: "ended_without_result" }
-      | { readonly kind: "stopped" } });
+import type { FirstLoadLine } from "../core/firstLoadLine";
+export type { FirstLoadLine };
 /** Built (HM-01 controller.ts): firstLoadLineOf(view: IndexView, previous: FirstLoadLine | null): FirstLoadLine. */
 export { firstLoadLineOf } from "./controller";
 

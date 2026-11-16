@@ -17,10 +17,14 @@ export function Segmented<V extends string | number>(props: SegmentedProps<V>): 
   const selected = options.findIndex((o) => o.value === value);
   const tabbable = selected >= 0 ? selected : 0;
 
-  const move = (to: number): void => {
+  /** `dir` is the way the key walks (1 forward, -1 back; 0 for Home / End, which land on the first / last enabled option): an option
+   *  that is disabled is skipped. */
+  const move = (to: number, dir: 1 | -1 = 1): void => {
     const n = options.length;
     if (n === 0) return;
-    const i = ((to % n) + n) % n;
+    let i = ((to % n) + n) % n;
+    for (let k = 0; k < n && options[i].disabled; k++) i = (((i + dir) % n) + n) % n;
+    if (options[i].disabled) return;
     onChange(options[i].value);
     const el = refs.current[i];
     if (el) el.focus();
@@ -31,15 +35,16 @@ export function Segmented<V extends string | number>(props: SegmentedProps<V>): 
     if (from < 0) return;
     const rtl = typeof getComputedStyle === "function" && getComputedStyle(e.currentTarget).direction === "rtl";
     let to: number | null = null;
-    if (e.key === "ArrowRight") to = from + (rtl ? -1 : 1);
-    else if (e.key === "ArrowLeft") to = from + (rtl ? 1 : -1);
+    let dir: 1 | -1 = 1;
+    if (e.key === "ArrowRight") { dir = rtl ? -1 : 1; to = from + dir; }
+    else if (e.key === "ArrowLeft") { dir = rtl ? 1 : -1; to = from + dir; }
     else if (e.key === "ArrowDown") to = from + 1;
-    else if (e.key === "ArrowUp") to = from - 1;
+    else if (e.key === "ArrowUp") { dir = -1; to = from - 1; }
     else if (e.key === "Home") to = 0;
-    else if (e.key === "End") to = options.length - 1;
+    else if (e.key === "End") { dir = -1; to = options.length - 1; }
     if (to === null) return;
     e.preventDefault();
-    move(to);
+    move(to, dir);
   };
 
   return (
@@ -63,13 +68,14 @@ export function Segmented<V extends string | number>(props: SegmentedProps<V>): 
             ref={(el) => { refs.current[i] = el; }}
             type="button"
             role="radio"
-            className={classes("ts-segmented__item", isSel ? "is-selected" : "", pinned)}
+            className={classes("ts-segmented__item", isSel ? "is-selected" : "", o.disabled ? "is-option-disabled" : "", pinned)}
             aria-checked={isSel}
+            aria-disabled={o.disabled ? true : undefined}
             aria-label={o.label ? resolveText(o.label) : undefined}
             tabIndex={i === tabbable && !disabled ? 0 : -1}
             disabled={disabled}
-            onClick={() => { if (!disabled && !isSel) onChange(o.value); }}
-          ><span className="ts-segmented__label">{shown(o.text)}</span></button>
+            onClick={() => { if (!disabled && !o.disabled && !isSel) onChange(o.value); }}
+          ><span className="ts-segmented__label" data-text={shown(o.text)}>{shown(o.text)}</span></button>
         );
       })}
     </div>

@@ -1,0 +1,56 @@
+/* family: viewer; blocks: ts-iv15
+   IV-15 (C-IV16, C-IV17): the viewer's GRID MODE ("the gallery theater"). App: lib/features/image/ui/viewer_grid.dart, viewer_grid_cell.dart,
+   viewer_grid_parts.dart. Prototype: .planning/plugin/prototype/components/gallery-viewer.css (.ts-iv__grid).
+   The GROUND is the app's radial near-black vignette (theaterVignetteCenter 0xFF0C0F12 to theaterVignetteEdge 0xFF000000, radius 1.1 of the
+   shortest side), NOT the look's wall: the layer is transparent in grid mode (.ts-iv19[data-mode="grid"]) and the grid draws the ground.
+   The bar is 48 px tall; the chevron columns are 48 px wide and exist from 600 px (the code decides, not a media query). The photos are
+   positioned by the code (the Feed theater's mosaic): no radius, no border, no shadow, no box behind anything on a photo.
+   Text over the ground has no backing; the page number is the media ink at the app's 0.75 label opacity. Logical properties throughout, so
+   right-to-left mirrors; large text grows the bar's title and the window, never the mosaic (it follows the window). */
+
+.ts-iv19[data-mode="grid"] { background: transparent; }
+
+.ts-iv15 { position: absolute; inset: 0; overflow: hidden; outline: none; color: var(--ts-media-ink);
+  --iv15-vignette-center: #0C0F12; --iv15-vignette-edge: #000000; }
+.ts-iv15:focus, .ts-iv15:focus-visible { outline: none; }
+.ts-iv15__ground { position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle min(110vw, 110vh) at 50% 50%, var(--iv15-vignette-center), var(--iv15-vignette-edge)); }
+
+/* the bar: close, the title (one line, ellipsis), "page n / N", Options */
+.ts-iv15__bar { position: absolute; top: 0; inset-inline: 0; z-index: 2; display: flex; align-items: center; gap: 4px; padding-inline: 4px; box-sizing: border-box; }
+.ts-iv15__title { flex: 1 1 auto; min-width: 0; margin: 0 4px; font-family: var(--ts-font); font-size: 16px; font-weight: 500; line-height: 24px; color: var(--ts-media-ink);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ts-iv15__page-no { flex: 0 0 auto; margin-inline: 8px 0; font-family: var(--ts-font); font-size: 14px; color: var(--ts-media-ink); opacity: 0.75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* the round 48 px buttons (bar and chevrons): the media ink on the ground, no pill */
+.ts-iv15 .ts-iv15__btn { width: 48px; height: 48px; flex: 0 0 auto; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: transparent; color: var(--ts-media-ink); transition: background var(--ts-dur-micro); }
+.ts-iv15 .ts-iv15__btn .ts-icon { width: 24px; height: 24px; }
+@media (hover: hover) { .ts-iv15 .ts-iv15__btn:hover:not(:disabled):not([aria-disabled="true"]) { background: color-mix(in srgb, var(--ts-media-ink) 12%, transparent); } }
+.ts-iv15 .ts-iv15__btn:disabled, .ts-iv15 .ts-iv15__btn[aria-disabled="true"] { opacity: 0.38; cursor: default; }
+
+/* the chevron columns: previous at the reading start, next at its end, centred in the stage's height */
+.ts-iv15__chev { position: absolute; bottom: 0; z-index: 2; display: flex; align-items: center; justify-content: center; }
+.ts-iv15__chev.is-prev { inset-inline-start: 0; }
+.ts-iv15__chev.is-next { inset-inline-end: 0; }
+
+/* the stage and the sliding strip of pages (240 ms, the sheet curve; none under reduced motion, set by the code) */
+.ts-iv15__stage { position: absolute; overflow: hidden; }
+.ts-iv15__strip { position: absolute; inset: 0; transition: transform var(--ts-dur-state) var(--ts-ease-sheet); }
+.ts-iv15__page { position: absolute; top: 0; bottom: 0; width: 100%; }
+.ts-iv15__pending { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.ts-iv15__pending .ts-spinner::before, .ts-iv15__spin .ts-spinner::before { border-top-color: var(--ts-media-ink); }
+
+/* a cell: a tile at its mosaic size; the button fills it; the thumbnail, then the full picture fading in over it (260 ms) */
+.ts-iv15__slot { position: absolute; }
+.ts-iv15 .ts-iv15__cell { position: absolute; inset: 0; display: block; width: 100%; height: 100%; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  overflow: hidden; cursor: pointer; transition: transform var(--ts-dur-micro) var(--ts-ease-out-std, ease-out); }
+.ts-iv15 .ts-iv15__cell:active { transform: scale(0.97); }
+.ts-iv15__thumb, .ts-iv15__full { position: absolute; inset: 0; width: 100%; height: 100%; display: block; object-fit: cover; border: 0; border-radius: 0; box-shadow: none; }
+.ts-iv15__full { opacity: 0; transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
+.ts-iv15__full[data-shown="true"] { opacity: 1; }
+.ts-iv15__spin { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-iv15__strip, .ts-iv15__full, .ts-iv15 .ts-iv15__cell { transition: none; }
+}

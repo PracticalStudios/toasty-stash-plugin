@@ -13,6 +13,8 @@
  */
 import { TOASTY_ROUTES } from "./routeTable";
 import type { RouteName, RouteParams, RouteQuery } from "./api";
+import { sceneIdOfPath } from "../sceneopen/address";
+import { stashShowsScene } from "../sceneopen/door";
 
 const NAMES = Object.keys(TOASTY_ROUTES) as RouteName[];
 
@@ -76,7 +78,10 @@ const COMPILED: ReadonlyArray<Compiled> = NAMES.map((name) => {
 });
 
 /** Which route a router pathname is; null for a page of Stash (or an unknown /plugins/toasty/ address). A trailing
- *  slash is ignored; parameters are decoded. Never throws. */
+ *  slash is ignored; parameters are decoded. Never throws.
+ *  SO-09: a scene address of Stash (`/scenes/<id>`) that the takeover shows in the Home player is the "watch" route, so the shell's frame, top
+ *  strip, tab title, theme classes and viewer checks agree with the page; one Stash shows itself (the door, a scene with no file, the takeover
+ *  off: sceneopen/door.ts) is null, a page of Stash. */
 export function matchRoute(pathname: string): { readonly name: RouteName; readonly params: Readonly<Record<string, string>> } | null {
   if (typeof pathname !== "string") return null;
   const p = trimSlash(pathname.split(/[?#]/)[0] || "/");
@@ -94,6 +99,8 @@ export function matchRoute(pathname: string): { readonly name: RouteName; readon
     });
     if (ok) return { name: c.name, params };
   }
+  const sceneId = sceneIdOfPath(p);
+  if (sceneId !== null && !stashShowsScene(sceneId)) return { name: "watch", params: { sceneId } };
   return null;
 }
 

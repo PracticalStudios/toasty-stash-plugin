@@ -19,8 +19,8 @@
  *    exports only the whole footer row, which the gallery card draws itself).
  *  - The info sheet's rows (labels and formats from FD-09) are built here: no piece builds them.
  *  - The sound state (PL-03) is made here for the Feed's previews (muted at start, volume saved through setPlayback).
- *  - A page is shown up to its first gallery that is not prepared yet (prepareFeedGalleriesWithin, at most 2.5 s), so a
- *    gallery card has its final box on its first draw (FD-08's note).
+ *  - A page is shown up to its first gallery that is not hydrated and prepared yet (prepareFeedGalleriesWithin: at most 2.5 s on
+ *    every page; a light gallery is held at most 2.5 s), so a gallery card has its final box on its first draw (FD-08's note).
  */
 import * as React from "react";
 import { useHistory } from "react-router-dom";
@@ -56,25 +56,26 @@ import { createFeedController, feedViewSort } from "./controller";
 import { createFeedActions, feedCardMenu, feedFoldStateOf } from "./actions";
 import type { FeedActions } from "./api";
 import { useFeedPreviews } from "./previews";
-import { FeedList, FeedListHold, createFeedCardElements, feedCardWidth, useFeedColumns } from "./FeedList";
+import { FEED_WIDTH_STEPS_PX, FeedList, FeedListHold, createFeedCardElements, feedCardWidth, useFeedColumns } from "./FeedList";
 import type { FeedCardElements, FeedCardSlotContext } from "./FeedList";
 import { FeedToolbar } from "./Toolbar";
 import { keepFocusClear } from "../ui/keepFocusClear";
-import { FeedBuildBanner, FeedEmptyBlock, FeedErrorBlock, FeedFirstLoadSkeleton, FeedOfflineBlock } from "./FeedStates";
+import { FeedEmptyBlock, FeedErrorBlock, FeedFirstLoadSkeleton, FeedOfflineBlock } from "./FeedStates";
 import { SceneCard } from "./SceneCard";
-import { CardHeaderRow, NotForMeButton } from "./CardParts";
+import { CardHeaderRow, NotForMeButton, metaOf } from "./CardParts";
 import type { SceneHeaderProps } from "./CardParts";
 import { SceneMedia, sceneMediaState } from "./SceneMedia";
 import { GalleryCard, useGalleryPictures } from "./GalleryCard";
 import {
-  createCollageCache, createPreparedGalleries, galleryFrameHeight, prepGalleryOf, prepareFeedGalleriesWithin,
+  createCollageCache, createPreparedGalleries, GALLERY_PREP_CAP_MS, galleryPicturesFor, prepGalleryOf, prepareFeedGalleriesWithin,
 } from "./galleryPrep";
-import type { CollageCache, PrepGallery, PreparedGalleries, ReadGalleryImages } from "./galleryPrep";
-import { effectiveBatchSize, feedGridSizes, resolvedGridSize } from "./albumLayout";
+import type { CollageCache, PrepGallery, PreparedGalleries, PreparedPicture, ReadGalleryImages } from "./galleryPrep";
+import { effectiveBatchSize, feedGridSizes, galleryBadgeCount, resolvedGridSize } from "./albumLayout";
+import type { FeedCardShape } from "./cardHeight";
 import type { WindowSize } from "./api";
 import { InfoSheet } from "./InfoSheet";
 import { SortSheet } from "./SortSheet";
-import { FeedSettingsSheet } from "./SettingsSheet";
+import { FeedSettingsSheet, type FeedWidthStep } from "./SettingsSheet";
 import { formatBitrate, formatBytes, formatDimensions, formatDurationLong, formatFps, formatModified } from "./infoFormat";
 import type { InfoWording } from "./infoFormat";
 import { shellOverlayHistory } from "../shell/Drawer";
@@ -88,6 +89,15 @@ import { initialPanelState, panelReducer } from "../filters/ui/panelState";
 import { feedEditorOf, valueTextOf } from "../filters/ui/editors";
 import { feedNamesPicker } from "../filters/ui/IdPicker";
 import { feedFiltersBadgeCount, feedFiltersConstrained } from "./api";
+import { USE_PLUGIN_VIEWER } from "../viewer/flag";
+import { isViewerCovering, onViewerCovering } from "../viewer";
+import { setGridContext } from "../viewer/gridContext";
+import { viewerController } from "../viewer/open";
+import type { ViewerOrigin } from "../viewer/open";
+import { openGalleryInViewer, rectOf, reportListRestored } from "../home/viewerOpen";
+
+/** F-181: a second gallery open within this many ms of the last one is ignored. */
+const GALLERY_OPEN_GATE_MS = 450;
 
 // =====================================================================================================================
 // The page-load state of the Feed
@@ -107,6 +117,12 @@ interface FeedSession {
   readonly admitted: Set<ItemKey>;
   /** Gallery keys being prepared. */
   readonly preparing: Set<ItemKey>;
+  /** A3 (review engine 5, F5 / F8): what each drawn gallery card shows (feedGalleryPictures): its pictures and cover size, and the batch
+   *  size they were taken for. Set after every draw of the card, removed when the card leaves the page. */
+  readonly shownGalleries: Map<ItemKey, ShownGallery>;
+  /** The keys of the cards at least partly in view (the list's onKeysInView), and who wants to hear when the set changes. */
+  inView: ReadonlySet<ItemKey>;
+  readonly inViewListeners: Set<(was: ReadonlySet<ItemKey>, now: ReadonlySet<ItemKey>) => void>;
   /** Bound by the mounted screen (the router and the info sheet live in it). */
   nav: { navigate: (href: string) => void; showInfo: (item: FeedItem) => void };
   /** Bound by the mounted screen (the Never show picker lives in it). */
@@ -145,6 +161,9 @@ function feedSession(): FeedSession {
     readImages: (ids, n) => s.stash.galleryImages(ids, n),
     admitted: new Set<ItemKey>(),
     preparing: new Set<ItemKey>(),
+    shownGalleries: new Map<ItemKey, ShownGallery>(),
+    inView: new Set<ItemKey>(),
+    inViewListeners: new Set(),
     nav,
     chooseNever: () => Promise.resolve(null),
     started: false,
@@ -212,6 +231,12 @@ function hrefOfItem(item: FeedItem): string {
 /** Where a click on a VIDEO card leads, through the seam (home/itemOpen.ts feedVideoTarget); the card's picture is the poster. */
 function videoTargetOf(item: FeedItem): ReturnType<typeof feedVideoTarget> {
   return feedVideoTarget(item.post.id, { poster: item.scene ? item.scene.paths.screenshot : item.post.screenshotUrl });
+}
+
+/** True once the Feed has either its list on screen or a state with no list to restore (an empty or failed Feed). */
+function phase0Done(v: FeedViewState, shown: number): boolean {
+  if (shown > 0) return true;
+  return v.phase === "error" || v.phase === "empty" || (v.phase === "ready" && v.exhausted);
 }
 
 function endOf(v: FeedViewState, held: boolean): ListEndProps["state"] {
@@ -329,6 +354,31 @@ function chipsOf(item: FeedItem, onOpen: (kind: "studio" | "performer" | "tag", 
 // Cards
 // =====================================================================================================================
 
+/** A3: what a drawn gallery card shows (FeedSession.shownGalleries). */
+interface ShownGallery {
+  readonly pictures: ReadonlyArray<PreparedPicture>;
+  readonly need: number;
+  readonly coverWidth: number | null;
+  readonly coverHeight: number | null;
+}
+const NO_PICTURES: ReadonlyArray<PreparedPicture> = [];
+
+/**
+ * A3 (review engine 5, F5 and F8): the pictures and cover size a gallery card is drawn from, for the card AND for the list's estimate of it
+ * (one function, so the two cannot differ). Normally the store's (galleryPicturesFor: the batch the need is met by, else the pictures read
+ * earlier). But a card in view keeps what it drew while the batch size it needs is the same: pictures that arrive late (a slow server: the
+ * page admitted the gallery at the 2.5 s cap as the waiting placeholder; the larger batch after a grid change) and the cover size of a light
+ * gallery that is read later change the card's height, and no card changes height in view without the reader's input. The card takes them
+ * when it leaves the view (its height then changes outside the view: the list keeps every card in view still) or at the next input that
+ * changes its batch size (grid, window or card width), together with that input's own change.
+ */
+function feedGalleryPictures(h: FeedSession, g: PrepGallery, need: number): ShownGallery {
+  const shown = h.shownGalleries.get(g.key);
+  if (shown !== undefined && shown.need === need && h.inView.has(g.key)) return shown;
+  const pictures = galleryPicturesFor(h.prepared, g, need).pictures ?? NO_PICTURES;
+  return { pictures, need, coverWidth: g.coverWidth, coverHeight: g.coverHeight };
+}
+
 interface CardDeps {
   readonly h: FeedSession;
   readonly previews: ReturnType<typeof useFeedPreviews>;
@@ -339,7 +389,32 @@ interface CardDeps {
   /** Opens a video card's video (the seam's target: the watch page, with the card's picture as the poster). */
   readonly openVideo: (item: FeedItem) => void;
   readonly openMenu: (item: FeedItem, index: number, info: PressInfo, rightClick: boolean) => void;
-  readonly openGallery: (item: FeedItem, index: number) => void;
+  /** Opens a gallery post's viewer: `index` and `imageId` for a cell, `whole` for the frame, header and count badge (grid mode). */
+  readonly openGallery: (item: FeedItem, index: number, how?: GalleryOpenHow) => void;
+}
+
+/** How a gallery card was opened (IV-18): the post as a whole (grid mode) or one cell (single mode at its index). */
+interface GalleryOpenHow {
+  readonly imageId: string | null;
+  readonly whole: boolean;
+}
+
+/** The card's rectangle for the viewer's open flight: the collage frame, or its cell `cell` (the picture opened). */
+function collageRectOf(key: string, cell: number | null): ViewerOrigin | null {
+  try {
+    const card = document.querySelector('[data-feed-key="' + CSS.escape(key) + '"]');
+    if (card === null) return null;
+    const frame = card.querySelector(".ts-feed-collage");
+    if (cell !== null) {
+      const cells = card.querySelectorAll(".ts-feed-collage__cellbox");
+      const one = cells.item(cell);
+      const r = rectOf(one);
+      if (r !== null) return r;
+    }
+    return rectOf(frame);
+  } catch {
+    return null;
+  }
 }
 
 /** The share of the card's preview watched so far, for the like's strength (the app: tracker.watched(key),
@@ -426,6 +501,7 @@ function SceneSlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotC
       state={sceneMediaState(card)}
       posterUrl={d.h.services.stash.mediaUrl(scene ? scene.paths.screenshot : item.post.screenshotUrl)}
       studio={item.post.studio ? item.post.studio.name : null}
+      studioId={item.post.studio ? item.post.studio.id : null}
       resolution={file !== null && file.height > 0 ? file.height + "p" : null}
       durationSec={file !== null ? file.duration : item.post.duration}
       progress={null}
@@ -457,14 +533,31 @@ function GallerySlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlo
   const { item, ctx, d } = props;
   const gallery = prepGalleryOf(item) as PrepGallery;
   const stash = d.h.services.stash;
-  const pictures = useGalleryPictures({
+  // The card's own read of its pictures (and a new draw when it arrives); what the card draws comes from feedGalleryPictures (A3).
+  useGalleryPictures({
     prepared: d.h.prepared, readImages: d.h.readImages, gallery, gridSize: d.gridSize, cardWidth: ctx.cardWidthPx,
     window: d.win, mediaUrl: stash.mediaUrl,
   });
   const rightClick = React.useRef(false);
   const key = item.post.key;
+  const shown = feedGalleryPictures(d.h, gallery, effectiveBatchSize(d.gridSize, ctx.cardWidthPx, d.win));
+  const pictures = shown.pictures;
+  // A3: the card drew `shown`; leaving the view it is drawn again and takes what the store has by then.
+  const [, redraw] = React.useReducer((n: number) => n + 1, 0);
+  const shownRef = React.useRef(shown);
+  shownRef.current = shown;
+  React.useLayoutEffect(() => { d.h.shownGalleries.set(key, shown); });
+  React.useEffect(() => {
+    const h = d.h;
+    const on = (was: ReadonlySet<ItemKey>, now: ReadonlySet<ItemKey>): void => { if (was.has(key) && !now.has(key)) redraw(); };
+    h.inViewListeners.add(on);
+    return () => {
+      h.inViewListeners.delete(on);
+      if (h.shownGalleries.get(key) === shownRef.current) h.shownGalleries.delete(key);
+    };
+  }, [d.h, key]);
   const header = headerOf(item, ctx.index, d, rightClick);
-  const openGallery = (): void => d.openGallery(item, 0);
+  const openGallery = (): void => d.openGallery(item, 0, { imageId: null, whole: true });
   const galleryHeader: SceneHeaderProps = { ...header, onOpen: openGallery };
   const reactions = (
     <div className="ts-feed-card__reactions" data-component="C-F25">
@@ -479,19 +572,22 @@ function GallerySlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlo
         itemKey={key}
         title={header.title}
         studio={item.post.studio ? item.post.studio.name : null}
+        studioId={item.post.studio ? item.post.studio.id : null}
         galleryCount={gallery.galleryCount}
         postCount={gallery.postCount}
         hydrated={gallery.hydrated}
         pictures={pictures}
-        coverWidth={gallery.coverWidth}
-        coverHeight={gallery.coverHeight}
+        coverWidth={shown.coverWidth}
+        coverHeight={shown.coverHeight}
         cardWidth={ctx.cardWidthPx}
         gridSize={d.gridSize}
         window={d.win}
         header={<CardHeaderRow header={galleryHeader} />}
         reactions={reactions}
+        frameHref={stashHref("gallery", item.post.id)}
+        cellHref={(id) => stashHref("image", id)}
         onOpen={openGallery}
-        onOpenImage={(_id, index) => d.openGallery(item, Math.max(0, index))}
+        onOpenImage={(id, index) => d.openGallery(item, Math.max(0, index), { imageId: id, whole: false })}
         onMenu={(info) => d.openMenu(item, ctx.index, info, true)}
         collages={d.h.collages}
         scheduler={d.h.services.platform.scheduler}
@@ -525,6 +621,17 @@ function writeColumnsChoice(kv: { setString(k: string, v: string): unknown }, n:
   try { kv.setString(COLUMNS_KEY, String(n)); } catch { /* a courtesy: the choice then lasts until reload */ }
 }
 
+const WIDTH_KEY = "toasty.feed.width";
+function readWidthChoice(kv: { getString(k: string): string | null }): FeedWidthStep {
+  try {
+    const v = kv.getString(WIDTH_KEY);
+    return v === "1" ? 1 : v === "3" ? 3 : v === "4" ? 4 : 2;
+  } catch { return 2; }
+}
+function writeWidthChoice(kv: { setString(k: string, v: string): unknown }, n: FeedWidthStep): void {
+  try { kv.setString(WIDTH_KEY, String(n)); } catch { /* a courtesy: the choice then lasts until reload */ }
+}
+
 export default function Feed(): React.ReactElement {
   const h = React.useMemo(feedSession, []);
   const s = h.services;
@@ -552,6 +659,20 @@ export default function Feed(): React.ReactElement {
   // The columns the reader chose (a Feed screen preference kept per device in Platform.kv; default 1, owner 2026-11-14).
   const [columnsChoice, setColumnsChoice] = React.useState<1 | 2>(() => readColumnsChoice(s.platform.kv));
   const { ref: boxRef, columns, widthPx } = useFeedColumns<HTMLDivElement>(columnsChoice);
+  // The Feed width (a card's largest width, in steps; default step 2 = the token's own 760 px, so nothing is set for it). The choice goes to
+  // the Feed's box as the token --ts-feed-card-max, which the list, the toolbar, the states and the cards all read; the list's box then
+  // resizes and VirtualList keeps the reader's card through it (its resize hold), as for a window resize.
+  const [widthStep, setWidthStep] = React.useState<FeedWidthStep>(() => readWidthChoice(s.platform.kv));
+  const maxCardPx = widthStep === 2 ? undefined : FEED_WIDTH_STEPS_PX[widthStep];
+  // M4: a step is drawn disabled when its card is no wider than the step below it in this window and column count (it would change
+  // nothing); a stored choice that is disabled now shows the highest enabled step below it, and the stored value is not touched.
+  const widthEnabled = React.useMemo((): ReadonlyArray<boolean> => {
+    const w = (n: 1 | 2 | 3 | 4): number => Math.floor(feedCardWidth(widthPx, columns, undefined, FEED_WIDTH_STEPS_PX[n]));
+    return [true, w(2) > w(1), w(3) > w(2), w(4) > w(3)];
+  }, [widthPx, columns]);
+  let widthShown: FeedWidthStep = widthStep;
+  while (widthShown > 1 && !widthEnabled[widthShown - 1]) widthShown = (widthShown - 1) as FeedWidthStep;
+  const boxStyle = React.useMemo(() => (maxCardPx === undefined ? undefined : ({ "--ts-feed-card-max": maxCardPx + "px" } as React.CSSProperties)), [maxCardPx]);
   // The pinned toolbar's height (it grows at large text) goes to the screen as --ts-feed-pin-h, which the cards' scroll-margin-top reads
   // so a Tab-focused card is not left under it (fd-02.css).
   React.useLayoutEffect(() => {
@@ -687,6 +808,15 @@ export default function Feed(): React.ReactElement {
 
   // ---- previews (FD-06) ----
   const [keysInView, setKeysInView] = React.useState<ReadonlyArray<ItemKey>>([]);
+  // A3: the session knows the cards in view (feedGalleryPictures); a gallery card that leaves the view is drawn again (its listener).
+  const onKeysInView = React.useCallback((keys: ReadonlyArray<ItemKey>): void => {
+    const was = h.inView;
+    const now = new Set(keys);
+    h.inView = now;
+    for (const l of Array.from(h.inViewListeners)) l(was, now);
+    setKeysInView(keys);
+  }, [h]);
+  React.useEffect(() => () => { h.inView = new Set<ItemKey>(); }, [h]);
   // F6 / G8: back from the pager (it left less than 1.5 s before this mount), focus returns to the card it was opened from: once, within 3 s, only
   // while nothing else has taken focus and the user has not scrolled, pressed or typed (then the request is dropped), and without scrolling.
   const focusBackRef = React.useRef<string | null>(null);
@@ -725,7 +855,9 @@ export default function Feed(): React.ReactElement {
         if (it === undefined || it.post.type !== "scene") return null;
         const src = s.stash.mediaUrl(it.scene ? it.scene.paths.preview : it.post.previewUrl);
         if (src === null) return null;
-        return { src, fallbackSrc: s.stash.mediaUrl(it.post.streamUrl), startSec: 0 };
+        // Owner 2026-11-15: while scrolling a card plays ONLY the preview clip, never the scene's real file (no fallback
+        // to paths.stream). A missing, failing or slow preview leaves the card on its still picture (previews.ts, rule V5).
+        return { src, fallbackSrc: null, startSec: 0 };
       },
       containerFor: (key) => h.elements.containerFor(key),
       onPlayed: (key) => c.cardPlayed(key),
@@ -750,24 +882,39 @@ export default function Feed(): React.ReactElement {
 
   // ---- galleries: a page shows up to its first gallery not prepared yet (FD-08's note) ----
   const gridSize = view.settings.gridSize;
-  const cardWidth = Math.floor(feedCardWidth(widthPx, columns));
+  const cardWidth = Math.floor(feedCardWidth(widthPx, columns, undefined, maxCardPx));
   const [, bumpAdmit] = React.useReducer((n: number) => n + 1, 0);
+  // A gallery is admitted to the list only when it is hydrated and its pictures are prepared, so its estimate and its drawn height are the final
+  // ones from the first draw (a card drawn as the waiting placeholder and then as the collage changes height by hundreds of px). Two safety
+  // releases keep a slow or failing server from holding the list: a gallery that stays light (not hydrated) is admitted after GALLERY_PREP_CAP_MS,
+  // and one whose pictures are not prepared is admitted after the preparation's cap (GALLERY_PREP_CAP_MS, 2.5 s, on every page). Such a card is
+  // drawn as the waiting placeholder and keeps that height while it is in view; it takes its collage when it leaves the view (feedGalleryPictures).
+  const [lightOpenGen, openLight] = React.useReducer((_: number, g: number) => g, -1);
+  const lightOpen = lightOpenGen === view.generation;
   let cut = view.items.length;
+  let light = false;
   const waiting: PrepGallery[] = [];
   view.items.forEach((it, i) => {
     if (it.post.type !== "gallery" || h.admitted.has(it.post.key)) return;
     if (cut === view.items.length) cut = i;
     const g = prepGalleryOf(it);
-    if (g !== null && !h.preparing.has(g.key)) waiting.push(g);
+    if (g === null) return;
+    if (!g.hydrated && !lightOpen) { light = true; return; }
+    if (!h.preparing.has(g.key)) waiting.push(g);
   });
   const waitingKey = waiting.map((g) => g.key).join(",");
+  React.useEffect(() => {
+    if (!light) return undefined;
+    const t = s.platform.scheduler.setTimeout(() => { if (mountedRef.current) openLight(view.generation); }, GALLERY_PREP_CAP_MS);
+    return () => s.platform.scheduler.clearTimeout(t);
+  }, [light, view.generation]); // eslint-disable-line react-hooks/exhaustive-deps
   React.useEffect(() => {
     if (waiting.length === 0 || widthPx === 0) return;
     for (const g of waiting) h.preparing.add(g.key);
     void prepareFeedGalleriesWithin({
       readImages: h.readImages, prepared: h.prepared, collages: h.collages, items: waiting, gridSize,
       geometry: { cardWidth, window: win }, scheduler: s.platform.scheduler, mediaUrl: s.stash.mediaUrl,
-    }).then(() => {
+    }, GALLERY_PREP_CAP_MS).then(() => {
       for (const g of waiting) {
         h.preparing.delete(g.key);
         h.admitted.add(g.key);
@@ -783,12 +930,49 @@ export default function Feed(): React.ReactElement {
     const it = itemsRef.current.get(key);
     const g = it ? prepGalleryOf(it) : null;
     if (g === null) return null;
-    const pictures = h.prepared.batch(g.id, effectiveBatchSize(gridSize, cardW, win), g.count) ?? [];
-    return galleryFrameHeight(h.collages, {
-      itemKey: g.key, pictures, galleryCount: g.galleryCount, postCount: g.postCount, hydrated: g.hydrated,
-      cardWidth: cardW, gridSize, window: win, coverWidth: g.coverWidth, coverHeight: g.coverHeight,
+    // The card's own source (feedGalleryPictures: the store's pictures, or what a card in view drew, A3; no hydration test of its own: nothing
+    // is stored for a gallery that was not read hydrated).
+    const shown = feedGalleryPictures(h, g, effectiveBatchSize(gridSize, cardW, win));
+    const lay = h.collages.layoutFor({
+      itemKey: g.key, pictures: shown.pictures, galleryCount: g.galleryCount, postCount: g.postCount, hydrated: g.hydrated,
+      cardWidth: cardW, gridSize, window: win, coverWidth: shown.coverWidth, coverHeight: shown.coverHeight,
     });
+    // The collage is drawn with an aspect ratio (its layout's whole-pixel width : its height), so at the cell width cardW it is that height
+    // times cardW / floor(cardW). The waiting placeholder is the cover's shape at cardW itself.
+    return lay.shown > 0 && cardW >= 1 ? lay.frameHeight * (cardW / Math.floor(cardW)) : lay.frameHeight;
   }, [h, gridSize, win]);
+  // The list's estimates also read the folds (a folded card is its fold line) and the grid size and window of the gallery batch: a change of
+  // any of them is a new estimateKey, so the list reads its estimates again (they reach it one render after its own measure).
+  const [foldVersion, bumpFolds] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => h.services.folds.subscribe(() => bumpFolds()), [h]);
+  // The card's shape for the estimate, from the data the card draws (headerOf, GallerySlot, FoldedCard).
+  const viewRef = React.useRef(view);
+  viewRef.current = view;
+  const cardShapeOf = React.useCallback((key: ItemKey): FeedCardShape | null => {
+    const it = itemsRef.current.get(key);
+    if (it === undefined) return null;
+    const performers = it.scene ? it.scene.performers : it.gallery ? it.gallery.performers : [];
+    const meta = metaOf(performers.map((p) => ({ id: p.id, name: p.name })), it.post.studio ? it.post.studio.name : null);
+    const sv = feedSortValue(it, feedViewSort(viewRef.current));
+    const st = feedFoldStateOf(h.services.folds, it.post);
+    let badge = true;
+    let hidden = false;
+    if (it.post.type !== "scene") {
+      const g = prepGalleryOf(it);
+      if (g !== null) {
+        badge = galleryBadgeCount(g.galleryCount, g.postCount) > 0;
+        hidden = !badge && g.hydrated;
+      }
+    }
+    return {
+      title: titleOf(it),
+      meta: meta.lead !== "" || meta.more > 0 || (sv !== undefined && sv !== null && sv !== ""),
+      avatar: performers.length > 0,
+      badge,
+      fold: st.collapsing ? "collapsing" : st.fold !== null ? "folded" : hidden ? "hidden" : "none",
+    };
+  }, [h]);
+  const estimateKey = gridSize + "|" + win.width + "x" + win.height + "|" + foldVersion + "|" + feedViewSort(view);
 
   // ---- overlays: previews stop while a sheet or the menu is open ----
   const [sortOpen, setSortOpen] = React.useState(false);
@@ -812,27 +996,105 @@ export default function Feed(): React.ReactElement {
   // ---- the gallery lightbox ----
   const lightboxHook = React.useMemo(galleryLightboxHook, []);
   const [lightbox, setLightbox] = React.useState<{ readonly id: string; readonly index: number; readonly n: number } | null>(null);
-  const openGallery = React.useCallback((item: FeedItem, index: number) => {
-    c.galleryOpened(item);
+  const openStashLightbox = React.useCallback((item: FeedItem, index: number) => {
     if (lightboxHook === null) {
       navigate(hrefOfItem(item));
       return;
     }
     setLightbox((l) => ({ id: item.post.id, index, n: l === null ? 1 : l.n + 1 }));
-  }, [c, lightboxHook, navigate]);
+  }, [lightboxHook, navigate]);
+  // IV-18: the open gate (F-181): a second open within 450 ms of the last one is ignored.
+  const lastOpenAt = React.useRef(-Infinity);
+  // Open requests to the viewer that are waiting or whose session is not over: while there is one, the Feed's own keys (M, L) do nothing,
+  // from the click on, not only once the viewer's layer (loaded on demand) reports that it covers the Feed. A request that is refused
+  // ("busy", "unavailable") gives its count back at once; an accepted one when its session ends.
+  const askedRef = React.useRef(0);
+  const openGallery = React.useCallback((item: FeedItem, index: number, how?: GalleryOpenHow) => {
+    if (!USE_PLUGIN_VIEWER) {
+      c.galleryOpened(item);
+      openStashLightbox(item, index);
+      return;
+    }
+    const now = Date.now();
+    if (now - lastOpenAt.current < GALLERY_OPEN_GATE_MS) return;
+    lastOpenAt.current = now;
+    const cellId = how !== undefined && !how.whole ? how.imageId : null;
+    askedRef.current += 1;
+    let released = false;
+    const giveBack = (): void => {
+      if (released) return;
+      released = true;
+      askedRef.current = Math.max(0, askedRef.current - 1);
+    };
+    // F-081: no setting; Grid is the constant. The post's frame, header and count badge open the viewer in GRID mode; a collage cell opens SINGLE mode
+    // at that image. What the grid needs from the Feed goes with the open (viewer/gridContext.ts): the saved grid size and full-resolution switch,
+    // the way to save the Options window's choices, the gallery's count and the card's prepared pictures (they seed the grid's first page).
+    const grid = cellId === null;
+    const prep = prepGalleryOf(item);
+    const settings = c.view().settings;
+    setGridContext({
+      galleryId: item.post.id,
+      gridSize: settings.gridSize,
+      fullRes: settings.theaterFullRes,
+      count: prep !== null ? prep.count : 0,
+      pictures: h.prepared.latest(item.post.id),
+      save: (key, value) => c.applySettings({ [key]: value }),
+    });
+    // Any failure (a rejection, or a throw before the promise exists) gives the key count back, once (giveBack is once-only).
+    try {
+      void openGalleryInViewer({
+        galleryId: item.post.id, index, imageId: cellId, grid, title: titleOf(item),
+        origin: collageRectOf(item.post.key, cellId !== null ? index : null),
+        onOpened: () => c.galleryOpened(item), // one lightboxOpened per open
+        onClosed: (browsed) => { giveBack(); c.galleryBrowsed(item, browsed); }, // one lightboxClosed(browsed, imageCount) per open
+      }).then((r) => {
+        if (r !== "opened") {
+          giveBack();
+          setGridContext(null);
+        }
+        if (r === "unavailable") {
+          c.galleryOpened(item);
+          openStashLightbox(item, index);
+        }
+      }).catch(() => {
+        giveBack();
+        setGridContext(null);
+      });
+    } catch {
+      giveBack();
+      setGridContext(null);
+    }
+  }, [c, h, openStashLightbox]);
+  // IV-F08 / IV-F09: while the plugin's viewer covers the Feed, its own keys do nothing and the playing card is paused and muted;
+  // it resumes when the viewer closes (the previews' suspend / resume, the way a sheet does it).
+  const [covered, setCovered] = React.useState(() => USE_PLUGIN_VIEWER && isViewerCovering());
+  React.useEffect(() => {
+    if (!USE_PLUGIN_VIEWER) return undefined;
+    setCovered(isViewerCovering());
+    return onViewerCovering(setCovered);
+  }, []);
+  const coveredRef = React.useRef(covered);
+  coveredRef.current = covered;
+  React.useEffect(() => {
+    if (!covered) return undefined;
+    // suspend gives every preview element back (nothing plays, no sound); the user's own sound choice is left as it was.
+    previews.suspend("overlay");
+    return () => previews.resume();
+  }, [covered, previews]);
 
   // ---- keys M and L (PLAN B18, "Home, the Feed and other plugin screens": M mutes the Feed's playing card, L likes it) ----
   // LOCAL key handler until WEB-01's key layer exists (the same stop-gap as src/reels/Pager.tsx). B18's rules: a focused control
   // wins (nothing fires with a button, link, field or menu item focused), no key fires in a text field, never with a window
   // open, no modifier keys. L toggles the like exactly as the card's heart does.
   const keysRef = React.useRef({ overlayOpen, lightbox: lightbox !== null });
-  keysRef.current = { overlayOpen, lightbox: lightbox !== null };
+  // IV-F08: also not while the plugin's viewer is open or covers the Feed (the state is read by the handler, not stopped at the layer).
+  keysRef.current = { overlayOpen, lightbox: lightbox !== null || covered || (USE_PLUGIN_VIEWER && viewerController().isOpen()) };
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat) return;
       const k = e.key.toLowerCase();
       if (k !== "m" && k !== "l") return;
-      if (keysRef.current.overlayOpen || keysRef.current.lightbox) return;
+      if (keysRef.current.overlayOpen || keysRef.current.lightbox || askedRef.current > 0) return;
       const el = e.target instanceof Element ? e.target : document.activeElement;
       if (el !== null && el !== document.body && el !== document.documentElement
         && el.closest("a[href], button, input, textarea, select, summary, [contenteditable], [role=\"button\"], [role=\"menuitem\"], [role=\"slider\"], [role=\"dialog\"], [tabindex]") !== null) return;
@@ -884,6 +1146,13 @@ export default function Feed(): React.ReactElement {
     } },
     listId,
   }), [s, listId]);
+  // IV-18 (the viewer's host, H3): a reload on a viewer address opens the viewer once the list has taken its saved place. The windowed
+  // list takes it in a layout effect when it mounts; this is a NORMAL effect, which runs after it. Also reported when the Feed shows a
+  // state instead of a list (nothing to restore), so the host never waits its 1500 ms for it.
+  const listDrawn = phase0Done(view, shownItems.length);
+  React.useEffect(() => {
+    if (listDrawn) reportListRestored(router.location.pathname);
+  }, [listDrawn, router]);
   const onPlace = React.useCallback((index: number, key: ItemKey | null) => {
     c.saveScrollIndex({ index: index + c.view().droppedHead, key });
   }, [c]);
@@ -930,6 +1199,7 @@ export default function Feed(): React.ReactElement {
       <FeedList
         items={listItems}
         columns={columns}
+        maxCardPx={maxCardPx}
         generation={view.generation}
         restoreIndex={view.restoreIndex}
         droppedHead={view.droppedHead}
@@ -947,21 +1217,20 @@ export default function Feed(): React.ReactElement {
         slots={slots}
         elements={h.elements}
         galleryMediaHeightPx={galleryMediaHeightPx}
-        onKeysInView={setKeysInView}
+        estimateKey={estimateKey}
+        cardShapeOf={cardShapeOf}
+        onKeysInView={onKeysInView}
         reloading={phase === "loading" && view.items.length > 0}
         restore={restore}
       />
     );
   }
 
-  const build = view.build;
-  const status = build !== null ? build.status : null;
-  const building = status !== null && !status.complete && build !== null && build.running;
   const paused = sort === "smart" && learningOf(view.settings) === ForYouLearning.paused;
 
   return (
     <ScreenFrame screen="feed" className="ts-feed">
-      <div ref={boxRef} className="ts-feed__body">
+      <div ref={boxRef} className="ts-feed__body" style={boxStyle}>
         <FeedToolbar
           mode={mode}
           sort={sort}
@@ -982,8 +1251,6 @@ export default function Feed(): React.ReactElement {
           onRefresh={onRefresh}
           refreshing={refreshing}
         />
-        <FeedBuildBanner shown={building} done={status !== null ? status.done : 0} total={status !== null ? status.total : null}
-          look={view.items.length > 0 ? "sliver" : "card"} galleries={status !== null && status.pass === "galleries"} />
         {body}
       </div>
       <SortSheet open={sortOpen} sorts={FEED_SORTS} current={sort} onSelect={(x) => c.setSort(x)}
@@ -1001,6 +1268,14 @@ export default function Feed(): React.ReactElement {
           if (n === columnsChoice) return;
           setColumnsChoice(n);
           writeColumnsChoice(s.platform.kv, n);
+        }}
+        widthStep={widthShown}
+        widthEnabled={widthEnabled}
+        onWidth={(n) => {
+          // Live while the window is open, like the columns; the list keeps the reader's card through the resize.
+          if (n === widthStep) return;
+          setWidthStep(n);
+          writeWidthChoice(s.platform.kv, n);
         }}
         verify={{ row: view.verify, onVerify: () => c.verifyIndex() }}
         onForYou={() => navigate(TOASTY_ROUTES.forYou.path + "?from=feed")}

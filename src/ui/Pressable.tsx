@@ -58,8 +58,8 @@ export function Pressable(props: PressableElementProps): React.ReactElement {
   const onClick = (e: React.MouseEvent<HTMLElement>) => {
     if (!isOwn(e)) return;
     if (disabled) { e.preventDefault(); return; }
-    // Ctrl / Cmd + click or a middle click on a real link: the browser opens a new tab and onPress is not called.
-    if (href !== undefined && (e.ctrlKey || e.metaKey || e.button === 1)) return;
+    // Ctrl / Cmd + click, Shift + click (a new window) or a middle click on a real link: the browser opens it and onPress is not called.
+    if (href !== undefined && (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1)) return;
     if (!onPress) return;
     if (href !== undefined) e.preventDefault();
     // A button (or span button) pressed inside a card that is itself a link: the press is this control's, never the link's

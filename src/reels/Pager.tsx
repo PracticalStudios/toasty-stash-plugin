@@ -47,6 +47,8 @@ export interface PagerPin {
 
 /** ReelsStageProps (with `frame` and `railNode`, interface batch 6 item 7) plus gallery-only inputs. */
 export type PagerProps = ReelsStageProps & {
+  /** The platform clock's milliseconds (the screen passes it, so tests with a fake clock see a slide end); absent (gallery) = the browser's own clock. */
+  readonly nowMs?: () => number;
   /** Gallery only (see PagerPin). */
   readonly pinned?: PagerPin;
   /** Gallery and harness only: the desktop form whatever the window width (class ts-reels--desk), the stage as high as its parent. The
@@ -89,7 +91,7 @@ function reducedMotion(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function now(): number {
+function browserNow(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
@@ -105,6 +107,7 @@ export const Pager = React.forwardRef<ReelsPagerHandle, PagerProps>(function Pag
   const pagerRef = React.useRef<HTMLDivElement | null>(null);
   const propsRef = React.useRef(props);
   propsRef.current = props;
+  const now = (): number => (propsRef.current.nowMs ? propsRef.current.nowMs() : browserNow());
   const shownRef = React.useRef(shown);
   const countRef = React.useRef(count);
   countRef.current = count;

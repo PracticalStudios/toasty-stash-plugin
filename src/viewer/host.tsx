@@ -264,6 +264,8 @@ export interface ViewerLayerProps {
   readonly settled: (index: number, imageId: string) => void;
   /** The close flight ended: the session ends. */
   readonly closed: () => void;
+  /** IV-15: the layer moved between the grid and the single view (open.ts setGrid); optional so a layer without a grid ignores it. */
+  readonly setGrid?: (grid: boolean, at?: { readonly index: number; readonly imageId: string }) => void;
 }
 export type ViewerLayer = React.ComponentType<ViewerLayerProps>;
 
@@ -333,6 +335,7 @@ export function ViewerHost(props: ViewerHostProps): React.ReactElement | null {
   const id = session.id;
   return (
     <Layer key={id} session={session} close={() => controller.close()}
-      settled={(index, imageId) => controller.settled(index, imageId)} closed={() => controller.closed(id)} />
+      settled={(index, imageId) => controller.settled(index, imageId)} closed={() => controller.closed(id)}
+      setGrid={(grid, at) => controller.setGrid(grid, at)} />
   );
 }

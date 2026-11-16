@@ -18,7 +18,7 @@
 //   The narrow form's Escape is TopStrip's (it closes the open field), so this one ignores it there.
 import * as React from "react";
 // From state.ts, not api.ts: api.ts re-exports the controller and the source, and this file is in the start-up bundle.
-import { searchHref, searchRouteOf } from "../search/state";
+import { searchHref, searchRouteOf } from "../search/address";
 import { bindSearchSlash } from "./searchKey";
 import { noteUserSearch, releaseUserSearchUnless } from "../search/suggest/intent";
 import type { SuggestHandle, SuggestProps, SuggestState } from "../search/suggest/Suggest";

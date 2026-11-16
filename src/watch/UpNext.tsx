@@ -6,26 +6,30 @@
 // (the list) and the empty line goes away. Props are in SEAMS.md ("after group 3").
 import * as React from "react";
 import { resolveText, text } from "../ui/text";
+import { isQueueBlock } from "./QueueBlock";
 
 export interface WatchUpNextProps {
   /** The scene that plays (the list re-ranks for it). */
   readonly sceneId: string;
   /** `list` from the address (src/watch/address.ts parseWatchQuery(...).list; null when absent), the source the scene was opened from. */
   readonly list: string | null;
-  /** Opens another video in this page (the page replaces its history entry and the poster travels in location state). */
-  readonly onOpenScene: (sceneId: string, opts?: { readonly poster?: string | null }) => void;
   /** The list itself; absent today (the slot shows the app's empty line). */
   readonly children?: React.ReactNode;
 }
 
 export function WatchUpNext(props: WatchUpNextProps): React.ReactElement {
   const { sceneId, list, children } = props;
+  // SO-22 (piece 4): the Queue block (QueueBlock.tsx, put in `children` by the page's queue seam) is drawn BEFORE the heading "Up next"; the rest is the list.
+  const parts = children === undefined || children === null ? null : React.Children.toArray(children);
+  const queueBlock = parts === null ? [] : parts.filter(isQueueBlock);
+  const rest = parts === null ? null : parts.filter((c) => !isQueueBlock(c));
   return (
     <section className="ts-watch-upnext" aria-labelledby="ts-watch-upnext-title" data-testid="watch-upnext" data-scene={sceneId} data-list={list ?? undefined}>
+      {queueBlock}
       <h2 id="ts-watch-upnext-title" className="ts-watch-upnext__title">{resolveText(text("playerUpNext"))}</h2>
       <div className="ts-watch-upnext__body" data-testid="watch-upnext-body">
-        {children !== undefined && children !== null
-          ? children
+        {rest !== null
+          ? rest
           : <p className="ts-watch-upnext__empty" data-testid="watch-upnext-empty">{resolveText(text("playerUpNextNone"))}</p>}
       </div>
     </section>

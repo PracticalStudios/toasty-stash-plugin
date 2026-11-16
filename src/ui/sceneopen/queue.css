@@ -1,0 +1,3 @@
+/* SO-22 (piece 4): the Queue block of Up next sits above the heading "Up next"; the cards and the heading reuse the Up next classes
+   (watch.css), so only the gap under the block is new. Loaded with the screens stylesheet (every src/ui/**\/*.css that is not *.shell.css). */
+.ts-queue-block { margin: 0 0 var(--ts-space-4); min-width: 0; }

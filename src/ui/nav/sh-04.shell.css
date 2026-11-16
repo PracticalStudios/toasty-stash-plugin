@@ -30,7 +30,7 @@ body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-na
 /* strip, narrow form (class is-narrow, set by TopStrip.tsx when the field would get under 20 em): logo mark only; the search field becomes an icon button that opens the field across the strip */
 .ts-strip__find, .ts-strip .ts-search__back { display: none; }
 .ts-strip.is-narrow { grid-template-columns: max-content minmax(0, 1fr) max-content; gap: var(--ts-space-2); }
-.ts-strip.is-narrow .ts-logo__name { display: none; }
+.ts-strip.is-narrow .ts-logo__name, .ts-strip.is-compact .ts-logo__name { display: none; }
 .ts-strip.is-narrow .ts-strip__middle { display: flex; justify-content: flex-end; }
 .ts-strip.is-narrow .ts-strip__find { display: inline-flex; }
 .ts-strip.is-narrow .ts-search { display: none; }
@@ -63,6 +63,15 @@ body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-na
 .ts-strip.is-folded.is-searching .ts-search { display: block; width: min(100%, 30rem); transform-origin: right center; animation: ts-search-unfold var(--ts-dur-micro) var(--ts-ease-sheet) both; }
 @keyframes ts-search-unfold { from { opacity: 0; transform: scaleX(0.6); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ts-strip.is-folded.is-searching .ts-search { animation: none; } }
+
+/* C-N12: the build indicator's slot adds 0 px to the strip (no content size: container-type inline-size; -2px cancels the end group's gap). Everything else of it is in sh-05.build.css (loads with the indicator). */
+.ts-strip__status { flex: 1 1 0; min-width: 0; container-type: inline-size; }
+.ts-strip__end > .ts-strip__status { margin-inline-end: -2px; }
+/* the room (a decision of the page load, TopStrip.tsx buildRoom; never on Stash's own pages): while the first copy is not built the slot keeps 12.5rem beside the gear in every build state */
+.ts-strip.has-build-room .ts-strip__end > .ts-strip__status { min-width: 12.5rem; }
+.ts-strip.has-build-room.is-compact .ts-strip__end > .ts-strip__status { min-width: var(--ts-room, 12.5rem); }
+/* --ts-room: set by TopStrip.tsx useStripFit in the compact form only (the room shrinks to what the search field leaves); the ::after is the probe that reads the room in px (12.5rem is converted with the sheet, so the script cannot know it) */
+.ts-strip::after { content: ""; position: absolute; width: 12.5rem; visibility: hidden; pointer-events: none; }
 
 /* SH-INT: Stash's list pages stick the filter sidebar's toggle button 7 px below Stash's own bar (48.75 px, fixed in px), and on a phone-width
    window (below 576 px) Stash moves its bar to the bottom and sticks the button at 7 px from the top. With our strip on top (48 px, or 96 px at

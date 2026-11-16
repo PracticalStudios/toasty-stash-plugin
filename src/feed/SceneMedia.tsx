@@ -74,6 +74,8 @@ export function sceneMediaState(card: FeedPreviewCardState | null): SceneMediaPr
  *  `mediaAspect`; absent = 16:9) and how the picture fits (the prototype: cover). Pins are for the component gallery only. */
 export type SceneMediaViewProps = SceneMediaProps & {
   readonly aspect?: number | null;
+  /** The studio's id (the same post read): the name on the frame is then a link to Stash's studio page. */
+  readonly studioId?: string | null;
   /** Where the picture leads (a real link: a plain click calls onOpen, a middle or Ctrl click opens a new tab). Absent: a button. */
   readonly href?: string;
   readonly pins?: { readonly hit?: "hover" | "focus"; readonly mute?: "hover" | "focus" };
@@ -85,7 +87,7 @@ function assign<T>(ref: React.Ref<T> | undefined, value: T | null): void {
 }
 
 export function SceneMedia(props: SceneMediaViewProps): React.ReactElement {
-  const { state, posterUrl, studio, resolution, durationSec, progress, muted, soundBlocked, containerRef, onOpen, onToggleMute, aspect, href, pins } = props;
+  const { state, posterUrl, studio, resolution, durationSec, progress, muted, soundBlocked, containerRef, onOpen, onToggleMute, aspect, href, pins, studioId } = props;
   const box = React.useRef<HTMLDivElement | null>(null);
   // One stable callback per containerRef: React calls it with the node once (and with null when the card unmounts).
   const setBox = React.useCallback((el: HTMLDivElement | null) => { box.current = el; assign(containerRef, el); }, [containerRef]);
@@ -107,7 +109,7 @@ export function SceneMedia(props: SceneMediaViewProps): React.ReactElement {
       <span className="ts-feed-media__pic"><Picture src={posterUrl} alt="" shape="wide" /></span>
       <div ref={setBox} className="ts-feed-media__live" data-component="C-F18" />
       <Pressable className="ts-feed-media__hit" ariaLabel={text("feedPlay")} href={href} pin={pins?.hit} onPress={onOpen} />
-      {handedOff ? null : <StudioOverlay studio={studio} />}
+      {handedOff ? null : <StudioOverlay studio={studio} studioId={studioId} />}
       {handedOff ? null : <SpecsOverlay resolution={resolution} durationSec={durationSec} faded={live} />}
       {!handedOff && state === "playing" && progress !== null ? <PlayingStrip progress={progress} durationSec={durationSec} hidden={!live} /> : null}
       {!handedOff && ring ? <BufferingIndicator shown inline kind="buffering" /> : null}

@@ -43,6 +43,8 @@ export type ReelPageViewProps = ReelPageProps & {
   /** The panel's state this page keeps for itself while pages slide (decision 5f: the leaving page keeps the frame it had, the arriving one is
    *  drawn for the new room from its first frame): true = the room as it is with the panel open and pushing. */
   readonly roomOpen?: boolean;
+  /** R5-N5: the reel failed for good (no retry coming): no ring, the room shows `lateNode` at once. */
+  readonly dead?: boolean;
 };
 
 const HAVE_CURRENT_DATA = 2;
@@ -112,6 +114,7 @@ function Poster(props: { readonly src: string | null; readonly onShape: (shape: 
 
 export function ReelPage(props: ReelPageViewProps): React.ReactElement {
   const { page, posterUrl, fill, firstFrame, buffering, paused, attach, aspect, roomOpen, lateNode, onShapeShown } = props;
+  const dead = props.dead === true;
   const media = React.useRef<HTMLDivElement>(null);
   const attachRef = React.useRef(attach);
   attachRef.current = attach;
@@ -148,8 +151,12 @@ export function ReelPage(props: ReelPageViewProps): React.ReactElement {
   // No sound from a reel that is not shown (review fault i): while the frame is held back (no shape) the pool's element is kept MUTED (not paused: the
   // start stays smooth, the picture and the sound arrive together). The pool sets `muted` when it starts the reel; this re-mutes it on the element's own
   // events (loadstart, loadedmetadata, canplay, playing ... all come before audio is heard) and, when the frame shows, hands the sound back to the pool.
-  const holdRef = React.useRef(!known);
-  holdRef.current = !known;
+  // Y2: a file with no picture track (sound only) never gets a shape. Once the page has waited SHAPE_WAIT_MS (`late`) AND the pool reports the reel's first
+  // frame, the hold ends and the sound is handed back; a reel that has a picture has its shape long before that, so its sound never starts before its frame.
+  const [late, setLate] = React.useState(false);
+  const soundOnly = !known && late && firstFrame;
+  const holdRef = React.useRef(!known && !soundOnly);
+  holdRef.current = !known && !soundOnly;
   const heldRef = React.useRef(false);
   useElementReader(media, (el) => {
     if (el !== null && holdRef.current) { el.muted = true; heldRef.current = true; }
@@ -157,20 +164,26 @@ export function ReelPage(props: ReelPageViewProps): React.ReactElement {
   const shownRef = React.useRef(onShapeShown);
   shownRef.current = onShapeShown;
   React.useEffect(() => {
-    if (known && heldRef.current) {
+    if ((known || soundOnly) && heldRef.current) {
       heldRef.current = false;
       if (shownRef.current) shownRef.current();
     }
-  }, [known]);
+  }, [known, soundOnly]);
 
   // Z6: the page waited SHAPE_WAIT_MS for a shape and has none: the room shows the title (and a way forward: the column's Next, the keys, the wheel).
-  const [late, setLate] = React.useState(false);
-  const waiting = !known && buffering !== null;
+  // Y2: the wait starts when the settled page first has the ring (buffering set) and is NOT cancelled when the ring goes (the pool's first frame of a
+  // picture-less file), so the title stays while no shape is known, whatever `buffering` is. A page that never had the ring (a neighbour) never starts it.
+  const [waitStarted, setWaitStarted] = React.useState(false);
+  // A page that leaves before its ring is gone and no frame was reported (buffering null, no first frame) drops the wait, so the title never shows later.
+  if (!known && buffering !== null && !waitStarted) setWaitStarted(true);
+  else if (waitStarted && buffering === null && !firstFrame) setWaitStarted(false);
+  const waiting = !known && waitStarted;
   React.useEffect(() => {
     if (!waiting) { setLate(false); return undefined; }
     const id = window.setTimeout(() => setLate(true), SHAPE_WAIT_MS);
     return () => window.clearTimeout(id);
   }, [waiting]);
+  React.useEffect(() => { if (known) setWaitStarted(false); }, [known]);
   const cls = ["ts-reel-page__body", paused ? "is-paused" : ""].filter(Boolean).join(" ");
   const frameCls = ["ts-reel-frame", known ? "" : "is-unknown", fill ? "is-cover" : "", reshaping ? "is-reshape" : "", ready ? "is-ready" : ""].filter(Boolean).join(" ");
   const style = { ["--rl-pp" as string]: roomOpen ? "1" : "0" } as React.CSSProperties;
@@ -185,10 +198,10 @@ export function ReelPage(props: ReelPageViewProps): React.ReactElement {
         {known && buffering !== null ? <BufferingIndicator shown kind={buffering} /> : null}
         {props.children}
       </div>
-      {!known && buffering !== null ? (
+      {!known && (buffering !== null || late || dead) ? (
         <div className="ts-reel-room">
-          <BufferingIndicator shown kind={buffering} />
-          {late && lateNode !== undefined && lateNode !== null ? lateNode : null}
+          {buffering !== null ? <BufferingIndicator shown kind={buffering} /> : null}
+          {(late || dead) && lateNode !== undefined && lateNode !== null ? lateNode : null}
         </div>
       ) : null}
     </div>
@@ -223,18 +236,18 @@ export function ConnectedReelPage(props: ConnectedReelPageProps): React.ReactEle
   const settled = screen !== null && screen.settledPage === page;
 
   // The pool's word for this page and scene: first frame drawn, and the phase (buffering, failed).
-  const [seen, setSeen] = React.useState<{ scene: string | null; frame: boolean; phase: string }>({ scene: sceneId, frame: false, phase: "idle" });
-  const cur = seen.scene === sceneId ? seen : { scene: sceneId, frame: false, phase: "idle" };
+  const [seen, setSeen] = React.useState<{ scene: string | null; frame: boolean; phase: string; dead: boolean }>({ scene: sceneId, frame: false, phase: "idle", dead: false });
+  const cur = seen.scene === sceneId ? seen : { scene: sceneId, frame: false, phase: "idle", dead: false };
   React.useEffect(() => {
-    setSeen({ scene: sceneId, frame: false, phase: "idle" });
+    setSeen({ scene: sceneId, frame: false, phase: "idle", dead: false });
     return pool.subscribe((e: PlayerEvent) => {
       if (e.type !== "first_frame" && e.type !== "phase" && e.type !== "failed") return;
       if (e.page !== page || e.sceneId !== sceneId) return;
-      if (e.type === "first_frame") setSeen((s) => (s.frame ? s : { ...s, frame: true }));
+      if (e.type === "first_frame") setSeen((s) => (s.frame && !s.dead ? s : { ...s, frame: true, dead: false }));
       else if (e.type === "phase") {
         // A phase that means the element holds nothing yet starts the poster-only look again.
-        setSeen((s) => ({ ...s, phase: e.phase, frame: e.phase === "idle" || e.phase === "failed" ? false : s.frame }));
-      } else setSeen((s) => ({ ...s, phase: "failed", frame: false }));
+        setSeen((s) => ({ ...s, phase: e.phase, dead: e.phase === "failed" ? s.dead : false, frame: e.phase === "idle" || e.phase === "failed" ? false : s.frame }));
+      } else setSeen((s) => ({ ...s, phase: "failed", frame: false, dead: !e.retrying }));
     });
   }, [pool, page, sceneId]);
 
@@ -244,7 +257,10 @@ export function ConnectedReelPage(props: ConnectedReelPageProps): React.ReactEle
   const failed = cur.phase === "failed";
   // The ring shows on the settled page only: while the reel has no frame yet (loading, also after a failure: the
   // loading look, no failure text) or while the player buffers.
-  const buffering = !settled ? null : (!cur.frame || failed) ? "loading" : cur.phase === "buffering" ? "buffering" : null;
+  // R5-N5: a reel that failed for good (no retry coming) stops the ring and shows the existing wall look (the title and line, tap for info; the column's Next
+  // and the keys go on): no new design, no new words. A failure with a quiet retry coming keeps the loading look.
+  const dead = settled && failed && cur.dead;
+  const buffering = !settled || dead ? null : (!cur.frame || failed) ? "loading" : cur.phase === "buffering" ? "buffering" : null;
   return (
     <ReelPage
       key={sceneId ?? `empty-${page}`}
@@ -253,6 +269,7 @@ export function ConnectedReelPage(props: ConnectedReelPageProps): React.ReactEle
       fill={v.state.fillScreen}
       firstFrame={cur.frame && !failed}
       buffering={buffering}
+      dead={dead}
       paused={settled && screen !== null && screen.isPaused}
       attach={attach}
       aspect={aspectOfSize(file?.width, file?.height)}

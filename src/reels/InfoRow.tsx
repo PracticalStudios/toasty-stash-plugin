@@ -13,7 +13,7 @@ import type { PinnedState, ReelsInfoRowProps } from "../ui/props";
 import { Pressable, classes } from "../ui/Pressable";
 import { text } from "../ui/text";
 
-/** The row's props (ReelsInfoRowProps, src/ui/props.ts; `liked` and `onLike` are not read: Like is in the column) plus the fade and one
+/** The row's props (ReelsInfoRowProps, src/ui/props.ts; Like is in the column, not here) plus the fade and one
  *  gallery-and-tests pin. */
 export interface InfoRowFrameProps extends ReelsInfoRowProps {
   readonly pin?: { readonly control: "info" | "like"; readonly state: PinnedState };

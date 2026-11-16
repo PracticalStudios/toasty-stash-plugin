@@ -61,6 +61,7 @@ export const JOB_IDENTIFIERS = {
  *             PendingEntry; written once, only deleted. Key order is queue order.
  *  queueFail  6.7 (N4, ruling 1): `toasty.qf.<the entry key without "toasty.q.">` = { n, last_ms }; deleted with its entry.
  *  lastPing   1.1 names it as shared by all tabs (its value is defined in 1.5).
+ *  buildRoomOff  the shell's own key (BuildStatus.tsx writes, TopStrip.tsx reads): `toasty.buildroomoff.<server>` = "1" while the backend is unavailable or old (no room kept for the build text).
  *  copyDone / indexUpdate  D-02's own keys (index.ts): `toasty.copydone.<server>` = "1" (the first copy was complete, never cleared); `toasty.indexupd.<server>` = ms of the last finished update.
  *  tabMessage / lock / storeCopy  ST-01's own keys (tabs.ts channel fallback and lease, store.ts local copy).
  */
@@ -74,6 +75,7 @@ export const STORAGE_KEYS = {
   storeCopyPrefix: "toasty.st.",
   copyDonePrefix: "toasty.copydone.",
   indexUpdatePrefix: "toasty.indexupd.",
+  buildRoomOffPrefix: "toasty.buildroomoff.",
 } as const;
 
 /** The kind of the one batched passive edit (core/api.ts, the batching rule above PassiveEditData). */

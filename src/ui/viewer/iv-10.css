@@ -1,0 +1,175 @@
+/* IV-10: the image viewer's overlay (C-IV06 glass frame, C-IV07 head, C-IV08 chips and studio, C-IV09 details, facts, file info,
+   C-IV14 the static counter pill). Prefix ts-ivo. Looks: the app's image_overlay_glass.dart, image_overlay.dart,
+   image_overlay_identity.dart; layout and measures: prototype/components/gallery-viewer.css (the overlay part).
+   Every color is a token (src/core/tokens.css); the media tokens are the same in both looks, so the overlay reads the same
+   over a photo in Toasty and in Toasty Light. Text over the photo has NO box behind it: a shadow (the app's two-part media
+   shadow) and the glass dim, as the app draws it. Boxes (px) stay as the app's dp at any text size; text is in rem. */
+.ts-ivo {
+  --ivo-pane: 440px;
+  --ivo-lead: 72px;
+  --ivo-ring: color-mix(in srgb, var(--ts-media-ink) 22%, transparent);
+  --ivo-ring-soft: color-mix(in srgb, var(--ts-media-ink) 16%, transparent);
+  --ivo-rule: color-mix(in srgb, var(--ts-media-ink) 20%, transparent);
+  --ivo-shadow: var(--ts-media-shadow), 0 1px 8px color-mix(in srgb, var(--ts-media-bg) 55%, transparent);
+  --ivo-dim-a: color-mix(in srgb, var(--ts-media-bg) 70%, transparent);
+  --ivo-dim-b: color-mix(in srgb, var(--ts-media-bg) 62%, transparent);
+  --ivo-pane-a: color-mix(in srgb, var(--ts-media-bg) 58%, transparent);
+  --ivo-pane-b: color-mix(in srgb, var(--ts-media-bg) 70%, transparent);
+  --ivo-pane-0: color-mix(in srgb, var(--ts-media-bg) 0%, transparent);
+  --ivo-pane-stop: 12%;                                    /* where the side pane's dim reaches 0x94: the app has 30 %; 12 % puts the full dim under every text pixel (contrast over a white photo, owner ruling) */
+  --ivo-muted: var(--ts-media-ink);   /* muted text: the app's 74 % of the ink is 4.1:1 on the full side dim over a white photo, so the ink itself (smaller, bolder type keeps the rank) */
+  --ivo-link: color-mix(in srgb, var(--ts-media-accent) 8%, var(--ts-media-ink));
+  --ivo-star: color-mix(in srgb, var(--ts-media-accent) 75%, var(--ts-media-ink));
+  --ivo-pill-h: calc(0.75rem * 1.2 + 10px);               /* the counter pill: 12 px text * 1.2 + 5 + 5 (viewer_counter.dart:164-169) */
+  --iv-zone: calc(var(--ivo-pill-h) + 24px);              /* the counter's zone: its height + the 24 px above the bottom */
+  position: absolute; inset: 0; z-index: 5; color: var(--ts-media-ink); font: var(--ts-body-md); text-shadow: var(--ivo-shadow);
+  outline: none; overflow: hidden;
+}
+.ts-ivo:not(.has-counter) { --iv-zone: 0px; }
+.ts-ivo.is-leaving { pointer-events: none; }
+:where(.ts-ivo) button { font: inherit; color: inherit; text-shadow: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: start; }
+:where(.ts-ivo) button:disabled { cursor: default; opacity: var(--ts-disabled-opacity, 0.5); }
+
+/* ---- the dim (C-IV06): a frost under a top-to-bottom tint; from 840 px a sideways dim laid over the photo's end edge ---- */
+.ts-ivo__dim {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 320ms var(--ts-ease-sheet);
+  background: linear-gradient(to bottom, var(--ivo-dim-a), var(--ivo-dim-b));
+  -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
+}
+.ts-ivo.is-in .ts-ivo__dim { opacity: 1; }
+.ts-ivo.is-out .ts-ivo__dim, .ts-ivo.is-out .ts-ivo__sheet { transition-duration: 240ms; }
+.ts-ivo.is-side .ts-ivo__dim {
+  inset-inline-start: auto; width: var(--ivo-pane); -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(to right, var(--ivo-pane-0) 0, var(--ivo-pane-a) var(--ivo-pane-stop), var(--ivo-pane-b) 100%);   /* the app: clear, 0x94 at 30 %, 0xB3 at the end */
+}
+[dir="rtl"] .ts-ivo.is-side .ts-ivo__dim, .ts-ivo.is-side .ts-ivo__dim:dir(rtl) {
+  background: linear-gradient(to left, var(--ivo-pane-0) 0, var(--ivo-pane-a) var(--ivo-pane-stop), var(--ivo-pane-b) 100%);
+}
+
+/* ---- the scrolling text ---- */
+.ts-ivo__sheet {
+  position: absolute; inset-inline: 0; inset-block-end: 0; inset-block-start: 64px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
+  display: flex; justify-content: center; align-items: flex-start; opacity: 0; transform: translateY(24px);
+  transition: opacity 320ms var(--ts-ease-sheet), transform 320ms var(--ts-ease-sheet);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--ts-media-bg)16px, var(--ts-media-bg)calc(100% - var(--iv-zone) - 24px), transparent calc(100% - var(--iv-zone)));
+  mask-image: linear-gradient(to bottom, transparent 0, var(--ts-media-bg)16px, var(--ts-media-bg)calc(100% - var(--iv-zone) - 24px), transparent calc(100% - var(--iv-zone)));
+}
+.ts-ivo:not(.has-counter) .ts-ivo__sheet, .ts-ivo.is-side .ts-ivo__sheet {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--ts-media-bg)16px, var(--ts-media-bg)calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, var(--ts-media-bg)16px, var(--ts-media-bg)calc(100% - 24px), transparent 100%);
+}
+.ts-ivo.is-in .ts-ivo__sheet { opacity: 1; transform: none; }
+.ts-ivo.is-side .ts-ivo__sheet { inset-inline-start: auto; width: var(--ivo-pane); justify-content: flex-start; }
+.ts-ivo__content {
+  flex: none; width: min(640px, 100%); min-width: 0; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+  padding: 24px 24px calc(var(--iv-zone) + 24px + 8px);                           /* end padding = the zone + 24 + 8 (image_viewer_actions.dart:39-43) */
+}
+.ts-ivo.is-side .ts-ivo__content { width: 100%; padding: 24px 16px 32px var(--ivo-lead); }
+[dir="rtl"] .ts-ivo.is-side .ts-ivo__content, .ts-ivo.is-side .ts-ivo__content:dir(rtl) { padding: 24px var(--ivo-lead) 32px 16px; }
+
+/* ---- the pinned round buttons (close at the start, grid at the end) ---- */
+.ts-ivo__pin {
+  position: absolute; z-index: 7; top: 16px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--ts-media-pill); color: var(--ts-media-ink); box-shadow: 0 0 0 1px var(--ivo-ring);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 320ms var(--ts-ease-sheet), background var(--ts-dur-micro);
+  text-shadow: none;
+}
+.ts-ivo.is-in .ts-ivo__pin { opacity: 1; }
+.ts-ivo__pin.is-close { inset-inline-start: 16px; }
+.ts-ivo__pin.is-grid { inset-inline-end: 16px; }
+@media (hover: hover) { .ts-ivo__pin:hover { background: var(--ts-media-pill-hover); } }
+.ts-ivo__pin .ts-icon { width: 24px; height: 24px; }
+.ts-ivo .ts-icon--iv-grid { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 3v8h8V3H3zm6 6H5V5h4v4zm-6 4v8h8v-8H3zm6 6H5v-4h4v4zm4-16v8h8V3h-8zm6 6h-4V5h4v4zm-6 4v8h8v-8h-8zm6 6h-4v-4h4v4z'/%3E%3C/svg%3E"); }
+.ts-ivo .ts-icon--iv-drop { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8zm0 18c-3.35 0-6-2.57-6-6.2 0-2.34 1.95-5.44 6-9.14 4.05 3.7 6 6.79 6 9.14 0 3.63-2.65 6.2-6 6.2z'/%3E%3C/svg%3E"); }
+
+/* ---- the head (C-IV07) ---- */
+.ts-ivo__title { margin: 0; font: var(--ts-headline-sm); font-weight: var(--ts-weight-bold, 700); line-height: 1.2; overflow-wrap: anywhere; }
+.ts-ivo.is-side .ts-ivo__title { font: var(--ts-title-lg); font-weight: var(--ts-weight-bold, 700); line-height: 1.2; }
+/* GAP-A: the title is a link to Stash's image page: the title's own look at rest (the app's title is plain), underlined on hover (the kit's text links), the kit's focus ring */
+.ts-ivo__title-link { color: inherit; font: inherit; text-decoration: none; border-radius: var(--ts-radius-sm); }
+.ts-ivo__title-link:hover { color: inherit; text-decoration: underline; }
+.ts-ivo__date { margin: var(--ts-space-2) 0 0; font: var(--ts-body-md); font-weight: 600; }
+.ts-ivo__row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--ts-space-3); margin-top: var(--ts-space-1); }
+.ts-ivo__row .ts-stars { margin-inline-start: -12px; color: var(--ivo-muted); }                /* the 48 px targets pad the 24 px glyph: the first glyph lines up with the text above */
+.ts-ivo__row .ts-stars--input .ts-stars__star .ts-icon { width: 24px; height: 24px; }
+.ts-ivo__row .ts-stars__star.is-on { color: var(--ivo-star); }
+.ts-ivo__row .ts-stars__star .ts-icon { filter: drop-shadow(0 0 1.7px var(--ts-media-bg)); }
+.ts-ivo__row .ts-stars--input .ts-stars__star:hover { background: var(--ts-media-hover-layer); }
+.ts-ivo__paused { margin: var(--ts-space-1) 0 0; font: var(--ts-body-sm); color: var(--ivo-muted); }
+.ts-ivo__slot { margin-top: var(--ts-space-2); }
+/* the O pill: one split pill (the drop and the count, then a "more" part); glass, 34 px tall with 48 px targets around it */
+.ts-ivo__o { position: relative; display: inline-flex; align-items: stretch; flex: none; height: 34px; border-radius: var(--ts-radius-pill); background: var(--ts-media-disc); box-shadow: 0 0 0 1px var(--ivo-ring); }
+.ts-ivo__o button { position: relative; display: inline-flex; align-items: center; }
+.ts-ivo__o button::before { content: ""; position: absolute; inset-inline: 0; inset-block: -7px; }
+.ts-ivo__o-add { gap: 6px; padding-inline: 12px 8px !important; border-start-start-radius: 17px; border-end-start-radius: 17px; font: var(--ts-label-lg); font-weight: 500; }
+.ts-ivo__o-add .ts-icon { width: 18px; height: 18px; color: var(--ivo-muted); }
+.ts-ivo__o-more { width: 30px; justify-content: center; border-inline-start: 1px solid var(--ivo-ring-soft) !important; border-start-end-radius: 17px; border-end-end-radius: 17px; }
+.ts-ivo__o-more .ts-icon { width: 18px; height: 18px; }
+@media (hover: hover) { .ts-ivo__o button:hover:not(:disabled) { background: var(--ts-media-pill-hover); } }
+.ts-ivo__o button:focus-visible { outline-offset: -2px; }
+
+/* ---- sections, chips and the studio (C-IV08) ---- */
+.ts-ivo__sec { margin-top: var(--ts-space-4); display: grid; min-width: 0; }
+.ts-ivo__label { margin: 0; font: var(--ts-label-md); font-weight: 600; letter-spacing: 0.4px; color: var(--ivo-muted); }
+.ts-ivo__chips { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); margin-top: var(--ts-space-1); min-width: 0; }
+.ts-ivo__chip {
+  position: relative; display: inline-flex; align-items: center; min-height: 34px; max-width: 100%; box-sizing: border-box; border-radius: var(--ts-radius-pill);
+  background: var(--ts-media-disc); box-shadow: 0 0 0 1px var(--ivo-ring); min-width: 0;
+}
+.ts-ivo__chip-main { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border-radius: var(--ts-radius-pill); min-width: 0; font: var(--ts-label-lg); font-weight: 500; position: relative; }
+a.ts-ivo__chip-main, a.ts-ivo__studio { color: inherit; text-decoration: none; }   /* GAP-A: the chips and the studio line are real links now: the look of the buttons they were */
+.ts-ivo__chip-main::before { content: ""; position: absolute; inset-inline: 0; inset-block: -7px; }
+.ts-ivo__chip.has-x .ts-ivo__chip-main { padding-inline-end: 4px; }
+.ts-ivo__chip.has-portrait .ts-ivo__chip-main { padding-inline-start: 4px; }
+.ts-ivo__chip-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-ivo__chip .ts-icon { width: 18px; height: 18px; color: var(--ivo-muted); flex: none; }
+.ts-ivo__portrait { width: 24px; height: 24px; border-radius: 50%; flex: none; background: var(--ts-skeleton); overflow: hidden; display: block; }
+.ts-ivo__portrait img { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.ts-ivo__chip-x { position: relative; display: inline-grid !important; place-items: center; width: 24px; height: 24px; margin-inline-end: 6px; border-radius: 50%; opacity: 0; transition: opacity var(--ts-dur-micro); flex: none; }
+.ts-ivo__chip-x::before { content: ""; position: absolute; inset: -12px -6px; }
+.ts-ivo__chip-x .ts-icon { width: 14px; height: 14px; color: var(--ts-media-ink); }
+.ts-ivo__chip:hover .ts-ivo__chip-x, .ts-ivo__chip:focus-within .ts-ivo__chip-x { opacity: 1; }
+.ts-ivo__chip-x:hover { background: var(--ivo-ring); }
+@media (hover: hover) { .ts-ivo__chip-main:hover { background: var(--ts-media-hover-layer); } }
+@media (hover: none) { .ts-ivo__chip-x { opacity: 1; } }
+.ts-ivo__studio-row { display: grid; min-width: 0; }
+.ts-ivo__studio { display: inline-flex !important; align-items: center; gap: var(--ts-space-2); min-height: 34px; max-width: 100%; margin-top: var(--ts-space-2); border-radius: var(--ts-radius-sm); font: var(--ts-body-md); font-weight: 500; position: relative; justify-self: start; }
+.ts-ivo__studio::before { content: ""; position: absolute; inset-inline: 0; inset-block: -7px; }
+.ts-ivo__logo { width: 24px; height: 24px; flex: none; display: grid; place-items: center; }
+.ts-ivo__logo .ts-icon { width: 18px; height: 18px; color: var(--ivo-muted); }
+.ts-ivo__logo.has-img { border-radius: 4px; background: var(--ts-media-ink); overflow: hidden; }
+.ts-ivo__logo img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.ts-ivo__studio .ts-ivo__chip-name { min-width: 0; }
+
+/* ---- details text and its window, facts (C-IV09) ---- */
+.ts-ivo__about { margin-top: var(--ts-space-1); font: var(--ts-body-lg); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; width: 100%; border-radius: var(--ts-radius-sm); }
+.ts-ivo__about-text { display: block; }
+.ts-ivo__window-text { margin: 0; max-height: 50vh; overflow-y: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--ts-body-md); color: var(--ts-text); text-shadow: none; }
+.ts-ivo__facts { display: flex; flex-wrap: wrap; gap: var(--ts-space-3) var(--ts-space-5); margin: var(--ts-space-2) 0 0; padding: 0; min-width: 0; }
+.ts-ivo__fact { display: flex; flex-direction: column; justify-content: center; min-height: 48px; min-width: 0; max-width: 100%; margin: 0; }
+.ts-ivo__fact dt { font: var(--ts-label-sm); letter-spacing: 0.3px; color: var(--ivo-muted); margin: 0 0 2px; }
+.ts-ivo__fact dd { margin: 0; font: var(--ts-body-md); font-weight: 600; overflow-wrap: anywhere; }
+.ts-ivo__fact.is-link dd button { color: var(--ivo-link); font-weight: 600; overflow-wrap: anywhere; position: relative; }
+.ts-ivo__fact.is-link dd button::before { content: ""; position: absolute; inset-inline: 0; inset-block: -14px; }
+@media (hover: hover) { .ts-ivo__fact.is-link dd button:hover { text-decoration: underline; } }
+
+/* ---- file info: one line that opens (340 ms) to every file fact, closes in 200 ms ---- */
+.ts-ivo__fileinfo { margin-top: var(--ts-space-3); min-width: 0; }
+.ts-ivo__fi-toggle { display: inline-flex !important; align-items: center; gap: var(--ts-space-1); min-height: 34px; max-width: 100%; border-radius: var(--ts-radius-sm); font: var(--ts-body-md); font-weight: 600; color: var(--ivo-muted); position: relative; }
+.ts-ivo__fi-toggle::before { content: ""; position: absolute; inset-inline: 0; inset-block: -7px; }
+.ts-ivo__fi-toggle .ts-icon { width: 20px; height: 20px; flex: none; transition: transform 200ms var(--ts-ease-emphasized); }
+.ts-ivo__fileinfo.is-open .ts-ivo__fi-toggle .ts-icon { transform: rotate(180deg); transition-duration: 340ms; }
+.ts-ivo__fi-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 200ms var(--ts-ease-emphasized), visibility 0s linear 200ms; }
+.ts-ivo__fileinfo.is-open .ts-ivo__fi-body { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 340ms var(--ts-ease-emphasized), visibility 0s; }
+.ts-ivo__fi-body > div { overflow: hidden; min-height: 0; }
+
+/* ---- the counter pill (C-IV14, static): "n / total", centred beside the pane ---- */
+.ts-ivc { position: absolute; z-index: 6; inset-inline: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; transition: opacity var(--ts-dur-state) var(--ts-ease-sheet), visibility 0s linear 0s; color: var(--ts-media-ink); }
+.ts-ivc.is-side-open { inset-inline-end: var(--ivo-pane, 440px); }
+.ts-ivc.is-hidden { opacity: 0; visibility: hidden; transition: opacity var(--ts-dur-state) var(--ts-ease-sheet), visibility 0s linear var(--ts-dur-state); }
+.ts-ivc__pill { box-sizing: border-box; height: calc(0.75rem * 1.2 + 10px); padding: 5px 10px; border-radius: var(--ts-radius-pill); background: var(--ts-media-pill); font-size: 0.75rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--ts-font); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ts-ivo__dim, .ts-ivo__sheet, .ts-ivo__pin, .ts-ivo__fi-body, .ts-ivo__fi-toggle .ts-icon, .ts-ivc, .ts-ivc.is-hidden { transition: none !important; }
+  .ts-ivo__sheet { transform: none; }
+}

@@ -8,8 +8,11 @@
  * the relative path is resolved against `baseHref` (default document.baseURI) and the result is path + query + hash.
  */
 import type { FindFilterType, SceneFilterType } from "../core/contract";
-import { TOASTY_ROUTES } from "../shell/routeTable";
+import { SEARCH_MIN_CHARS, searchHref, searchRouteOf, underBase } from "./address";
 import type { SearchEntity, SearchEntityKind, SearchRoute } from "./api";
+
+// The address rules (searchRouteOf, searchHref) and the minimum live in ./address (the start-up script needs only those; see there).
+export { SEARCH_MIN_CHARS, searchHref, searchRouteOf };
 
 // =====================================================================================================================
 // Constants
@@ -18,8 +21,6 @@ import type { SearchEntity, SearchEntityKind, SearchRoute } from "./api";
 /** Cards per results page: the app's page size (APP_DEFAULTS.pageSize = 24; kept as a literal here so this file stays a leaf;
  *  a test compares it with APP_DEFAULTS). */
 export const SEARCH_PAGE_SIZE = 24;
-/** Fewest characters (after trimming) that run a search: Settings > Advanced default, settings_catalog_app.dart:294. */
-export const SEARCH_MIN_CHARS = 2;
 /** The first page has been loading this long: the stalled line (search_state.dart:42, 4 s). */
 export const SEARCH_STALL_MS = 4000;
 /** Names read per kind for the name-to-scenes pick (search_state.dart searchGroupSize = 8). */
@@ -39,40 +40,6 @@ const LIST_PATH: Readonly<Record<SearchLinkKind, string>> = {
 // =====================================================================================================================
 // The address (G-SHELL-027, B16)
 // =====================================================================================================================
-
-function baseOf(baseHref?: string): string {
-  if (baseHref !== undefined) return baseHref;
-  return typeof document !== "undefined" && document.baseURI ? document.baseURI : "http://localhost/";
-}
-
-function underBase(relative: string, baseHref?: string): string {
-  const u = new URL(relative, baseOf(baseHref));
-  return u.pathname + u.search + u.hash;
-}
-
-/** Reads the query string of an address. Takes `location.search` ("?q=a%20b"), a bare query ("q=a"), or a whole href. Trimmed;
- *  a missing or unreadable `q` is "". */
-export function searchRouteOf(search: string): SearchRoute {
-  let s = search;
-  const hash = s.indexOf("#");
-  if (hash >= 0) s = s.slice(0, hash);
-  const mark = s.indexOf("?");
-  if (mark >= 0) s = s.slice(mark + 1);
-  let q = "";
-  try {
-    q = new URLSearchParams(s).get("q") ?? "";
-  } catch {
-    q = "";
-  }
-  return { q: q.trim() };
-}
-
-/** The page's address for a route: `<base>plugins/toasty/search` with `?q=<encodeURIComponent(q)>` when q is not empty. */
-export function searchHref(route: SearchRoute, baseHref?: string): string {
-  const q = route.q.trim();
-  const path = TOASTY_ROUTES.search.path.replace(/^\//, "");
-  return underBase(path + (q === "" ? "" : "?q=" + encodeURIComponent(q)), baseHref);
-}
 
 /** Stash's own list page of a kind with the words filled in (`?q=`, the way its list pages read them):
  *  `<base>performers?q=...`; markers: `<base>scenes/markers?q=...`. An empty q gives the list without a query. */

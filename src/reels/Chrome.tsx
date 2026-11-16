@@ -25,7 +25,7 @@ export interface ReelsChromeFrameProps extends ReelsChromeProps {
   readonly idle?: boolean;
   /** The title block (RL-08, C-R15): the screen draws it in each frame; only the gallery's specimens pass it here. */
   readonly info?: React.ReactNode;
-  /** The scrub bar (RL-08, C-R18): inside the fade layer, under the info row. */
+  /** The scrub bar (RL-08, C-R18): gallery specimens only: the screen draws the scrub bar itself (index.tsx, ScrubBar.tsx). */
   readonly scrub?: React.ReactNode;
   /** The Close button of the full-screen pager (C-W05, another piece): drawn at the top row's end when `pager` is true. */
   readonly closeSlot?: React.ReactNode;

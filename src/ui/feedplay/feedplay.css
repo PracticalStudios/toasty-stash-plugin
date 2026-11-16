@@ -103,3 +103,7 @@
 .ts-feedplay__chapter.is-current .ts-feedplay__chapter-title { color: var(--ts-accent); font-weight: 600; }
 .ts-feedplay__chapter.is-current .ts-feedplay__chapter-time { color: var(--ts-accent); }
 @media (hover: hover) { .ts-feedplay__chapter:hover { background: var(--ts-hover-layer); } }
+/* the studio name in the pager's title block is a link (src/home/StudioLink.tsx): it takes the pointer only while the chrome shows */
+.ts-feedplay__sub .ts-studio-link { pointer-events: none; }
+.ts-feedplay__chrome.is-always .ts-feedplay__sub .ts-studio-link, .ts-feedplay__chrome.is-follow:focus-within .ts-feedplay__sub .ts-studio-link,
+.ts-wc.is-shown ~ .ts-feedplay__chrome.is-follow .ts-feedplay__sub .ts-studio-link { pointer-events: auto; }

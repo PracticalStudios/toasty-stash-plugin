@@ -10,22 +10,27 @@ import type { OverlayHistory } from "../shell/api";
 import { text } from "../ui/text";
 import { WatchDescription, WatchDescriptionContext } from "./Description";
 import type { WatchDescriptionProps } from "./Description";
+import { useLeaveAfterClose } from "./leaveAfterClose";
 
 export interface WatchDetailsPanelProps extends Omit<WatchDescriptionProps, "panel"> {
   readonly open: boolean;
   readonly onDismiss: () => void;
+  /** R2-3: the close used when a link leaves the page: the same as `onDismiss` but it must NOT resume a video the panel paused. Absent: `onDismiss`. */
+  readonly onLeaveDismiss?: () => void;
   readonly overlays?: OverlayHistory;
 }
 
 export function WatchDetailsPanel(props: WatchDetailsPanelProps): React.ReactElement | null {
-  const { open, onDismiss, overlays, detail, hrefOf, onOpen, onSeek } = props;
+  const { open, onDismiss, onLeaveDismiss, overlays, detail, hrefOf, onOpen, onSeek } = props;
   // The page grew to two columns (or theater) while the panel was open: the box is on the page now, so the panel goes (and the video plays again).
   const inPage = React.useContext(WatchDescriptionContext);
   const shown = open && !inPage;
   React.useEffect(() => { if (open && inPage) onDismiss(); }, [open, inPage, onDismiss]);
+  // A tag / gallery / group link leaves the page the way the viewer's linkOut does: the panel closes, its history entry is gone, then the page is pushed
+  const leave = useLeaveAfterClose(open, overlays, onLeaveDismiss ?? onDismiss);
   return (
     <Sheet open={shown} tall title={text("playerSceneDetails")} onDismiss={onDismiss} overlays={overlays}>
-      <WatchDescription panel detail={detail} hrefOf={hrefOf} onOpen={onOpen} onSeek={(sec) => { onSeek(sec); onDismiss(); }} />
+      <WatchDescription panel detail={detail} hrefOf={hrefOf} onOpen={(k, id) => leave(() => onOpen(k, id))} onSeek={(sec) => { onSeek(sec); onDismiss(); }} />
     </Sheet>
   );
 }

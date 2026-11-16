@@ -26,13 +26,22 @@
  *  P6  Each prepare first loads the scene with a 15 s limit (R-147); a load over 15 s gives up (logged, R-148).
  *  P7  Read-ahead (R-153, R-154; X-106): the settled reel loads with preload "auto"; a held neighbour loads with "auto"
  *      until it can play through, then is held with "metadata" (the browser stops reading ahead where it supports it).
- *  P8  Converted streams cost the server CPU: a live transcode is loaded only for the settled page, the page the swipe
- *      heads to and the next page in the swipe direction; any other slot holding one is emptied (P2). Never requested
- *      for a pre-cache step two away (P5) or with preload Off beyond the current reel.
- *  P9  Streams are tried in PL-01's order (decision G-2): on a media error of the source in use, the next one is loaded at
- *      the scene position reached (a transcode by restart with a start time, A-13b). All tried: the slot fails; the
- *      settled slot gets the quiet retry (D150, R-158, R-159), which reopens from the first stream at the last position
- *      (R-160). A swipe back (play) to a failed reel reopens it at once (R-160). Retry count resets when playing (R-161).
+ *  P8  Converted streams cost the server CPU (STREAMS-SPEC S-30, S-31, S-20, S-23; E7): a live transcode is loaded ONLY
+ *      for the settled page, never for the page a swipe heads to or a neighbour; any other slot holding one is emptied
+ *      (P2), and settling on a new reel empties the previous reel's converted stream first. At most one converted request
+ *      is open in the pool: a converted load first empties every other slot that holds one. Never requested for a
+ *      pre-cache step (P5) or with preload Off beyond the current reel.
+ *  P9  Streams are tried in PL-01's order (decision G-2; S-05 to S-09): on a media error of the source in use, the next
+ *      one NOT DEAD is loaded at the scene position reached (a transcode by restart with a start time, A-13b); the index
+ *      only moves forward and each source is asked at most once per walk. What moves on: code 3, code 4 on a converted
+ *      stream, code 4 on the Direct stream only when a one-byte probe got media bytes, audio only at `loadedmetadata`.
+ *      What does not: code 1 or 2, a 404 on the Direct stream (the probe got no bytes). A failed converted stream is dead
+ *      for the visit with the others of its format (Stage's killStream) and is never asked again by a timer. The
+ *      settled slot gets the quiet retry (D150, R-158, R-159) for the DIRECT stream only (5 / 15 / 30 / 60 s, at most
+ *      10); it never clears dead sources. A swipe back to a failed reel (a new settle) retries the Direct stream once,
+ *      or, when the reel has no Direct stream, walks its converted sources once more (R-160). Retry count resets when
+ *      playing (R-161). The loop guards of S-08 apply: a 3rd `loadstart` for one load, more than 2 resource entries for
+ *      one converted address (6 for the Direct stream) before media data, a 2nd error for one load.
  *  P10 Positions and lengths are on the scene's clock: element time + the transcode's start offset; the length is
  *      always PlayableScene.durationSec (A-13b; api.ts rules).
  *  P11 Loop (R-163): repeat-one by default. A byte-range source loops natively; a transcode never uses the native loop
@@ -58,7 +67,12 @@ import type {
 } from "./api";
 import { sourceAt } from "./streams";
 import {
-  HAVE_CURRENT_DATA, HAVE_FUTURE_DATA, MEDIA_ERR_ABORTED, MEDIA_ERR_DECODE, MEDIA_ERR_SRC_NOT_SUPPORTED, PooledVideo, bufferedAheadSec, isBuffered,
+  CONVERTED_REQUESTS_BEFORE_DATA, CONVERTED_REQUESTS_PER_LOAD, SEEK_DEBOUNCE_MS, convertedPassEndedAtEnd, convertedPlaceSec, createPlayedWitness, isConvertedChoice, lengthUnknown, createSeekDebounce, inSeekableBuffer, loadLimitMs, playedArrivedSec,
+} from "./converted";
+import type { PlayedWitness, SeekDebounce } from "./converted";
+import {
+  HAVE_CURRENT_DATA, HAVE_FUTURE_DATA, MEDIA_ERR_ABORTED, MEDIA_ERR_DECODE, MEDIA_ERR_NETWORK, MEDIA_ERR_SRC_NOT_SUPPORTED, PooledVideo,
+  bufferedAheadSec,
 } from "./element";
 import type { MediaSignal } from "./element";
 
@@ -73,11 +87,18 @@ export const PREPARE_WAIT_MS = 20_000;
 /** Position events while playing: about 4 a second (api.ts PlayerEvent "position"). */
 export const POSITION_INTERVAL_MS = 240;
 /** One transcode restart per this many ms while seeking (add-on PlayerPool.ts RELOAD_DEBOUNCE_MS). */
-export const RESTART_DEBOUNCE_MS = 200;
+export const RESTART_DEBOUNCE_MS = SEEK_DEBOUNCE_MS; // the stage's rule, shared (src/player/converted.ts)
 /** Scenes kept loaded for pre-cache steps and swipes back. */
 export const SCENE_CACHE_SIZE = 6;
 /** Seconds buffered ahead after which a held neighbour is switched to preload "metadata". */
 export const HELD_AHEAD_SEC = 4;
+/** How long the one-byte probe of the Direct stream may take (the watch stage's WATCH_PROBE_LIMIT_MS). */
+export const PROBE_LIMIT_MS = 10_000;
+/** Resource entries for one address before media data that count as a loop (S-08): converted, Direct. */
+export const LOOP_LIMIT_CONVERTED = CONVERTED_REQUESTS_BEFORE_DATA;
+/** R2-F2 / P2-N1: resource entries for one converted address let through in a whole load (after media data too); the 4th seen stops the load, but it is already out: at most 4 requests per load. */
+export const CAP_CONVERTED_PER_LOAD = CONVERTED_REQUESTS_PER_LOAD;
+export const LOOP_LIMIT_DIRECT = 6;
 /** FS-133: never more preview elements than three. */
 export const PREVIEW_MAX_ELEMENTS = 3;
 
@@ -165,14 +186,42 @@ interface Slot {
   loadAbort: AbortController | null;
   lastPositionAt: number;
   lastPositionSec: number;
-  restartTimer: number | null;
-  restartTarget: number | null;
+  /** The seek debounce of this slot (the stage's rule, shared: createSeekDebounce) and its timer. */
+  seekDeb: SeekDebounce | null;
+  seekTimer: number | null;
+  /** The load limit's timer (R2-F1): no media data when it fires = the attempt failed. */
+  loadTimer: number | null;
+  /** R4-N2: the load limit's callback and its remaining time while the tab is hidden (no limit runs while the document is hidden, as on the stage). */
+  loadFire: (() => void) | null;
+  loadLeft: number;
+  loadSince: number;
+  /** Media data of the current load arrived; a converted load's request watch then uses `watchAfter`. */
+  watchData: boolean;
+  watchAfter: number;
   /** The quiet retry is scheduled for this slot. */
   retrying: boolean;
   /** The loaded source has played (a parked reel is set again with preload "metadata", P7). */
   played: boolean;
-  /** Indexes of streams that failed with a decode or unsupported-source error for this scene (P9). */
-  badStreams: Set<number>;
+  /** R4-F1: what the current converted pass actually played (timeupdate / seeking only; never the state at `ended`). */
+  witness: PlayedWitness;
+  /** Indexes of streams that failed in this visit of the scene (P9): a failed converted stream is dead with the others
+   *  of its format, the Direct stream is dead only for the walk it failed in. Cleared on a new scene, and by a walk that
+   *  an explicit return to a reel without a Direct stream starts. */
+  dead: Set<number>;
+  /** The pool's settle serial (`settleSerial`) for which a walk of this slot was started: a failed settled reel whose
+   *  serial differs was swiped away from and back, so its return is an explicit retry (P9). */
+  walkedFor: number;
+  /** `PooledVideo.token` whose error was handled (a 2nd error for one load is the browser looping, S-08). */
+  errorToken: number;
+  /** Counts `loadStream` calls on this slot: a scene read that finds it changed knows another path already loaded a source. */
+  loadSeq: number;
+  /** `loadstart` events of the current load (a third one is a loop, S-08). */
+  loadStarts: number;
+  /** Counts resource entries for the loaded address until media data arrives (S-08). */
+  loopWatch: PerformanceObserver | null;
+  /** Ends the running one-byte probe of the Direct stream. */
+  probeEnd: (() => void) | null;
+  onLoadStart: (() => void) | null;
 }
 
 export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOptions): ReelsPlayerPool {
@@ -199,13 +248,16 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
   })();
   let disposed = false;
   let elementsMade = 0;
+  /** Bumped each time a page becomes the settled one (prepareSettled or play on a new page): a failed reel is retried
+   *  by an explicit return only once per settle (P9). */
+  let settleSerial = 0;
 
   const slots: Slot[] = [0, 1, 2].map((index) => ({
     index, video: null, page: null, sceneId: null, scene: null, gen: 0, streamIdx: -1, offsetSec: 0, token: -1,
     ready: false, firstFrameSent: false, failed: false, phase: "idle" as PlayerPhase, repeat: initial.repeatOne, speed: 1,
     wantPlay: false, pendingStartSec: 0, opening: null, readyWaiters: [], loadAbort: null, lastPositionAt: 0,
-    lastPositionSec: 0, restartTimer: null, restartTarget: null, retrying: false, played: false,
-    badStreams: new Set<number>(),
+    lastPositionSec: 0, seekDeb: null, seekTimer: null, loadTimer: null, loadFire: null, loadLeft: 0, loadSince: 0, watchData: false, watchAfter: Infinity, retrying: false, played: false, witness: createPlayedWitness(),
+    dead: new Set<number>(), walkedFor: -1, errorToken: -1, loadSeq: 0, loadStarts: 0, loopWatch: null, probeEnd: null, onLoadStart: null,
   }));
 
   function emit(e: PlayerEvent): void {
@@ -237,12 +289,216 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     const v = new PooledVideo(deps.createVideo(), "reels-" + s.index, (sig, tok) => onSignal(s, sig, tok));
     s.video = v;
     v.el.setAttribute("data-slot", String(s.index));
+    // S-08: a third `loadstart` for one load is the browser requesting the source again and again (PooledVideo does not
+    // deliver this event; the pool listens itself, once per element).
+    s.onLoadStart = (): void => {
+      if (disposed || v.source() === null) return;
+      if (++s.loadStarts <= 2) return; // a late event of the previous request may add one; the third is a loop
+      loopTripped(s);
+    };
+    v.el.addEventListener("loadstart", s.onLoadStart);
     return v;
+  }
+
+  /** What the stream IS decides (its kind, never its position): only the original is the file itself. */
+  function isDirectAt(s: Slot, i: number): boolean {
+    const c = s.scene && i >= 0 ? s.scene.streams[i] : undefined;
+    return c !== undefined && c.kind === "original";
+  }
+
+  /** The Direct stream of the scene (the only source a timer retries); -1 when the list has none. */
+  function directIndex(s: Slot): number {
+    const sc = s.scene;
+    if (!sc) return -1;
+    return sc.streams.findIndex((c) => c.kind === "original" && c.playable !== false);
+  }
+
+  /** A failed converted stream is dead for the visit with the others of its format (Stage's killStream); the Direct
+   *  stream is dead only for the walk it failed in (a timer or an explicit return still tries it). */
+  function killStream(s: Slot, i: number): void {
+    const sc = s.scene;
+    const c = sc ? sc.streams[i] : undefined;
+    if (!sc || c === undefined) return;
+    if (c.kind === "original") {
+      s.dead.add(i);
+      return;
+    }
+    sc.streams.forEach((o, j) => {
+      if (o.kind === c.kind) s.dead.add(j);
+    });
+  }
+
+  function stopObserver(s: Slot): void {
+    if (s.loopWatch !== null) {
+      try {
+        s.loopWatch.disconnect();
+      } catch {
+        /* none */
+      }
+      s.loopWatch = null;
+    }
+  }
+
+  function stopLoadTimer(s: Slot): void {
+    if (s.loadTimer !== null) platform.scheduler.clearTimeout(s.loadTimer);
+    s.loadTimer = null;
+    s.loadFire = null;
+  }
+  // R4-N2 (mirrors the stage's makeClock): no load limit runs while the document is hidden. A limit set while hidden starts when the tab is shown;
+  // a running one is paused with its remaining time and resumes with it. Hiding and showing adds no request.
+  const docHidden = (): boolean => typeof document !== "undefined" && document.visibilityState === "hidden";
+  function startLoadTimer(s: Slot, ms: number, f: () => void): void {
+    stopLoadTimer(s);
+    s.loadFire = f;
+    s.loadLeft = ms;
+    if (docHidden()) return;
+    s.loadSince = platform.clock.nowMs();
+    s.loadTimer = platform.scheduler.setTimeout(() => { const fire = s.loadFire; s.loadTimer = null; s.loadFire = null; if (fire !== null) fire(); }, ms);
+  }
+  const onDocVisibility = (): void => {
+    if (disposed) return;
+    for (const s of slots) {
+      if (s.loadFire === null) continue;
+      if (docHidden()) {
+        if (s.loadTimer !== null) {
+          platform.scheduler.clearTimeout(s.loadTimer);
+          s.loadTimer = null;
+          s.loadLeft = Math.max(0, s.loadLeft - (platform.clock.nowMs() - s.loadSince));
+        }
+      } else if (s.loadTimer === null) {
+        s.loadSince = platform.clock.nowMs();
+        s.loadTimer = platform.scheduler.setTimeout(() => { const fire = s.loadFire; s.loadTimer = null; s.loadFire = null; if (fire !== null) fire(); }, s.loadLeft);
+      }
+    }
+  };
+  if (typeof document !== "undefined") document.addEventListener("visibilitychange", onDocVisibility);
+
+  /** Ends everything that watches the load: the request counter and the load limit's timer. */
+  function stopWatch(s: Slot): void {
+    stopObserver(s);
+    stopLoadTimer(s);
+  }
+
+  /** R2-F1 / R2-F2: media data of the current load arrived. The load limit is over; the Direct stream's request watch ends (its range
+   *  requests are normal), a converted load's watch stays on with its after-data cap. */
+  function mediaData(s: Slot): void {
+    stopLoadTimer(s);
+    s.watchData = true;
+    if (s.watchAfter === Infinity) stopObserver(s);
+  }
+
+  /** R2-F1: the load limit (the stage's WATCH_LOAD_LIMIT_MS, shared): no media data in time. A converted stream is closed and failed, no
+   *  timer; the Direct stream is closed and handed to the quiet retry (Stage armStall -> failAttempt). */
+  function armLoadLimit(s: Slot, startSec: number, tok: number): void {
+    stopLoadTimer(s);
+    startLoadTimer(s, loadLimitMs(startSec), () => {
+      if (disposed || s.token !== tok || s.page === null || s.sceneId === null || !s.scene || s.streamIdx < 0) return;
+      if (s.video && s.video.el.readyState !== 0) return; // media data is here after all
+      const at = sceneSec(s);
+      log.warn("[toasty] stream load limit", { sceneId: s.sceneId, stream: s.scene.streams[s.streamIdx]?.label ?? null });
+      const converted = !isDirectAt(s, s.streamIdx);
+      if (converted) killStream(s, s.streamIdx);
+      stopSource(s, at);
+      failSlot(s, mediaError("stream gave no data in time", null, s.sceneId), at, !converted);
+    });
+  }
+
+  function stopProbe(s: Slot): void {
+    if (s.probeEnd !== null) {
+      const f = s.probeEnd;
+      s.probeEnd = null;
+      f();
+    }
+  }
+
+  /** S-08: until media data arrives, more than `limit` resource entries for the loaded address are a loop (2 for a converted
+   *  stream; 6 for the Direct stream, whose range requests and one-byte probe are legitimate). Firefox on an empty 200 fires no
+   *  event the pool can count, but every request is a resource-timing entry. */
+  function watchLoop(s: Slot, url: string, limit: number, limitAfterData: number, tok: number): void {
+    stopObserver(s);
+    s.watchData = false;
+    s.watchAfter = limitAfterData;
+    if (typeof PerformanceObserver === "undefined") return;
+    let seen = 0;
+    try {
+      const obs = new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          if (e.name !== url || ++seen <= (s.watchData ? s.watchAfter : limit)) continue;
+          const afterData = s.watchData;
+          stopWatch(s);
+          if (disposed || s.token !== tok) return;
+          loopTripped(s, afterData);
+          return;
+        }
+      });
+      obs.observe({ type: "resource" });
+      s.loopWatch = obs;
+    } catch {
+      /* a browser without resource timing */
+    }
+  }
+
+  /** Did the Direct stream deliver media bytes? (Range 0-0: a 404, any HTTP failure, a network error, an empty answer or an
+   *  HTML / JSON answer such as a login page says no.) Direct stream only: asked of a converted address it would start ffmpeg. */
+  function probeDirect(s: Slot, url: string): Promise<boolean> {
+    stopProbe(s);
+    if (typeof fetch !== "function" || typeof AbortController !== "function") return Promise.resolve(true);
+    const ctrl = new AbortController();
+    const timer = platform.scheduler.setTimeout(() => ctrl.abort(), PROBE_LIMIT_MS);
+    s.probeEnd = () => {
+      platform.scheduler.clearTimeout(timer);
+      ctrl.abort();
+    };
+    return (async (): Promise<boolean> => {
+      try {
+        const r = await fetch(url, { headers: { Range: "bytes=0-0" }, signal: ctrl.signal, cache: "no-store" });
+        let got = false;
+        const ct = (r.headers.get("content-type") ?? "").toLowerCase();
+        if (r.ok && r.body !== null && !ct.includes("text/html") && !ct.includes("application/json")) {
+          const c = await r.body.getReader().read();
+          got = !c.done && c.value !== undefined && c.value.length > 0;
+        }
+        ctrl.abort();
+        return got;
+      } catch {
+        return false;
+      } finally {
+        platform.scheduler.clearTimeout(timer);
+      }
+    })();
+  }
+
+  /** Stops the request of the slot (no source stays); the position reached is kept for a retry. */
+  function stopSource(s: Slot, at: number): void {
+    stopWatch(s);
+    stopProbe(s);
+    cancelRestart(s);
+    s.lastPositionSec = at;
+    if (s.video) s.video.empty();
+    s.token = -1;
+    s.streamIdx = -1;
+    s.offsetSec = 0;
+    s.ready = false;
+  }
+
+  /** S-08: the browser is looping on one source. It is stopped; a converted one is dead; the Direct stream is left to the
+   *  quiet retry (a timer never asks a converted stream again). */
+  function loopTripped(s: Slot, afterData = false): void {
+    if (disposed || s.page === null || s.sceneId === null || !s.scene || s.streamIdx < 0) return;
+    const at = sceneSec(s);
+    log.warn("[toasty] stream loop stopped", { sceneId: s.sceneId, stream: s.scene.streams[s.streamIdx]?.label ?? null });
+    // Stage's failAttempt (review streams-1 B1): a converted stream that trips a guard goes straight to failed, no timer; a
+    // Direct stream that loops is left to the quiet retry (it did not fail for a format reason).
+    const converted = !isDirectAt(s, s.streamIdx);
+    if (converted) killStream(s, s.streamIdx);
+    stopSource(s, at);
+    // R2-F2: the cap after media data (a converted address asked a 4th time in one load) is a network error.
+    failSlot(s, mediaError("stream loop stopped", afterData ? MEDIA_ERR_NETWORK : null, s.sceneId), at, !converted);
   }
 
   function isTranscode(s: Slot): boolean {
     const c = s.scene && s.streamIdx >= 0 ? s.scene.streams[s.streamIdx] : null;
-    return c ? c.seekByRestart : false;
+    return isConvertedChoice(c); // R5-N4: the one check shared with the stage (by kind)
   }
 
   function sceneSec(s: Slot): number {
@@ -252,11 +508,10 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     return t;
   }
 
-  /** Is a converted stream allowed for `page` now (P8)? */
+  /** Is a converted stream allowed for `page` now (P8, S-30)? Only the settled reel: never the page a swipe heads to, never a
+   *  neighbour. A reel whose first source is converted is prepared with its scene data only; its stream starts when it settles. */
   function transcodeAllowed(page: number): boolean {
-    if (current === null) return page === target || target === null;
-    if (page === current || page === target) return true;
-    return opts.preloadNext > 0 && page === current + direction;
+    return current !== null && page === current;
   }
 
   /** P7: "auto" for the settled page, the page the swipe heads to and the next one in the swipe direction (it must
@@ -297,10 +552,45 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
 
   // ---- release ---------------------------------------------------------------------------------------------------
 
+  /** The waiting trailing seek restart (and the window) of the slot is dropped: leaving, settling elsewhere, another load, dispose. */
   function cancelRestart(s: Slot): void {
-    if (s.restartTimer !== null) platform.scheduler.clearTimeout(s.restartTimer);
-    s.restartTimer = null;
-    s.restartTarget = null;
+    if (s.seekDeb !== null) s.seekDeb.cancel();
+    if (s.seekTimer !== null) platform.scheduler.clearTimeout(s.seekTimer);
+    s.seekTimer = null;
+  }
+
+  /** The shared seek debounce (src/player/converted.ts) of one slot; the pool's timer is the platform scheduler. */
+  // Accepted difference (item 6): unlike the stage's clock, this window does not hold while the tab is hidden. The cost is at most one
+  // trailing restart, which the user asked for with the last seek of the burst.
+  function seekDebounceOf(s: Slot): SeekDebounce {
+    if (s.seekDeb !== null) return s.seekDeb;
+    s.seekDeb = createSeekDebounce({
+      schedule: (ms, f) => {
+        if (s.seekTimer !== null) platform.scheduler.clearTimeout(s.seekTimer);
+        s.seekTimer = platform.scheduler.setTimeout(() => {
+          s.seekTimer = null;
+          f();
+        }, ms);
+      },
+      clear: () => {
+        if (s.seekTimer !== null) platform.scheduler.clearTimeout(s.seekTimer);
+        s.seekTimer = null;
+      },
+      canRun: () => !disposed && s.streamIdx >= 0 && s.video !== null,
+      bufferedAt: (t) => {
+        const local = t - s.offsetSec;
+        return s.video !== null && local >= 0 && inSeekableBuffer(s.video.el, local) ? local : null; // P2-B1: buffered AND seekable
+      },
+      seekInBuffer: (x) => {
+        if (s.video !== null) s.video.el.currentTime = x;
+      },
+      load: (t) => {
+        const wasPlaying = (s.video !== null && !s.video.el.paused) || s.wantPlay;
+        loadStream(s, s.streamIdx, t); // a load cancels the debounce; the shared code arms the window again right after
+        s.wantPlay = wasPlaying && s.page === current;
+      },
+    });
+    return s.seekDeb;
   }
 
   function settleWaiters(s: Slot, ok: boolean): void {
@@ -314,6 +604,8 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
   function emptySlot(s: Slot, forget: boolean): void {
     s.gen++;
     cancelRestart(s);
+    stopWatch(s);
+    stopProbe(s);
     if (s.retrying) retry.cancel(s.index);
     s.retrying = false;
     if (s.loadAbort && forget) s.loadAbort.abort();
@@ -338,7 +630,9 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       s.failed = false;
       s.firstFrameSent = false;
       s.lastPositionSec = 0;
-      s.badStreams.clear();
+      s.dead.clear();
+      s.walkedFor = -1;
+      s.errorToken = -1;
       if (s.video) s.video.detach();
     }
   }
@@ -351,7 +645,18 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     const choice: StreamChoice = scene.streams[idx];
     const src = sourceAt(choice, startSec);
     const v = videoOf(s);
+    if (choice.seekByRestart) {
+      // S-31 / S-20: at most one converted request open in the pool. Any other slot that holds one is emptied first (the
+      // settled reel is the only one that may ask for one, so this is a net under P8).
+      for (const o of slots) if (o !== s && o.streamIdx >= 0 && isTranscode(o)) emptySlot(o, false);
+    }
+    stopWatch(s);
+    stopProbe(s);
+    cancelRestart(s); // any other load (a walk, a retry, a return) drops a waiting trailing seek restart; the seek path arms its window after this call
+    s.loadSeq++;
+    s.loadStarts = 0;
     s.played = false;
+    s.witness.reset(platform.clock.nowMs());
     s.streamIdx = idx;
     s.offsetSec = src.clockOffsetSec;
     s.pendingStartSec = choice.seekByRestart ? 0 : Math.max(0, startSec);
@@ -364,6 +669,11 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     v.el.playbackRate = s.speed;
     placeElement(s);
     setPhase(s, "loading");
+    if (s.page !== null && s.page === current) s.walkedFor = settleSerial;
+    // converted: 2 entries before media data, 3 let through in all (the 4th seen is closed at once: at most 4 requests go out, P2-N1); Direct: 6 before media data, no cap after.
+    if (choice.kind === "original") watchLoop(s, v.el.src || src.url, LOOP_LIMIT_DIRECT, Infinity, s.token);
+    else watchLoop(s, v.el.src || src.url, LOOP_LIMIT_CONVERTED, CAP_CONVERTED_PER_LOAD, s.token);
+    armLoadLimit(s, startSec, s.token); // R2-F1: the stage's load limit
   }
 
   function pickStart(s: Slot, from: number): number {
@@ -371,8 +681,9 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     const scene = s.scene;
     if (!scene || s.page === null) return -1;
     for (let i = from; i < scene.streams.length; i++) {
-      // A stream the browser could not decode or does not support for this scene is not tried again (P9).
-      if (s.badStreams.has(i)) continue;
+      // A stream that failed in this visit is not asked again by a walk (P9, S-07).
+      if (s.dead.has(i)) continue;
+      if (scene.streams[i].playable === false) continue; // S-04: HLS / DASH are in the list but not played yet (E5 / E6)
       if (!scene.streams[i].seekByRestart || transcodeAllowed(s.page)) return i;
       return -1; // a transcode that is not allowed now: wait (the order of PL-01 is kept, never skipped)
     }
@@ -385,15 +696,33 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     if (disposed || tok !== s.token || s.page === null || s.sceneId === null) return;
     const el = s.video!.el;
     switch (sig) {
-      case "loadedmetadata":
+      case "loadedmetadata": {
+        // S-05 (d): the browser decoded the sound but not the picture (HEVC in Firefox): a Direct or converted source with no
+        // video size is code 4 with media proven, so no probe: the walk moves on. Not for a scene the server itself lists
+        // without a picture size (an audio-only file: every source would be the same).
+        const here = s.scene && s.streamIdx >= 0 ? s.scene.streams[s.streamIdx] : undefined;
+        if (here !== undefined && (here.kind === "original" || here.seekByRestart) && el.videoWidth === 0 && el.videoHeight === 0
+          && s.scene !== null && (s.scene.width !== null || s.scene.height !== null)) {
+          stopWatch(s);
+          if (s.errorToken !== s.token) {
+            s.errorToken = s.token; // an error event of this same load after this is the browser looping
+            const at = sceneSec(s);
+            killStream(s, s.streamIdx);
+            walkOn(s, at, "no picture in the source", MEDIA_ERR_SRC_NOT_SUPPORTED);
+          }
+          return;
+        }
+        mediaData(s); // media data is here: the load limit is over, the loop guard switches to its after-data cap (converted) or ends (Direct)
         if (s.pendingStartSec > 0) {
           const d = Number.isFinite(el.duration) ? el.duration : Infinity;
           el.currentTime = Math.min(s.pendingStartSec, Math.max(0, d - 0.5));
           s.pendingStartSec = 0;
         }
         return;
+      }
       case "loadeddata":
       case "canplay":
+        mediaData(s);
         if (el.readyState >= HAVE_CURRENT_DATA && !s.ready) {
           s.ready = true;
           if (!s.firstFrameSent) {
@@ -411,6 +740,7 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
         holdIfEnough(s);
         return;
       case "playing":
+        mediaData(s);
         s.played = true;
         s.failed = false;
         if (s.retrying) {
@@ -426,11 +756,16 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       case "stalled":
         if (!el.paused && el.readyState < HAVE_FUTURE_DATA) setPhase(s, "buffering");
         return;
+      case "seeking":
+        s.witness.seeking(el.currentTime, platform.clock.nowMs());
+        return;
       case "seeked":
+        s.witness.seeking(el.currentTime, platform.clock.nowMs());
         if (!el.paused && el.readyState >= HAVE_FUTURE_DATA) setPhase(s, "playing");
         return;
       case "timeupdate": {
-        if (s.page !== current || el.paused) return;
+        if (!el.ended) s.witness.update(el.currentTime, el.playbackRate, platform.clock.nowMs());
+        if (s.page !== current || el.paused || (el.ended && isTranscode(s))) return; // R5-F1: an ended converted element holds the declared end, no place played
         const now = platform.clock.nowMs();
         if (now - s.lastPositionAt < POSITION_INTERVAL_MS) return;
         s.lastPositionAt = now;
@@ -460,13 +795,33 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
 
   function onEnded(s: Slot): void {
     if (s.page === null || s.sceneId === null) return;
-    if (s.repeat) {
-      // Only a transcode reaches here while repeating (P11): restart it at 0 and play on.
-      if (isTranscode(s)) {
+    // R5-F2: a CONVERTED pass that did not play to the scene's END (the stage's rule `convertedPassEndedAtEnd`, fed by what PLAYED: R4-F1) is a failed
+    // source whether or not the reel repeats: no "ended" reaches the controller (auto-advance would open the next reel and another converted request),
+    // no restart; closed, dead with its format, failed, no timer. An unknown scene length counts as not at the end.
+    if (isTranscode(s)) {
+      const end = s.video ? playedArrivedSec(s.video.el, s.witness) : null;
+      const atEnd = s.played && convertedPassEndedAtEnd(s.scene?.durationSec, end === null ? null : end + s.offsetSec, s.offsetSec);
+      if (!atEnd) {
+        // R5-N3: a scene whose length is unknown cannot tell its end from a break: the normal "ended" look, nothing by itself (no "ended" to the controller =
+        // no auto-advance, no repeat restart, no retry). The user's own swipe / replay works as usual.
+        if (lengthUnknown(s.scene?.durationSec)) { setPhase(s, "ended"); return; }
+        if (s.scene && s.streamIdx >= 0) {
+          // R5-F1: remember where the pass really played to (offset + the witness), never the element's position (a lying end reads the declared end there)
+          const at = s.video ? convertedPlaceSec(s.video.el, s.witness, s.offsetSec) : s.offsetSec;
+          killStream(s, s.streamIdx);
+          stopSource(s, at);
+          failSlot(s, mediaError("stream ended early", null, s.sceneId), at, false);
+        }
+        return;
+      }
+      if (s.repeat) {
+        // Repeating (P11, S-14): ONE request restarts the transcode at 0 (never `el.loop`).
         const wasCurrent = s.page === current;
         loadStream(s, s.streamIdx, 0);
         s.wantPlay = wasCurrent;
+        return;
       }
+    } else if (s.repeat) {
       return;
     }
     setPhase(s, "ended");
@@ -479,57 +834,138 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     const msg = el.error && el.error.message ? el.error.message : "media error " + String(code);
     const scene = s.scene;
     if (!scene || s.page === null || s.sceneId === null) return;
+    stopLoadTimer(s); // an error answers the load (the stage's onError clears its stall clock): a probe or a walk follows, the limit must not fire in between
     const at = s.streamIdx >= 0 ? sceneSec(s) : s.lastPositionSec;
     log.warn("[toasty] stream failed", { sceneId: s.sceneId, stream: scene.streams[s.streamIdx]?.label ?? null, code });
-    // Decode and unsupported-source errors belong to the stream (never retried for this scene); a network error does not.
-    if (code === MEDIA_ERR_DECODE || code === MEDIA_ERR_SRC_NOT_SUPPORTED) s.badStreams.add(s.streamIdx);
-    const next = s.streamIdx + 1;
-    for (let i = next; i < scene.streams.length; i++) {
-      if (s.badStreams.has(i)) continue;
-      if (scene.streams[i].seekByRestart && !transcodeAllowed(s.page)) {
-        // P8: the next stream is a converted one and this page may not ask for it now: not a failure, the page is
-        // simply not prepared; it is loaded when it settles (prepareSettled / play).
+    if (s.errorToken === s.token) {
+      // S-08: a second error for the same load is the browser looping on it: stop it, no walk.
+      loopTripped(s);
+      return;
+    }
+    s.errorToken = s.token;
+    const i = s.streamIdx;
+    if (!isDirectAt(s, i)) {
+      // S-05 / S-06 / S-07: a converted stream is dead with its format either way. Code 1 or 2 stops: no other stream and no
+      // timer (Stash makes no automatic retry of a transcode). Code 3 or 4 moves on.
+      killStream(s, i);
+      if (code === MEDIA_ERR_ABORTED || code === MEDIA_ERR_NETWORK) {
+        failSlot(s, mediaError(msg, code, s.sceneId), at, false);
+        return;
+      }
+      walkOn(s, at, msg, code);
+      return;
+    }
+    // The Direct stream. Code 3: media arrived and cannot be decoded, move on. Code 1 or 2: no move on, the quiet retry of
+    // the Direct stream alone. Code 4 is what a 404 and an undecodable file both give: one byte tells them apart (S-05 c, S-06).
+    if (code === MEDIA_ERR_DECODE) {
+      s.dead.add(i);
+      walkOn(s, at, msg, code);
+      return;
+    }
+    if (code === MEDIA_ERR_ABORTED || code === MEDIA_ERR_NETWORK || nextAlive(s, i + 1) < 0) {
+      // Nothing to move on to: the probe would change nothing, so it is not made (one request fewer on a missing file).
+      failSlot(s, mediaError(msg, code, s.sceneId), at, true);
+      return;
+    }
+    const tok = s.token;
+    const gen = s.gen;
+    void probeDirect(s, s.video!.el.src || s.video!.source() || "").then((delivered) => {
+      if (disposed || s.gen !== gen || s.token !== tok || s.page === null || s.sceneId === null) return;
+      s.probeEnd = null;
+      if (delivered) {
+        s.dead.add(i);
+        walkOn(s, at, msg, code);
+      } else {
+        failSlot(s, mediaError(msg, code, s.sceneId!), at, true);
+      }
+    });
+  }
+
+  /** The first source after `from` that is not dead and playable (-1: none). */
+  function nextAlive(s: Slot, from: number): number {
+    const scene = s.scene;
+    if (!scene) return -1;
+    for (let i = from; i < scene.streams.length; i++) {
+      if (s.dead.has(i) || scene.streams[i].playable === false) continue; // S-04, S-07
+      return i;
+    }
+    return -1;
+  }
+
+  /** The format fall-back (S-05, S-07): the next source not dead, at the scene position reached; the index only moves
+   *  forward. A converted source that the page may not ask for now is not a failure: the page is simply not prepared, and its
+   *  stream starts when it settles. At the end of the list the walk is over: the slot fails (only the Direct stream is retried). */
+  function walkOn(s: Slot, at: number, msg: string, code: number | null): void {
+    if (s.page === null || s.sceneId === null || !s.scene) return;
+    const el = s.video ? s.video.el : null;
+    const i = nextAlive(s, s.streamIdx + 1);
+    if (i >= 0) {
+      if (s.scene.streams[i].seekByRestart && !transcodeAllowed(s.page)) {
         s.lastPositionSec = at;
         emptySlot(s, false);
         return;
       }
-      const wasPlaying = s.wantPlay || !el.paused || s.phase === "playing" || s.phase === "buffering";
+      const wasPlaying = s.wantPlay || (el !== null && !el.paused) || s.phase === "playing" || s.phase === "buffering";
       loadStream(s, i, at);
       s.wantPlay = wasPlaying && s.page === current;
       return;
     }
-    failSlot(s, mediaError(msg, code, s.sceneId), at);
+    failSlot(s, mediaError(msg, code, s.sceneId), at, true);
   }
 
-  function failSlot(s: Slot, error: ToastyError, at: number): void {
+  /** `retryDirect`: the Direct stream may be retried by the quiet timer (S-06): never a converted one. */
+  function failSlot(s: Slot, error: ToastyError, at: number, retryDirect: boolean): void {
     if (s.page === null || s.sceneId === null) return;
+    stopLoadTimer(s); // the attempt ended (an error, a guard): the load limit of it means nothing now
     s.failed = true;
     s.ready = false;
     s.lastPositionSec = at;
     settleWaiters(s, false);
     setPhase(s, "failed");
     const settled = s.page === current;
-    if (settled) {
+    // R2-N3: a slot without a scene (the scene could not be read) has nothing a timer could retry (the attempt would do nothing), so
+    // it gets no timer and the event says `retrying: false`; a swipe back reads the scene again. A scene without a Direct stream gets
+    // no timer either (the reel is retried by an explicit return, once).
+    // A Direct stream that already failed for a format reason (it is in `dead`: the walk got to the converted sources because of
+    // it) is not retried quietly either (Stage's failAttempt).
+    let timer = settled && retryDirect && s.scene !== null && directIndex(s) >= 0 && !s.dead.has(directIndex(s));
+    if (timer) {
       const gen = s.gen;
       s.retrying = true;
-      retry.schedule(s.index, () => {
+      const scheduled = retry.schedule(s.index, () => {
         if (disposed || s.gen !== gen || !s.failed) return;
         s.retrying = false;
-        reopen(s, s.page === current);
+        reopenDirect(s, s.page === current);
       });
+      // Q2: after the 10th try nothing is scheduled, so the flag must not say a retry is coming.
+      if (scheduled === false) {
+        s.retrying = false;
+        timer = false;
+      }
     }
-    emit({ type: "failed", page: s.page, sceneId: s.sceneId, error, retrying: settled });
+    emit({ type: "failed", page: s.page, sceneId: s.sceneId, error, retrying: timer });
   }
 
-  /** R-160: open a failed reel again at its last position, from the first stream. */
+  /** R-160 (quiet retry): the Direct stream again at the last position. A converted source is never asked by a timer and
+   *  nothing dead is cleared. */
+  function reopenDirect(s: Slot, play: boolean): void {
+    if (!s.scene || s.page === null) return;
+    const idx = directIndex(s);
+    if (idx < 0) return;
+    loadStream(s, idx, s.lastPositionSec);
+    s.wantPlay = play;
+  }
+
+  /** R-160 (an explicit return: a swipe back to a failed reel, a new settle): a reel with a Direct stream retries the Direct
+   *  stream (dead sources stay dead); one with none walks its converted sources once more, each at most once. */
   function reopen(s: Slot, play: boolean): void {
     if (!s.scene || s.page === null) return;
-    let idx = pickStart(s, 0);
-    if (idx < 0 && s.badStreams.size > 0) {
-      // Every stream failed for this scene: a quiet retry or a swipe back tries the whole list again (D150).
-      s.badStreams.clear();
-      idx = pickStart(s, 0);
+    if (directIndex(s) >= 0) {
+      reopenDirect(s, play);
+      return;
     }
+    s.dead.clear();
+    const idx = pickStart(s, 0);
     if (idx < 0) return;
     loadStream(s, idx, s.lastPositionSec);
     s.wantPlay = play;
@@ -663,6 +1099,14 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       if (s.ready) return Promise.resolve(true);
       if (s.streamIdx >= 0) return waitReady(s);
     }
+    // P9 / S-32: a failed reel is opened again only by its own settle (a swipe back to it, once per settle). A preload pass
+    // never retries a failed neighbour, and a second call for the same settle never starts a second walk.
+    let explicit = false;
+    if (s.page === page && s.sceneId === sceneId && s.failed) {
+      if (page !== current || s.walkedFor === settleSerial) return Promise.resolve(false);
+      explicit = true;
+    }
+    if (page === current) s.walkedFor = settleSerial;
     if (s.page !== page || s.sceneId !== sceneId) {
       emptySlot(s, true);
       s.page = page;
@@ -675,6 +1119,7 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       s.retrying = false;
     }
     const gen = s.gen;
+    const seqAtStart = s.loadSeq;
     const myWork = work;
     const abort = typeof AbortController === "function" ? new AbortController() : null;
     s.loadAbort = abort;
@@ -685,21 +1130,34 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       if (!r.ok) {
         if (r.error.kind === "timeout") log.info("[toasty] reels scene load timed out", { sceneId });
         else log.warn("[toasty] reels scene load failed", { sceneId, kind: r.error.kind });
-        if (page === current && r.error.kind !== "cancelled") failSlot(s, r.error, s.lastPositionSec);
+        if (page === current && r.error.kind !== "cancelled") failSlot(s, r.error, s.lastPositionSec, true);
         return false;
       }
       const scene = r.value;
       if (!scene) {
-        if (page === current) failSlot(s, plainError("not_found", "scene not found", sceneId), 0);
+        if (page === current) failSlot(s, plainError("not_found", "scene not found", sceneId), 0, true);
         return false;
       }
       s.scene = scene;
       if (scene.streams.length === 0) {
-        failSlot(s, mediaError("no playable stream", null, sceneId), 0);
+        failSlot(s, mediaError("no playable stream", null, sceneId), 0, true);
         return false;
       }
-      const first = pickStart(s, 0);
-      if (first < 0) return false; // P8: a converted stream not allowed for this page yet
+      // One settle asks a given source at most once (S-30 to S-32): when `play` already loaded this slot (the scene was cached on
+      // it, so play did not wait for this read) the slot has a source for this generation, and this open only waits for it.
+      if (s.loadSeq !== seqAtStart) return waitReady(s);
+      let first = -1;
+      if (explicit && directIndex(s) >= 0) {
+        first = directIndex(s); // an explicit return: the Direct stream again, dead converted sources stay dead
+      } else {
+        if (explicit) s.dead.clear(); // no Direct stream: the converted sources are walked once more, each at most once
+        first = pickStart(s, 0);
+      }
+      if (first < 0) {
+        // P8: a converted stream not allowed for this page yet. When nothing at all is left to try, the settled reel fails.
+        if (page === current && nextAlive(s, 0) < 0) failSlot(s, mediaError("no playable stream", null, sceneId), s.lastPositionSec, false);
+        return false;
+      }
       loadStream(s, first, s.lastPositionSec);
       return waitReady(s);
     })();
@@ -806,6 +1264,7 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       if (disposed) return;
       if (epoch > newestEpoch) newestEpoch = epoch;
       if (current !== null && page !== current) direction = page > current ? 1 : -1;
+      if (current !== page) settleSerial++; // a new settle: a failed reel opens again once (P9)
       current = page;
       target = page;
       const s = slots[mod3(page)];
@@ -823,6 +1282,7 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     play(page) {
       if (disposed) return;
       if (current !== null && page !== current) direction = page > current ? 1 : -1;
+      if (current !== page) settleSerial++; // a new settle: a failed reel opens again once (P9)
       current = page;
       if (target === null) target = page;
       const s = slots[mod3(page)];
@@ -836,16 +1296,28 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       }
       if (!s || s.page !== page) return; // nothing loaded for this page yet: prepareSettled will bring it
       if (s.failed) {
-        // R-160: a swipe back to a failed reel opens it again at once.
+        // R-160: a swipe back to a failed reel opens it again at once, ONCE per settle (P9, S-32): when this settle already
+        // walked the reel (the walk failed, the quiet timer owns the Direct retry) a second play asks for nothing.
+        if (s.walkedFor === settleSerial) {
+          s.wantPlay = true;
+          return;
+        }
         if (s.retrying) retry.cancel(s.index);
         s.retrying = false;
+        s.walkedFor = settleSerial;
         reopen(s, true);
         return;
       }
       if (s.streamIdx < 0) {
-        // Stopped or emptied (P3, P8): load again at the last position.
-        if (s.scene) reopen(s, true);
-        else s.wantPlay = true;
+        // Stopped or emptied (P3, P8): load again at the last position; a walk that was held back goes on where it was
+        // (sources that failed stay dead, P9).
+        if (s.scene) {
+          const idx = pickStart(s, 0);
+          if (idx >= 0) {
+            loadStream(s, idx, s.lastPositionSec);
+            s.wantPlay = true;
+          }
+        } else s.wantPlay = true;
         return;
       }
       if (s.ready || (s.video && s.video.el.readyState >= HAVE_CURRENT_DATA)) startPlaying(s);
@@ -877,30 +1349,9 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
         el.currentTime = t;
         return;
       }
-      const local = t - s.offsetSec;
-      if (local >= 0 && isBuffered(el, local)) {
-        el.currentTime = local;
-        return;
-      }
-      // P14: restart the transcode at t, at most once per 200 ms, the last target wins.
-      const restart = (at: number): void => {
-        const wasPlaying = !el.paused || s.wantPlay;
-        loadStream(s, s.streamIdx, at);
-        s.wantPlay = wasPlaying && s.page === current;
-      };
-      if (s.restartTimer === null) {
-        restart(t);
-        s.restartTarget = null;
-        const timer = platform.scheduler.setTimeout(() => {
-          s.restartTimer = null;
-          const pending = s.restartTarget;
-          s.restartTarget = null;
-          if (pending !== null && !disposed && s.streamIdx >= 0) restart(pending);
-        }, RESTART_DEBOUNCE_MS);
-        s.restartTimer = timer;
-      } else {
-        s.restartTarget = t;
-      }
+      // P14 / R2-B2: the stage's rule, shared (createSeekDebounce): inside the buffer = a plain seek, no request; otherwise one restart at
+      // once and at most one trailing restart 200 ms after the LAST seek of a burst (10 seeks 100 ms apart = 2 requests).
+      seekDebounceOf(s).seek(t);
     },
 
     setSpeed(page, speed) {
@@ -974,9 +1425,13 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       if (disposed) return;
       pool.releaseAll();
       disposed = true;
+      if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onDocVisibility);
       unsubscribeSound();
       for (const s of slots) {
         settleWaiters(s, false);
+        stopWatch(s);
+        stopProbe(s);
+        if (s.video && s.onLoadStart) s.video.el.removeEventListener("loadstart", s.onLoadStart);
         if (s.video) s.video.dispose();
         s.video = null;
       }

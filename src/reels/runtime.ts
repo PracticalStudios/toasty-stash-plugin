@@ -631,9 +631,14 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
         if (r === null) break;
         r.phase = e.phase;
         if (e.phase !== "buffering") r.playing = e.phase === "playing";
-        if (tracker !== null && tracker.page === e.page && tracker.sceneId === e.sceneId && tracker.playing !== r.playing) {
-          tracker.playing = r.playing;
-          tracker.t.setPlaying(r.playing, (r.positionMs ?? 0) / 1000);
+        // S-25: buffering is not play time. The tracker stops on "buffering" (the player's waiting / stalled) and resumes on
+        // "playing"; the view's own `playing` keeps its last value while buffering (the app's play button does not flicker).
+        if (tracker !== null && tracker.page === e.page && tracker.sceneId === e.sceneId) {
+          const counts = e.phase === "playing";
+          if (tracker.playing !== counts) {
+            tracker.playing = counts;
+            tracker.t.setPlaying(counts, (r.positionMs ?? 0) / 1000);
+          }
         }
         if (e.page === settled) {
           touch();

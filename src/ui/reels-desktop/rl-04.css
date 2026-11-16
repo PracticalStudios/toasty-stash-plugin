@@ -18,13 +18,13 @@
 .ts-reels:not(.ts-reels--pager) { container-type: size; background: var(--ts-wall); color: var(--ts-text); }
 /* the panel's one animated value (0 closed to 1 open): the stage's room, the panel and the pages read it, so they move in the same frames */
 @property --rl-p { syntax: "<number>"; inherits: true; initial-value: 0; }
-.ts-reels--desk { --rl-p: 0; --rl-push: 0; --rl-dir: 1; transition: height var(--ts-dur-state) var(--ts-ease-sheet), --rl-p var(--ts-dur-sheet) var(--ts-ease-sheet); }
+.ts-reels.ts-reels--desk { --rl-p: 0; --rl-push: 0; --rl-dir: 1; transition: height var(--ts-dur-state) var(--ts-ease-sheet), --rl-p var(--ts-dur-sheet) var(--ts-ease-sheet); }
 .ts-reels--desk:dir(rtl) { --rl-dir: -1; }
 .ts-reels--desk.is-panel-open { --rl-p: 1; }
 .ts-reels--desk.is-push { --rl-push: 1; }
 /* while pages slide the panel takes the page's 400 ms, so panel, frames and slide end together (decision 5f) */
 .ts-reels--desk.is-paging { transition-duration: var(--ts-dur-state), var(--ts-dur-pop); }
-@media (prefers-reduced-motion: reduce) { .ts-reels--desk { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ts-reels.ts-reels--desk { transition: none; } }
 
 /* ---- tier 1: what a child of the stage reads (the window's measures only) ---- */
 .ts-reels--desk > *, .ts-reels--phone > * { --rl-foot-line: 1rem; --rl-foot: calc(var(--rl-foot-line) + 16px); }

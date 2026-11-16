@@ -10,6 +10,7 @@
 import type { Result } from "../core/api";
 import { toastyError } from "../core/errors";
 import type { SceneCardFields } from "../core/contract";
+import { currentSeams } from "../sceneopen/seams";
 
 /** Scenes read per page (UpNextFeed.pageSize). */
 export const UP_NEXT_PAGE_SIZE = 20;
@@ -120,6 +121,18 @@ export function previousAction(args: { readonly ready: boolean; readonly positio
 // The feed
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** The feeds alive (one per visit). The queue seam (SO-22, SO-29) tells them when the ids of its block change, so a scene of the block that an earlier
+ *  read already put among the suggestions leaves them. */
+const liveFeeds = new Set<UpNextFeed>();
+export function notifyExcludeChanged(): void {
+  for (const f of [...liveFeeds]) f.excludeChanged();
+}
+/** SO-25 / SO-29: the queue seam is about to move Stash's queue to `target` (null: a scene it does not know yet, Stash's own next / previous page). The
+ *  feeds treat the scene that arrives next as a move of the visit (the played scenes and the history stay), not as a new visit. */
+export function notifyQueueMove(target: string | null): void {
+  for (const f of [...liveFeeds]) f.expectQueueMove(target);
+}
+
 export class UpNextFeed {
   private st: UpNextState = UP_NEXT_EMPTY;
   private readonly listeners = new Set<() => void>();
@@ -131,16 +144,33 @@ export class UpNextFeed {
   private serial = 0;
   private replace = false;
   private disposed = false;
+  /** A queue move was asked for (the scene it leads to, or null when not known): the next scene that arrives is the visit's move, not a new visit. */
+  private queueMove: { readonly target: string | null } | null = null;
   /** Every scene listed or played in this visit (so a later page never repeats one). */
   private readonly listed = new Set<string>();
   /** Cards of played scenes, so Previous can put them back in the list. */
   private readonly played = new Map<string, SceneCardFields>();
 
-  constructor(private readonly source: UpNextSource) {}
+  constructor(private readonly source: UpNextSource) { liveFeeds.add(this); }
 
   state(): UpNextState { return this.st; }
   subscribe(l: () => void): () => void { this.listeners.add(l); return () => { this.listeners.delete(l); }; }
-  dispose(): void { this.disposed = true; this.serial += 1; this.listeners.clear(); }
+  dispose(): void { this.disposed = true; this.serial += 1; this.listeners.clear(); liveFeeds.delete(this); }
+  expectQueueMove(target: string | null): void { if (!this.disposed) this.queueMove = { target }; }
+  /** SO-29: the scenes of the Queue block never stay among the suggestions (the playing card, marked, stays: it is the scene on screen). */
+  excludeChanged(): void {
+    if (this.disposed) return;
+    const ban = new Set(currentSeams().queue.excludeIds());
+    if (ban.size === 0) return;
+    const { items, gapAt } = this.st;
+    const kept: SceneCardFields[] = [];
+    let before = 0;
+    items.forEach((c, i) => {
+      if (ban.has(c.id) && c.id !== this.st.playingId) { if (i < gapAt) before += 1; } else kept.push(c);
+    });
+    if (kept.length === items.length) return;
+    this.set({ items: kept, gapAt: gapAt - before });
+  }
   hasNext(): boolean { return upNextNextOf(this.st.items, this.st.playingId) !== null; }
   hasPrevious(): boolean { return this.st.history.length > 0; }
   /** The card of a scene played in this visit (or listed), if known. */
@@ -158,11 +188,16 @@ export class UpNextFeed {
   /** A scene starts playing: reads its recommendations (up_next_feed.dart:318-348).
    *  First call: the list for that scene. The same scene again: nothing. A scene the visit moved to (advance, take): the list is
    *  re-ranked for it, the old list stays until the new one is read, then swaps once; scenes played here never come back.
-   *  A scene after `back`: the list stays. A scene the visit did not move to: its own list from scratch. */
+   *  A scene after `back`: the list stays. A scene the Stash queue moved to (`notifyQueueMove`) counts as a move of the visit. A scene the visit did not move to: its own list from scratch. */
   start(about: UpNextAbout): void {
     if (this.disposed) return;
     const moved = this.current === about.id;
-    if (this.about !== null && !moved) this.reset();
+    const queued = this.queueMove !== null && (this.queueMove.target === null || this.queueMove.target === about.id);
+    this.queueMove = null;
+    if (this.about !== null && !moved) {
+      if (queued && this.current !== null) this.moveTo(about, this.current); // a Stash queue move (SO-25 / SO-29): the visit goes on, its memory stays
+      else this.reset();
+    }
     this.current = about.id;
     this.played.set(about.id, about);
     if (this.about === null) {
@@ -307,8 +342,11 @@ export class UpNextFeed {
       const kept = replace ? [] : this.st.items;
       const excluded = upNextExcluded(this.current, [], this.st.history, kept);
       for (const id of this.listed) excluded.add(id);
+      // SO-29: a scene of the Queue block is not suggested (not remembered as listed: once it leaves the block it may be suggested again).
+      const blocked = new Set(currentSeams().queue.excludeIds());
+      for (const id of blocked) if (id !== this.current) excluded.add(id);
       const merged = upNextMerge(kept, value, excluded);
-      for (const id of excluded) this.listed.add(id);
+      for (const id of excluded) if (!blocked.has(id) || this.listed.has(id)) this.listed.add(id);
       const w = upNextWindow(merged, replace ? 0 : this.st.gapAt, replace ? 0 : this.st.gap);
       this.set({
         loading: false, failed: false, loadingMore: false, moreFailed: false, exhausted: this.exhaustedFlag,

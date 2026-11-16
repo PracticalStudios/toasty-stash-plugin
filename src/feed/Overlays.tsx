@@ -7,13 +7,14 @@ import * as React from "react";
 import { IconButton } from "../ui/IconButton";
 import { resolveText, text, webText } from "../ui/text";
 import { formatDurationLong } from "./infoFormat";
+import { StudioLink } from "../home/StudioLink";
 import type { SceneMediaProps } from "../ui/props";
 
-/** C-F20: one bold line at the top end; null or empty draws nothing. */
-export function StudioOverlay(props: { readonly studio: string | null }): React.ReactElement | null {
+/** C-F20: one bold line at the top end; null or empty draws nothing. With an id it is a link to Stash's studio page (StudioLink). */
+export function StudioOverlay(props: { readonly studio: string | null; readonly studioId?: string | null }): React.ReactElement | null {
   const name = props.studio === null ? "" : props.studio.trim();
   if (name === "") return null;
-  return <p className="ts-feed-media__studio" data-component="C-F20">{name}</p>;
+  return <StudioLink tag="p" id={props.studioId} name={name} className="ts-feed-media__studio" component="C-F20" />;
 }
 
 /** C-F21: resolution (bold) then length. Nothing is drawn when neither is known. `faded`: the video shows. */

@@ -11,7 +11,7 @@
 // case it returns `{ startSec: 0, prompt: { resumeSec } }` and the page shows the card before playing, then calls the
 // stage's seek / reload with the second the user picked. Nothing else in the page reads the address's `resume`.
 import type { WatchQuery } from "./address";
-import { WATCH_RESUME_ASK } from "./address";
+import { parseWatchQuery, WATCH_RESUME_ASK } from "./address";
 
 export interface WatchStart {
   /** The second the video starts at. */
@@ -34,4 +34,39 @@ export function decideStart(query: WatchQuery, scene: { readonly resumeTimeSec: 
     return { startSec: scene.resumeTimeSec as number, prompt: null };
   }
   return { startSec: 0, prompt: null };
+}
+
+/**
+ * SO-27: the start of a scene opened at Stash's address (/scenes/<id>?...). Stash's own parameters are not read here except `t` (`autoplay` needs
+ * nothing: the Home player plays on open; `continue` and the queue parameters are other pieces'). `t`, a number of 0 or more (fractions kept):
+ * start there and never ask to resume. No `t`, or one that is not a number: the Home player's rule for a card (`resume=ask`: continue from
+ * Stash's saved second when the scene is partly watched). A move the Home player makes itself (Next, Previous, autoplay) is not an address read:
+ * its address carries no `resume`, so it starts at 0, as today.
+ */
+export function queryOfSceneAddress(search: string): WatchQuery {
+  const q = parseWatchQuery(search);
+  return { t: q.t, resume: q.t === null ? WATCH_RESUME_ASK : null, list: null };
+}
+
+/** SO-02: the search part of an address with `t` set to the whole second, every other pair left exactly as written (order and encoding kept:
+ *  URLSearchParams would re-encode Stash's own `qfc` values). A `t` already there is replaced in place; none: appended. `search` may start with "?". */
+export function setTInSearch(search: string, sec: number): string {
+  const raw = search.startsWith("?") ? search.slice(1) : search;
+  const value = "t=" + String(Math.floor(sec));
+  const pairs = raw === "" ? [] : raw.split("&");
+  let done = false;
+  const out: string[] = [];
+  for (const pair of pairs) {
+    const eq = pair.indexOf("=");
+    const name = eq < 0 ? pair : pair.slice(0, eq);
+    let decoded = name;
+    try { decoded = decodeURIComponent(name.replace(/\+/g, " ")); } catch { /* an undecodable name is not `t` */ }
+    if (decoded === "t") {
+      if (!done) { out.push(value); done = true; }
+      continue; // a second `t` is dropped: Stash reads the first only
+    }
+    out.push(pair);
+  }
+  if (!done) out.push(value);
+  return "?" + out.join("&");
 }

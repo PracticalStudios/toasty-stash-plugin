@@ -62,9 +62,15 @@ export default function WatchUpNextPanel(props: WatchUpNextPanelProps): React.Re
     // other keys typed here stay here: the player's keys (K, M, F, ...) wait while the panel is open
     if (e.key.length === 1 || e.key.startsWith("Arrow") || e.key === "Home" || e.key === "End" || e.key === " ") e.stopPropagation();
   };
+  // P8: Stash's own key library (Mousetrap) also listens to `keypress` on the document ("?" opens Stash's manual): a printable key typed in the panel stays in it
+  const onKeyPress = (e: React.KeyboardEvent<HTMLDivElement>): void => {
+    const t = e.target as HTMLElement;
+    if (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA") return;
+    e.stopPropagation();
+  };
   return (
     <div ref={rootRef} className="ts-wc__up ts-wc__dark" role="dialog" aria-label={resolveText(text("playerUpNext"))} data-testid="watch-upnext-panel"
-      onKeyDown={onKeyDown} onWheel={(e) => e.stopPropagation()}>
+      onKeyDown={onKeyDown} onKeyPress={onKeyPress} onWheel={(e) => e.stopPropagation()}>
       <div className="ts-wc__up-head">
         <Pressable className="ts-wc__up-close" ariaLabel={text("playerPanelClose")} attrs={{ "data-testid": "watch-upnext-close" }} onPress={onClose}>
           <span className="ts-icon ts-icon--w-close" aria-hidden="true" />

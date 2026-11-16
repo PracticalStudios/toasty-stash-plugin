@@ -1,0 +1,92 @@
+/* Design tokens that nothing in src/ or tests/ reads yet (moved out of src/core/tokens.css on 2026-11-16 to make room in the
+   start-up stylesheet, which every Stash page loads; this file is in the screens stylesheet, loaded with the first screen).
+   Same values, same selector as in tokens.css. A piece that starts using one of these on a Stash page that is not ours (the
+   shell, the files named *.shell.css under src/ui) must move its line back to src/core/tokens.css, because this sheet is not there; a screen
+   can use them as before. */
+body:not(.toasty-theme-off), body.toasty-active,
+.ts-root {
+  --ts-steel: #25211D;   /* steel: app role (theme_colors.dart) */
+  --ts-skeleton-highlight: rgba(255, 255, 255, 0.06);
+  --ts-inverse-action: #8A5A2B;
+  --ts-tab-bar-bg: rgba(23, 22, 20, 0.96);
+  --ts-state-hover: 0.08;
+  --ts-state-focus: 0.10;
+  --ts-state-press: 0.12;
+  --ts-media-backdrop: #111111;
+  --ts-overlay-scrim: rgba(0, 0, 0, 0.45);
+  --ts-media-buffered: rgba(255, 255, 255, 0.45);
+  --ts-media-label-opacity: 0.75;
+  --ts-slice-crust: #8A5A2B;
+  --ts-slice-crumb: #F0C778;
+  --ts-slice-face: #3A2A1E;
+  --ts-bottom-bar-h: 56px;
+  --ts-roomy-content: 720px;
+  --ts-seek-thumb: 14px;
+  --ts-dur-theater-open: 380ms;       /* durTheaterOpen (tokens.dart); spec: theater enter */
+  --ts-dur-theater-close: 240ms;      /* durTheaterClose (tokens.dart) */
+  --ts-dur-slideshow-fade: 400ms;     /* durSlideshowFade (tokens.dart) */
+  --ts-dur-strip-in: 240ms;           /* durStripIn (tokens.dart) */
+  --ts-dur-strip-out: 200ms;          /* durStripOut (tokens.dart) */
+  --ts-dur-press-release-tile: 260ms; /* durPressReleaseTile (tokens.dart) */
+  --ts-dur-ceiling: 500ms;            /* durCeiling (tokens.dart); spec: hard ceiling 500 ms */
+  --ts-dur-reveal-cap: 500ms;         /* durRevealCap (tokens.dart) */
+  --ts-dur-breath-ramp: 900ms;        /* durBreathRamp (tokens.dart) */
+  --ts-dur-buffering-out: 160ms;      /* durBufferingOut (tokens.dart) */
+  --ts-dur-sheet-enter: 400ms;        /* spec: bottom sheet slide 400 ms, sheet curve */
+  --ts-dur-scrim: 300ms;              /* spec: scrim fade 300 ms */
+  --ts-dur-top-bar-show: 300ms;       /* spec: top bar show 300 ms */
+  --ts-dur-spring-back: 300ms;        /* spec: cancel, spring back 300 ms */
+  --ts-dur-dialog-enter: 360ms;       /* spec: dialog enter 360 ms */
+  --ts-dur-dialog-exit: 200ms;        /* spec: dialog exit 200 ms */
+  --ts-dur-menu-enter: 240ms;         /* spec: context menu enter 240 ms */
+  --ts-dur-menu-stagger: 18ms;        /* spec: context menu items stagger 18 ms */
+  --ts-dur-overlay-enter: 320ms;      /* spec: sort, filter and info overlays 320 ms */
+  --ts-dur-row-expand: 380ms;         /* spec: row expand 380 ms */
+  --ts-dur-search-expand: 260ms;      /* spec: toolbar search expand 260 ms */
+  --ts-dur-view-switch: 240ms;        /* spec: view switch content crossfade 240 ms */
+  --ts-dur-hero-enter: 400ms;         /* spec: hero enter 400 ms */
+  --ts-dur-card-dwell: 400ms;         /* spec: card settle dwell 400 ms */
+  --ts-dur-ken-burns: 500ms;          /* spec: card settle Ken Burns 500 ms */
+  --ts-dur-meta-fade: 240ms;          /* spec: meta fade-up 240 ms */
+  --ts-dur-portrait-fullscreen: 400ms; /* spec: portrait to fullscreen 400 ms */
+  --ts-dur-double-open-gate: 450ms;   /* spec: 450 ms double-open gate (behavior, not motion) */
+  --ts-dur-push-backstop: 460ms;      /* spec: push timeout backstop 460 ms */
+  --ts-dur-label-show: 700ms;         /* spec: double-tap label shows 700 ms */
+  --ts-dur-marker: 160ms;             /* spec: marker dot scale 160 ms */
+  --ts-dur-seek-thumb-scale: 180ms;   /* spec: seek thumb scale 180 ms spring */
+  --ts-dur-sprite-strip: 140ms;       /* spec: sprite strip 140 ms */
+  --ts-dur-long-press-in: 180ms;      /* spec: long-press 2x badge in 180 ms */
+  --ts-dur-long-press-out: 140ms;     /* spec: long-press 2x badge out 140 ms */
+  --ts-dur-edge-bar: 200ms;           /* spec: edge brightness and volume bars 200 ms */
+  --ts-dur-progress-grow: 260ms;      /* spec: progress bar heights 260 ms */
+  --ts-dur-pager: 200ms;              /* spec: pager page change crossfade 200 ms */
+  --ts-dur-wizard-dots: 160ms;        /* spec: wizard dots color 160 ms */
+  --ts-dur-wizard-scale: 280ms;       /* spec: wizard dots scale 280 ms */
+  --ts-dur-state-layer: 160ms;        /* spec: state-layer ink fade 160 ms */
+  --ts-dur-tab-in: 220ms;             /* spec: tab switch in 220 ms */
+  --ts-dur-tab-out: 180ms;            /* spec: tab switch out 180 ms (reels_chrome.dart chromeFade has the same value) */
+  --ts-dur-replace: 150ms;            /* spec: replace (entity chip hop) crossfade 150 ms */
+  --ts-dur-settle: 180ms;             /* spec: drag commit settle 180 ms */
+  --ts-ease-decel: cubic-bezier(0, 0, 0.2, 1);        /* Cubic(0, 0, 0.2, 1): ReelsLook.ease (reels_chrome.dart:109), AutoHideBarsSpec.curve (auto_hide_bars.dart:49), the Home chip switch-in */
+  --ts-ease-out-std: cubic-bezier(0, 0, 0.58, 1);     /* Curves.easeOut = Cubic(0, 0, 0.58, 1) (Flutter) */
+  --ts-ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Curves.easeOutCubic = Cubic(0.215, 0.61, 0.355, 1) (Flutter; player_seek_feedback.dart:268) */
+  --ts-dur-switch-out: 110ms;         /* HomeView.switchOut (home_root_screen.dart:129) */
+  --ts-dur-scrub-grow: 150ms;         /* _grow (reels_progress_bar.dart:53) */
+  --ts-dur-poster-video: 100ms;       /* _crossfade, poster to video (reels_page.dart:404) */
+  --ts-dur-seek-appear: 120ms;        /* SeekFeedback appear (player_seek_feedback.dart:54) */
+  --ts-dur-seek-chevron-delay: 50ms;  /* chevronDelay (player_seek_feedback.dart:60) */
+  --ts-dur-seek-chevron-step: 80ms;   /* chevronStep (player_seek_feedback.dart:61) */
+  --ts-dur-seek-chevron-slide: 400ms; /* chevronSlide (player_seek_feedback.dart:62) */
+  --ts-ease-in-out: cubic-bezier(0.42, 0, 0.58, 1); /* Curves.easeInOut = Cubic(0.42, 0, 0.58, 1) (Flutter) */
+  --ts-tab-pill-w: 64px;           /* the selected pill of the app's tab bar, 64 x 32 */
+  --ts-tab-pill-h: 32px;
+  --ts-ribbon-feed: 3px;           /* ribbonFeed: the playing strip of a Feed card */
+  --ts-inline-play: 52px;          /* inlinePlayButton */
+  --ts-list-thumb: 64px;           /* listThumbCompact */
+  --ts-media-overlay-gap: 4.2px;    /* mediaOverlayGap = 0.3 * webRem(14); was rounded to 4 */
+  --ts-toast-travel-in: 20px;      /* toastTravelIn */
+  --ts-dur-open-page: 160ms;       /* durOpenPage */
+  --ts-reel-chevron: 18px;         /* chevronSize, filterChevron */
+  --ts-weight-regular: 400;        /* body and label medium (tokens.dart 836-845) */
+  --ts-measure-field: 12rem;       /* the text column of a settings row before it wraps */
+  --ts-menu-max-h: 520px;          /* the height cap of a menu window and of the suggestion panel; web value */}

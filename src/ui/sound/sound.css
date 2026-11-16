@@ -68,7 +68,7 @@
 /* knob and fill are --ts-link: the look's accent in the dark looks, its darker step in the Light looks, where --ts-accent on the disc with the pointer on it
    was 2.4 to 2.7 : 1 (Z2); with --ts-link every look holds 3.2 : 1 or more on the hovered capsule */
 .ts-sound--column .ts-sound__panel .ts-slider__fill { background: var(--ts-link); }
-.ts-sound--column .ts-sound__panel .ts-slider .ts-slider__thumb { left: calc(8px + (100% - 16px) * var(--ts-slider-value)); width: 16px; height: 16px; margin: -8px 0 0 -8px; background: var(--ts-link); transform: none; box-shadow: none; transition: none; } /* no growth, no halo, also while dragged or hovered */
+.ts-sound--column .ts-sound__panel .ts-slider .ts-slider__thumb { left: calc(8px + (100% - 16px) * var(--ts-slider-value)); right: auto /* resets the kit's inline-start placement (`right` in rtl); the rule below flips `left` itself */; width: 16px; height: 16px; margin: -8px 0 0 -8px; background: var(--ts-link); transform: none; box-shadow: none; transition: none; } /* no growth, no halo, also while dragged or hovered */
 .ts-sound--column .ts-sound__panel .ts-slider .ts-slider__bubble { display: none; } /* no number bubble */
 /* right-to-left: the kit's slider already reads the pointer mirrored (0 at the start edge, which is the right one), but draws its fill and knob from the left; here the column's
    knob and fill follow the mirrored math (the shared kit stylesheet is not changed) */

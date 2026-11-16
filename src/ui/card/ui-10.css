@@ -55,3 +55,15 @@
 
 /* added: the wrappers of the preview (C-H31) and the scrub (C-W16): plain blocks, so the card's layout does not change */
 .ts-preview-scope, .ts-scrub-scope { display: block; min-width: 0; }
+
+/* a studio name drawn over a picture or a video is a link (src/home/StudioLink.tsx): the slot keeps the surface's place and look, the link is the only part that takes the pointer; desktop additions only: pointer cursor, underline on hover and keyboard focus */
+.ts-root .ts-studio-slot.ts-studio-slot { overflow: visible; pointer-events: none; }
+.ts-studio-link { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: inherit; text-decoration: none; text-align: inherit; cursor: pointer; pointer-events: auto; border-radius: var(--ts-radius-sm); }
+.ts-studio-link:focus-visible { text-decoration: underline; }
+@media (hover: hover) { .ts-studio-link:hover { text-decoration: underline; } }
+/* the Home card's frame: the scope holds the picture link and the studio link side by side, the studio link lies above the frame */
+.ts-card > .ts-preview-scope { position: relative; }
+.ts-card > .ts-preview-scope > .ts-thumb__studio { z-index: 1; }
+/* the name inside one line of text (the top bar of the watch page, the Feed pager's title block): the link stays in the run */
+.ts-studio-slot--inline { display: inline; }
+.ts-studio-slot--inline > .ts-studio-link { display: inline; max-width: none; overflow: visible; }

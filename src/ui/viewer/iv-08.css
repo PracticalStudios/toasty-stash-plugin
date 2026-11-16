@@ -1,0 +1,45 @@
+/* IV-08: the viewer page (C-IV02): the fitted photo, the stand-in, thumbnail then full picture, the spinner, rotation, the clip.
+   Prototype: .planning/plugin/prototype/components/gallery-viewer.css (.ts-iv__slide, .ts-iv__pic). App: viewer_page.dart,
+   viewer_image.dart, viewer_open_stand_in.dart, viewer_clip.dart. The page has no ground of its own (the viewer's layer paints the
+   look's wall); every colour is a token; the media has no radius, no border and no shadow (never cropped, no box behind it). */
+
+.ts-iv8 { position: relative; width: 100%; height: 100%; overflow: hidden; }
+.ts-iv8[data-state="failing"] { cursor: pointer; }
+
+/* the zoom layer's transform (scale about the window's centre) and the turn: one box, the photo's own fitted size */
+.ts-iv8__zoom { position: absolute; inset: 0; transform-origin: 50% 50%; will-change: transform; }
+.ts-iv8__turn { position: absolute; left: 50%; top: 50%; transform-origin: 50% 50%; transition: transform var(--ts-dur-state) var(--ts-ease-emphasized); }
+.ts-iv8__turn[data-instant="true"] { transition: none; }
+
+/* every layer fills the box; contain keeps the photo whole when its size is not known (the box is then the window) */
+.ts-iv8__thumb, .ts-iv8__full, .ts-iv8__stand, .ts-iv8__video, .ts-iv8__placeholder { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border: 0; border-radius: 0; box-shadow: none; user-select: none; -webkit-user-select: none; }
+.ts-iv8__thumb, .ts-iv8__full, .ts-iv8__video { object-fit: contain; }
+.ts-iv8__stand[data-fit="cover"] { object-fit: cover; }
+.ts-iv8__stand[data-fit="contain"] { object-fit: contain; }
+.ts-iv8__stand { pointer-events: none; }
+
+/* the full picture arrives by a fade over the thumbnail (durImageFade, the sheet curve); one that was already complete shows at once */
+.ts-iv8__full { opacity: 0; transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
+.ts-iv8__full[data-shown="true"] { opacity: 1; }
+.ts-iv8__full[data-sync="true"] { transition: none; }
+
+/* the spinner: the kit's gate (0.3 s, held 0.5 s) decides; this only centres it over the page and lets clicks through */
+.ts-iv8__spin { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.ts-iv8__spin .ts-spinner::before { border-top-color: var(--ts-accent); }
+/* a loading mark is a meaningful graphic: 3 : 1 against the ring's track (--ts-fill-strong) in every look. In the four light looks the accent has 2.69 / 2.88 / 2.57 / 2.50 : 1
+   there, so they use the accent's pressed shade (4.05 / 3.69 / 3.29 / 3.20 : 1); the dark looks keep the accent (3.35 to 6.78 : 1). */
+[data-ts-look="light"] .ts-iv8__spin .ts-spinner::before, [data-ts-look="naturalLight"] .ts-iv8__spin .ts-spinner::before,
+[data-ts-look="paper"] .ts-iv8__spin .ts-spinner::before, [data-ts-look="soft"] .ts-iv8__spin .ts-spinner::before { border-top-color: var(--ts-accent-pressed); }
+
+/* the clip: the video fills the box; the poster (the thumbnail layer) fades out over the poster fade once it plays */
+.ts-iv8__clip { position: absolute; inset: 0; }
+.ts-iv8__clipvideo { position: absolute; inset: 0; }
+.ts-iv8__poster { position: absolute; inset: 0; opacity: 1; transition: opacity var(--ts-dur-poster-fade) var(--ts-ease-sheet); pointer-events: none; }
+.ts-iv8__poster[data-hidden="true"] { opacity: 0; }
+/* the buffering ring on the look's own ground (the kit's ring is white for the always-dark Reels ground; here the ground is light in the light looks) */
+.ts-iv8 .ts-buffering { border-color: var(--ts-fill-strong); border-top-color: var(--ts-text); }
+
+/* reduced motion: no fade, no turn animation, no poster fade (instant) */
+@media (prefers-reduced-motion: reduce) {
+  .ts-iv8__full, .ts-iv8__turn, .ts-iv8__poster { transition: none; }
+}

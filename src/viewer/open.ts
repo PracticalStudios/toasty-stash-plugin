@@ -103,6 +103,10 @@ export interface ViewerController {
   close(): void;
   /** O4: the photo shown after paging settled (also once for the first photo when its id was not known at the open). */
   settled(index: number, imageId: string): void;
+  /** IV-15: the layer moved between the single view and the grid (the grid flag rides in the address's list token, IV-001). With `at`
+   *  the photo the view now stands on is written too (grid to single: the photo chosen; single to grid: the photo shown), so the two
+   *  changes are ONE rewrite of the current entry (no new entry, RT-01's marker kept). Ignored when the viewer is not open. */
+  setGrid(grid: boolean, at?: { readonly index: number; readonly imageId: string }): void;
   /** The layer's close flight ended: the session ends (ignored for another or an older session). */
   closed(sessionId: number): void;
   /** G18 (host only, rule H2): the router's entry carries `image=` `routerImage`. When it names another photo than the
@@ -326,6 +330,13 @@ export function createViewerController(): ViewerController {
       l.shown = listAt(l.session.list, index, imageId);
       // A pushed entry still waiting (O2) takes the newest values when it is pushed.
       if (l.session.entry === "pushed" && !l.handle) return;
+      writeAddress(l, currentQuery(l));
+    },
+    setGrid(grid, at) {
+      const l = live;
+      if (!l || l.session.phase !== "open") return;
+      l.shown = at !== undefined && Number.isSafeInteger(at.index) && at.index >= 0 && at.imageId ? { ...listAt(l.shown, at.index, at.imageId), grid } : { ...l.shown, grid };
+      if (l.session.entry === "pushed" && !l.handle) return; // its entry is not pushed yet: it takes the newest values when it is pushed
       writeAddress(l, currentQuery(l));
     },
     closed(sessionId) {

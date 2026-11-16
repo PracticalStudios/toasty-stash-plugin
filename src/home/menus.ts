@@ -11,7 +11,9 @@ import { entityCardMenuItems, galleryCardMenuItems, imageCardMenuItems, sceneCar
 import type { MenuItemSpec, ToastHost } from "../ui/props";
 import { text } from "../ui/text";
 import type { BrowseItem, ItemOpenTarget } from "./api";
-import { itemHref, itemOpenTarget } from "./itemOpen";
+import { itemHref, itemOpenTarget, stashHref } from "./itemOpen";
+import { routeUrl } from "../shell/routes";
+import { PLUGIN_GALLERY_PAGE } from "../viewer/flag";
 
 /** The For you card actions, from src/foryou/cardFeedback.ts (another agent writes it; this file does not import it).
  *  Each may be absent: its row is then not in the menu. */
@@ -85,7 +87,11 @@ export function homeCardMenuItems(item: BrowseItem, d: HomeMenuDeps): MenuItemSp
     case "gallery": {
       // The app gives the For you rows only to a gallery with an id (gallery_card_actions.dart forYou: id.isNotEmpty).
       const fy = d.forYou && item.id !== "" ? forYouRows(item, d) : [];
-      return joinGroups([fy, galleryCardMenuItems({ onDetails: details })]);
+      // GV-005: "Details" is the gallery's PAGE, never the viewer or the lightbox: the plugin's page when PLUGIN_GALLERY_PAGE (not built yet), else Stash's own.
+      const galleryDetails = (): void => d.navigate(item.id !== ""
+        ? { kind: "stash_page", href: PLUGIN_GALLERY_PAGE ? routeUrl("gallery", { galleryId: item.id }) : stashHref("gallery", item.id) }
+        : itemOpenTarget(item, "home"));
+      return joinGroups([fy, galleryCardMenuItems({ onDetails: galleryDetails })]);
     }
     case "performer":
     case "studio":
@@ -109,7 +115,7 @@ export function homeCardMenuItems(item: BrowseItem, d: HomeMenuDeps): MenuItemSp
       const galleryId = item.card.galleries[0]?.id;
       return imageCardMenuItems({
         onOpen: () => d.navigate(itemOpenTarget(item, "home")),
-        onGoGallery: galleryId ? () => d.navigate({ kind: "lightbox", galleryId, imageId: null }) : undefined,
+        onGoGallery: galleryId ? () => d.navigate({ kind: "stash_page", href: PLUGIN_GALLERY_PAGE ? routeUrl("gallery", { galleryId }) : stashHref("gallery", galleryId) }) : undefined,
       });
     }
     case "group":

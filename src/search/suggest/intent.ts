@@ -2,7 +2,7 @@
  * SG-01 intent.ts: which search the USER started (Enter in the field, the panel's Search row, an earlier-search row). The app stores a
  * search only when it was submitted by the user and then found something (search_controller.dart:144 _rememberPending, :452-455); a results
  * page reached by Back / Forward, a reload or a pasted link stores nothing. A leaf module with no imports (it is in the start-up bundle,
- * through SearchField.tsx); it imports only one constant of state.ts.
+ * through SearchField.tsx); it imports only the minimum from address.ts (state.ts re-exports it).
  *
  * WHEN THE INTENT ENDS (the app drops it when its search screen closes, search_controller.dart:80-90 onDispose, :193 _clearResults):
  *  1. the search settled: found something (stored) or found nothing / failed (dropped): session.ts watchSearchState;
@@ -12,7 +12,7 @@
  *  4. a newer user search replaces it;
  *  5. time: an intent older than USER_SEARCH_MAX_MS (30 s) is not pending any more (pendingUserSearch gives null).
  */
-import { SEARCH_MIN_CHARS } from "../state";
+import { SEARCH_MIN_CHARS } from "../address";
 
 /** How long a started search may stay unsettled before it no longer counts. */
 export const USER_SEARCH_MAX_MS = 30_000;

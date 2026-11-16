@@ -64,7 +64,10 @@
 .ts-wc__panel { position: absolute; left: 0; right: 0; bottom: var(--ts-wc-zone); }
 .ts-wc__row { display: flex; flex-wrap: nowrap; align-items: center; gap: 4px; height: var(--ts-wc-row); padding: 0 8px; white-space: nowrap; overflow: visible; }
 .ts-wc__row[data-fold~="chapter"] .ts-wc__chapter, .ts-wc__row[data-fold~="theater"] [data-testid="watch-theater"],
-.ts-wc__row[data-fold~="autoplay"] .ts-wc-autoplay { display: none; }
+.ts-wc__row[data-fold~="autoplay"] .ts-wc-autoplay, .ts-wc__row[data-fold~="captions"] [data-testid="watch-captions"], .ts-wc__row[data-fold~="upnext"] [data-testid="watch-upnext"],
+.ts-wc__row[data-fold~="skip"] [data-testid="watch-previous"], .ts-wc__row[data-fold~="skip"] [data-testid="watch-next"] { display: none; }
+/* MF8: the sound hint folds first; it leaves the flow but keeps its box (so its width can still be measured to know when it fits again) */
+.ts-wc__row[data-fold~="hint"] .ts-wc-hint { position: absolute; visibility: hidden; pointer-events: none; }
 
 /* the row's ONE tooltip (src/watch/RowTip.tsx, design 2.11 / 2.12): the dark "cinema" surface in both looks (the dark look's raised surface and ink, as local
    properties: tokens wanted), above the row, kept 8 px inside the stage by the piece (left is set by it), after the kit's tooltip delay. It wraps inside the
@@ -104,6 +107,9 @@
 
 .ts-wc__time { display: inline-flex; align-items: center; flex: none; height: var(--ts-wc-btn); padding: 0 8px; border: 0; border-radius: var(--ts-radius-sm);
   background: transparent; color: var(--ts-media-ink); font: var(--ts-label-md); font-variant-numeric: tabular-nums; cursor: pointer; text-shadow: var(--ts-media-shadow); }
+/* Q5: the last resort of a narrow stage at a large text size: the time in two lines (the position over "/ total"); the grid shrinks each part to its own width */
+.ts-wc__row[data-fold~="stack"] .ts-wc__time { height: auto; min-height: var(--ts-wc-btn); padding: 0 4px; }
+.ts-wc__row[data-fold~="stack"] .ts-wc__time > span { display: grid; justify-items: start; line-height: 1; }
 .ts-wc__time:hover { background: var(--ts-media-hover-layer); }
 .ts-wc__chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; font: var(--ts-label-md); color: var(--ts-media-ink);
   text-shadow: var(--ts-media-shadow); }
@@ -142,16 +148,16 @@
 .ts-wc .ts-wc-autoplay__track { background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-ink-muted); }
 .ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent-soft); box-shadow: inset 0 0 0 1px var(--ts-media-accent); }
 
-/* FULL SCREEN (P6, design 5 / acceptance 45): the stage element is full screen, so these sizes are CSS alone: row 56, buttons 48, glyphs 28, the time and the
+/* FULL SCREEN (P6, design 5 / acceptance 45): the page's frame `.ts-watch` is full screen and shows the stage alone (watch.css), so these sizes are CSS alone: row 56, buttons 48, glyphs 28, the time and the
    chapter name one text step up, the bar's zone 28, the gradient 1.2 times as tall (every stop scaled). Previous / Next are 48 circles with a 34 glyph and Play
    a 56 circle with a 44 glyph (the app's ratios, 0.71 and 0.78); the center disc is unchanged. The Feed pager's full screen is its own (the pager root). */
-.ts-watch-stage:fullscreen .ts-wc { --ts-wc-row: 56px; --ts-wc-btn: 48px; --ts-wc-glyph: 28px; --ts-wc-zone: 28px;
+.ts-watch:fullscreen .ts-watch-stage .ts-wc { --ts-wc-row: 56px; --ts-wc-btn: 48px; --ts-wc-glyph: 28px; --ts-wc-zone: 28px;
   --ts-wc-gradient: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.74) 58px, rgba(0, 0, 0, 0.66) 86px, rgba(0, 0, 0, 0.3) 134px, rgba(0, 0, 0, 0) 182px); }
-.ts-watch-stage:fullscreen .ts-wc__gradient { height: 182px; }
-.ts-watch-stage:fullscreen .ts-wc-btn--circle .ts-icon { width: 34px; height: 34px; }
-.ts-watch-stage:fullscreen .ts-wc-btn--play { width: 56px; height: 56px; }
-.ts-watch-stage:fullscreen .ts-wc-btn--play .ts-icon { width: 44px; height: 44px; }
-.ts-watch-stage:fullscreen .ts-wc__time, .ts-watch-stage:fullscreen .ts-wc__chapter { font: var(--ts-label-lg); }
+.ts-watch:fullscreen .ts-watch-stage .ts-wc__gradient { height: 182px; }
+.ts-watch:fullscreen .ts-watch-stage .ts-wc-btn--circle .ts-icon { width: 34px; height: 34px; }
+.ts-watch:fullscreen .ts-watch-stage .ts-wc-btn--play { width: 56px; height: 56px; }
+.ts-watch:fullscreen .ts-watch-stage .ts-wc-btn--play .ts-icon { width: 44px; height: 44px; }
+.ts-watch:fullscreen .ts-watch-stage .ts-wc__time, .ts-watch:fullscreen .ts-watch-stage .ts-wc__chapter { font: var(--ts-label-lg); }
 /* D179: entering or leaving full screen changes the controls at once, with no fade (Controls.tsx sets .is-instant for a moment) */
 .ts-wc.is-instant .ts-wc__gradient, .ts-wc.is-instant .ts-wc__center, .ts-wc.is-instant .ts-wc__panel, .ts-wc.is-instant .ts-wc__top, .ts-wc.is-instant .ts-wc-bar__track,
 .ts-wc.is-instant .ts-wc-seg { transition: none; }
@@ -199,6 +205,7 @@
 .ts-wc__dark { color-scheme: dark; --ts-raised: #302A24; --ts-surface: #25211D; --ts-card: #25211D; --ts-wall: #171614; --ts-text: #F4EEE5; --ts-text-muted: #B5AB9F; --ts-text-tertiary: #B1A58F;
   --ts-outline: #38322B; --ts-outline-variant: #302A24; --ts-accent: #E8B56A; --ts-link: #E8B56A; --ts-on-accent: #171614; --ts-accent-soft: rgba(232, 181, 106, 0.18);
   --ts-hover-layer: rgba(244, 238, 229, 0.08); --ts-press-layer: rgba(244, 238, 229, 0.12); --ts-fill: #302A24; --ts-fill-strong: #38322B; --ts-fill-raised: #38322B;
+  --ts-star-empty: #897052; /* P6: the switch's off track and the slider's rail read this; Toasty Light has its own value, so reset it: the window is the same in every look */
   --ts-card-hover: #1E1B18; --ts-skeleton: #38322B; --ts-skeleton-highlight: rgba(255, 255, 255, 0.06); --ts-shadow-window: 0 8px 28px rgba(0, 0, 0, 0.45);
   background: var(--ts-raised); color: var(--ts-text); }
 .ts-wc__win, .ts-wc__up { position: absolute; z-index: 3; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ts-outline-variant);
@@ -212,22 +219,38 @@
 @keyframes ts-wc-gear-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 [dir="rtl"] .ts-wc-gear__page { animation-name: ts-wc-gear-in-rtl; }
 @keyframes ts-wc-gear-in-rtl { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
-.ts-wc__win .ts-window-row { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: 2.5rem; box-sizing: border-box; padding: var(--ts-space-1) var(--ts-space-4); border: 0; border-radius: 0;
+/* P5: the rows are the app's (anchored_window.dart AnchoredWindowRow): inset 6 px from the window's sides with 1 px between, 10 px corners (radius - 2), 8 px inside, the
+   selected row filled. Taller than the app's minimum for nothing: 40 px stays (a pointer-sized target, design 1.1). The window's surface is the same value as `--ts-fill`
+   here, so the fill is the next step up (`--ts-fill-strong`). These rules are the gear window's own; the shared window kit is untouched. */
+.ts-wc__win .ts-window-row { display: flex; align-items: center; gap: var(--ts-space-3); width: calc(100% - 12px); min-height: 2.5rem; box-sizing: border-box; margin: 1px 6px; padding: var(--ts-space-1) var(--ts-space-2); border: 0; border-radius: 10px;
   background: transparent; color: var(--ts-text); font: var(--ts-body-md); text-align: start; cursor: pointer; }
-.ts-wc__win .ts-window-row:hover { background: var(--ts-hover-layer); }
-.ts-wc__win .ts-window-row:focus-visible { outline-offset: -2px; background: var(--ts-hover-layer); }
+/* Q3 (ruling): the selected / focused row keeps this visible fill. In the app's Toasty dark the selected fill equals the window surface (fine on a touch screen), but on a desktop the keyboard-focused row must be visible. */
+.ts-wc__win .ts-window-row.is-selected { background: var(--ts-fill-strong); }
+.ts-wc__win .ts-window-row:hover { background: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)), var(--ts-fill-strong); }
+.ts-wc__win .ts-window-row:not(.is-selected):hover { background: var(--ts-hover-layer); }
+.ts-wc__win .ts-window-row:focus-visible { outline-offset: -2px; background: var(--ts-fill-strong); }
 .ts-wc__win .ts-window-row__lead { flex: none; display: inline-grid; place-items: center; color: var(--ts-text); }
 .ts-wc__win .ts-window-row__lead .ts-icon { width: 20px; height: 20px; }
 .ts-wc__win .ts-window-row__text { flex: 1; min-width: 0; }
 .ts-wc__win .ts-window-row__label { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
 .ts-wc__win .ts-window-row.is-selected .ts-window-row__label { font-weight: var(--ts-weight-semibold, 600); }
 .ts-wc-gear__detail { flex: none; max-width: 116px; padding-inline-start: var(--ts-space-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+/* E4: the Quality row's value wraps instead of cutting (a server label such as "MP4 Standard (480p)", and 200 % text); a list entry's note sits under its label.
+   A failed source reads in the muted text color (7.1 : 1 on the window, 5.6 : 1 on the selected fill) with its note; a source not playable yet takes the kit's disabled look (opacity
+   var(--ts-disabled-opacity): 5.9 : 1 on the window) and no hover. Neither is told by color alone: the note says it. */
+.ts-wc-gear__detail--wrap { max-width: 55%; white-space: normal; overflow-wrap: anywhere; overflow: visible; text-overflow: clip; }
+.ts-wc__win .ts-window-row__note { display: block; font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-wc__win .ts-window-row.is-failed .ts-window-row__label { color: var(--ts-text-muted); }
+.ts-wc__win .ts-window-row.is-off { cursor: default; }
+.ts-wc__win .ts-window-row.is-off .ts-window-row__label, .ts-wc__win .ts-window-row.is-off .ts-wc-gear__check { opacity: var(--ts-disabled-opacity, 0.6); } /* the note keeps full muted text: 7.07 : 1 (at 0.6 it would be 3.46 : 1) */
+.ts-wc__win .ts-window-row.is-off:hover { background: transparent; }
+.ts-icon--w-tune { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6H13M19 6H20M16 3.5V8.5M4 12H5M11 12H20M8 9.5V14.5M4 18H9M15 18H20M12 15.5V20.5'/%3E%3C/svg%3E"); } /* P2-N2: Material tune_rounded redrawn: 3 lines, each interrupted by one knob (x 16 / 8 / 12), round ends */
 .ts-wc-gear__chev, .ts-wc-gear__check { flex: none; width: 20px; height: 20px; color: var(--ts-text-muted); }
 .ts-wc-gear__check { color: var(--ts-accent); }
 [dir="rtl"] .ts-wc-gear__chev { transform: scaleX(-1); }
 .ts-wc-gear__back { font-weight: var(--ts-weight-semibold, 600); }
-.ts-wc__win .ts-window__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-outline); }
-.ts-wc-gear__stepper { padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); }
+.ts-wc__win .ts-window__divider { height: 1px; margin: var(--ts-space-1) 14px; border: 0; background: var(--ts-outline); }
+.ts-wc-gear__stepper { padding: var(--ts-space-1) 14px var(--ts-space-2); }
 .ts-wc-gear__stepper-label { font: var(--ts-label-md); color: var(--ts-text-muted); }
 .ts-wc-gear__stepper-row { display: flex; align-items: center; }
 .ts-wc-gear__value { flex: 1; text-align: center; font: var(--ts-title-md); font-variant-numeric: tabular-nums; color: var(--ts-text); }
@@ -235,19 +258,26 @@
 .ts-wc-gear__step:hover:not(:disabled) { background: var(--ts-hover-layer); }
 .ts-wc-gear__step:disabled { opacity: var(--ts-disabled-opacity, 0.6); cursor: default; }
 .ts-wc-gear__step .ts-icon { width: 24px; height: 24px; }
-.ts-wc-gear__range { display: block; width: 100%; margin: var(--ts-space-1) 0 0; accent-color: #E8B56A; cursor: pointer; }
+/* P9: the plugin's own slider (src/ui/Slider.tsx) in the app's amber (`--ts-slider-color` is `--ts-accent`, #E8B56A in this window); its value bubble shows while the knob is dragged or moved by keys (Q4, as the app's slider label does). The bubble follows the knob, clamped so that
+   it stays inside the slider (so inside the window) at both ends, at 200 % text and in right-to-left (`left` is physical, so the right-to-left rule flips the value); its colors are
+   pinned here because the dark block does not reset the kit's inverse-surface tokens. */
+.ts-wc-gear__range { display: block; width: 100%; margin: var(--ts-space-1) 0 0; }
+.ts-wc-gear__range .ts-slider { min-width: 0; --ts-slider-color: var(--ts-accent); --ts-wc-bw: calc(1.7em + 8px); }
+.ts-wc-gear__range .ts-slider__bubble { left: clamp(var(--ts-wc-bw), calc(10px + (100% - 20px) * var(--ts-slider-value)), calc(100% - var(--ts-wc-bw))); background: #F4EEE5; color: #171614; z-index: 1; }
+.ts-wc-gear__range .ts-slider:dir(rtl) .ts-slider__bubble { left: clamp(var(--ts-wc-bw), calc(10px + (100% - 20px) * (1 - var(--ts-slider-value))), calc(100% - var(--ts-wc-bw))); }
+.ts-wc-gear__range .ts-slider.is-keying .ts-slider__bubble, .ts-wc-gear__range .ts-slider.is-dragging .ts-slider__bubble { display: block; transform: translateX(-50%); } /* Q8: not scaled down (the kit's 0.74 made the text about 9 px): the label's own 0.75rem */
+.ts-wc-gear__range .ts-slider:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: 2px; }
 
-.ts-wc__up { top: 72px; bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); inset-inline-end: 8px; width: min(400px, calc(100% - 16px)); border-radius: var(--ts-radius-lg, 16px);
-  opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out); }
-.ts-wc.is-shown .ts-wc__up { opacity: 1; pointer-events: auto; transition-timing-function: var(--ts-wc-in); }
-.ts-wc.is-instant .ts-wc__up { transition: none; }
-.ts-wc__up-head { flex: none; display: flex; justify-content: flex-end; padding: var(--ts-space-1) var(--ts-space-1) 0; }
+/* P1: the panel never fades: while it is open the controls are held up (Controls.tsx menuOpen), as the app's `_sheetOpen` does, and a full-screen change closes it */
+.ts-wc__up { top: 72px; bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); inset-inline-end: 8px; width: min(400px, calc(100% - 16px)); border-radius: var(--ts-radius-lg, 16px); }
+/* P10: 8 px round the close button, so its focus ring (2 px, 2 px off) lies whole inside the panel's rounded corner */
+.ts-wc__up-head { flex: none; display: flex; justify-content: flex-end; padding: var(--ts-space-2) var(--ts-space-2) 0; }
 .ts-wc__up-close { display: inline-grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--ts-text); cursor: pointer; }
 .ts-wc__up-close:hover { background: var(--ts-hover-layer); }
 .ts-wc__up-close .ts-icon { width: 24px; height: 24px; }
 .ts-wc__up-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--ts-space-4) var(--ts-space-4); user-select: text; -webkit-user-select: text; }
 .ts-wc__up .ts-watch-upnext__empty { margin: 0; padding: var(--ts-space-2) 0; font: var(--ts-body-md); color: var(--ts-text-muted); }
-@media (prefers-reduced-motion: reduce) { .ts-wc__win, .ts-wc-gear__page { animation: none; } .ts-wc__up { transition-duration: 1ms; } }
+@media (prefers-reduced-motion: reduce) { .ts-wc__win, .ts-wc-gear__page { animation: none; } }
 
 .ts-icon--w-queue { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3 10h11v2H3zm0-4h11v2H3zm0 8h7v2H3zm13-1v8l6-4z'/%3E%3C/svg%3E"); }
 .ts-icon--w-close { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z'/%3E%3C/svg%3E"); }
@@ -270,3 +300,6 @@
 .ts-icon--w-settings { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z'/%3E%3C/svg%3E"); }
 .ts-icon--w-closed-caption { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 7H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z'/%3E%3C/svg%3E"); }
 .ts-icon--w-closed-caption-off { --ts-icon-src: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4H5c-1.11 0-2 .9-2 2v12c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H5V6h14v12zM11 11H9.5v-.5h-2v3h2V13H11v1c0 .55-.45 1-1 1H7c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1zm7 0h-1.5v-.5h-2v3h2V13H18v1c0 .55-.45 1-1 1h-3c-.55 0-1-.45-1-1v-4c0-.55.45-1 1-1h3c.55 0 1 .45 1 1v1z'/%3E%3C/svg%3E"); }
+/* the studio name in the full-screen top bar is a link (src/home/StudioLink.tsx): it takes the pointer only while the controls show, as the bar's actions do */
+.ts-wc__top-sub .ts-studio-link { pointer-events: none; }
+.ts-wc.is-shown .ts-wc__top-sub .ts-studio-link { pointer-events: auto; }

@@ -13,7 +13,7 @@ import type { IndexView, PrefsEditEntry, RequestOptions, Result, ToastyError, Un
 import type { JsonMap } from "../core/contract";
 import { fail, isConnectivityError, ok, toastyError } from "../core/errors";
 import type { SavedFilter } from "../filters/api";
-import type { FirstLoadLine, HomeChip, HomeController, HomeControllerDeps, HomePrefs, HomeRowSpec, HomeState }
+import type { HomeChip, HomeController, HomeControllerDeps, HomePrefs, HomeRowSpec, HomeState }
   from "./api";
 import { createHomeForYouList, createHomeRowList, HomeRowListImpl } from "./lists";
 import type { HomeListBase } from "./lists";
@@ -45,60 +45,8 @@ export function homeChipEdit(chipId: string, ids: { readonly id: string; readonl
   };
 }
 
-// =====================================================================================================================
-// The first-load line (C-H07; first_load_line.dart, D195)
-// =====================================================================================================================
-
-/**
- * One state from IndexView, in the interface's order (first that holds wins): building, queued, notBuilt, ready,
- * hidden. Rules (first_load_line.dart):
- * - Once the first copy is done for this server the line never shows again (copyDone, D195), except the "ready"
- *   moment that follows a line shown in this page load: previous building, queued or notBuilt, and now done -> ready.
- * - "ready" stays ready while `previous` is ready: the caller (HM-05) shows it about 5 s (D195 Q4 B,
- *   first_load_line.dart:23) through the platform's scheduler, then passes `{ state: "hidden", copyDone: true }` as
- *   the next `previous`; from then on the result is hidden.
- * - building: status.phase "building", or our build job running (buildRun "running"), or the lease held while the
- *   copy is not complete (a build started from Stash's Tasks page is true information too). pass / done from the
- *   status; total = library_scenes in the scenes pass, library_galleries in the galleries pass, else null.
- * - queued: buildRun "queued". notBuilt: the index is empty and buildRun is a failed result (its code),
- *   ended_without_result or stopped, or status.build_error_code is set (that code).
- * - The backend missing (status null, buildRun idle): hidden.
- */
-export function firstLoadLineOf(view: IndexView, previous: FirstLoadLine | null): FirstLoadLine {
-  const status = view.status;
-  const copyDone = view.copyDone || status?.complete === true;
-  const shownBefore = previous !== null
-    && (previous.state === "building" || previous.state === "queued" || previous.state === "notBuilt");
-  if (copyDone) {
-    if (shownBefore || previous?.state === "ready") return { copyDone: true, state: "ready" };
-    return { copyDone: true, state: "hidden" };
-  }
-  if (previous?.copyDone === true) return { copyDone: true, state: "hidden" };
-  const run = view.buildRun;
-  const building = status?.phase === "building" || run.kind === "running"
-    || (view.task?.lease_held === true && status !== null && !status.complete);
-  if (building) {
-    const pass = status?.pass ?? null;
-    const total = status === null ? null
-      : pass === "scenes" ? status.library_scenes
-      : pass === "galleries" ? status.library_galleries
-      : null;
-    return { copyDone: false, state: "building", pass, done: status?.done ?? 0, total };
-  }
-  if (run.kind === "queued") return { copyDone: false, state: "queued" };
-  const empty = status === null || (status.scenes === 0 && status.galleries === 0);
-  if (empty) {
-    if (run.kind === "result" && !run.result.ok) {
-      return { copyDone: false, state: "notBuilt", reason: { kind: "failed", code: run.result.code } };
-    }
-    if (run.kind === "ended_without_result") return { copyDone: false, state: "notBuilt", reason: { kind: "ended_without_result" } };
-    if (run.kind === "stopped") return { copyDone: false, state: "notBuilt", reason: { kind: "stopped" } };
-    if (status !== null && status.build_error_code !== null) {
-      return { copyDone: false, state: "notBuilt", reason: { kind: "failed", code: status.build_error_code } };
-    }
-  }
-  return { copyDone: false, state: "hidden" };
-}
+// The first-load line (C-H07): firstLoadLineOf lives in src/core/firstLoadLine.ts since build status P1; re-exported here.
+export { firstLoadLineOf } from "../core/firstLoadLine";
 
 // =====================================================================================================================
 // The controller

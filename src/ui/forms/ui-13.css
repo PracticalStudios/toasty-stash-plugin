@@ -21,17 +21,18 @@
 /* ---- slider: position from --ts-slider-value (0 to 1) ---- */
 .ts-slider { --ts-slider-value: 0.5; --ts-slider-color: var(--ts-accent); display: block; position: relative; height: var(--ts-touch); min-width: 120px /* typed: narrowest slider; no token */; cursor: pointer; touch-action: none; border-radius: var(--ts-radius-sm); }
 .ts-slider__track { position: absolute; left: calc(var(--ts-icon-sm) / 2); right: calc(var(--ts-icon-sm) / 2); top: 50%; height: var(--ts-seek-track); margin-top: -2px; border-radius: calc(var(--ts-seek-track) / 2); background: var(--ts-star-empty) /* C-11: the unfilled rail is the 3:1 edge value */; }
-.ts-slider__fill { position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--ts-slider-value) * 100%); border-radius: calc(var(--ts-seek-track) / 2); background: var(--ts-slider-color); }
+/* Q1: the fill and the knob use inline-start, so a right-to-left page draws the slider mirrored (low end at the right; Slider.tsx flips the pointer and the arrow keys to match) */
+.ts-slider__fill { position: absolute; inset-inline-start: 0; top: 0; bottom: 0; width: calc(var(--ts-slider-value) * 100%); border-radius: calc(var(--ts-seek-track) / 2); background: var(--ts-slider-color); }
 .ts-slider__stops { position: absolute; left: 0; right: 0; top: 0; bottom: 0; display: flex; justify-content: space-between; align-items: center; }
 .ts-slider__stops > i { width: var(--ts-seek-track); height: var(--ts-seek-track); border-radius: 50%; background: var(--ts-text-muted); opacity: 0.7; }
-.ts-slider__thumb { position: absolute; top: 50%; left: calc(var(--ts-icon-sm) / 2 + (100% - var(--ts-icon-sm)) * var(--ts-slider-value)); width: var(--ts-icon-sm); height: var(--ts-icon-sm); margin: calc(var(--ts-icon-sm) / -2) 0 0 calc(var(--ts-icon-sm) / -2); border-radius: 50%; background: var(--ts-slider-color);
+.ts-slider__thumb { position: absolute; top: 50%; inset-inline-start: calc(var(--ts-icon-sm) / 2 + (100% - var(--ts-icon-sm)) * var(--ts-slider-value)); width: var(--ts-icon-sm); height: var(--ts-icon-sm); margin-block-start: calc(var(--ts-icon-sm) / -2); margin-inline-start: calc(var(--ts-icon-sm) / -2); border-radius: 50%; background: var(--ts-slider-color);
   transition: transform var(--ts-dur-micro) var(--ts-ease-sheet), box-shadow var(--ts-dur-micro); }
 .ts-slider__bubble { position: absolute; bottom: var(--ts-space-5); left: 50%; transform: translateX(-50%); padding: 2px var(--ts-space-2); border-radius: var(--ts-radius-sm); background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); font: var(--ts-label-md); white-space: nowrap; display: none; }
 .ts-slider.is-dragging .ts-slider__thumb, .ts-slider:active .ts-slider__thumb { transform: scale(1.35); box-shadow: 0 0 0 var(--ts-space-2) var(--ts-press-layer); }
 .ts-slider.is-dragging .ts-slider__bubble { display: block; transform: translateX(-50%) scale(0.74); }
 /* on Auto (C-Y08): grey track and value, the thumb is a hollow ring (radius 9, ring 2 px) */
 .ts-slider--auto { --ts-slider-color: var(--ts-text-muted); }
-.ts-slider--auto .ts-slider__thumb { width: calc(var(--ts-icon-sm) - 2px); height: calc(var(--ts-icon-sm) - 2px); margin: calc((var(--ts-icon-sm) - 2px) / -2) 0 0 calc((var(--ts-icon-sm) - 2px) / -2); background: var(--ts-wall); border: 2px solid var(--ts-text-muted); }
+.ts-slider--auto .ts-slider__thumb { width: calc(var(--ts-icon-sm) - 2px); height: calc(var(--ts-icon-sm) - 2px); margin-block-start: calc((var(--ts-icon-sm) - 2px) / -2); margin-inline-start: calc((var(--ts-icon-sm) - 2px) / -2); background: var(--ts-wall); border: 2px solid var(--ts-text-muted); }
 .ts-slider--warn { --ts-slider-color: var(--ts-queued); }
 .ts-slider:disabled, .ts-slider.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
 @media (hover: hover) { .ts-slider:hover .ts-slider__thumb { box-shadow: 0 0 0 calc(var(--ts-space-2) - 2px) var(--ts-hover-layer); } }
@@ -42,7 +43,7 @@
 .ts-slider--vertical { --ts-slider-thumb: var(--ts-icon-sm); width: var(--ts-touch); height: auto; min-width: 0; min-height: 120px /* typed: shortest vertical slider; no token */; }
 .ts-slider--vertical .ts-slider__track { left: 50%; right: auto; top: calc(var(--ts-slider-thumb) / 2); bottom: calc(var(--ts-slider-thumb) / 2); width: var(--ts-seek-track); height: auto; margin: 0 0 0 calc(var(--ts-seek-track) / -2); }
 .ts-slider--vertical .ts-slider__fill { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: calc(var(--ts-slider-value) * 100%); }
-.ts-slider--vertical .ts-slider__thumb { left: 50%; top: calc(var(--ts-slider-thumb) / 2 + (100% - var(--ts-slider-thumb)) * (1 - var(--ts-slider-value))); width: var(--ts-slider-thumb); height: var(--ts-slider-thumb); margin: calc(var(--ts-slider-thumb) / -2) 0 0 calc(var(--ts-slider-thumb) / -2); }
+.ts-slider--vertical .ts-slider__thumb { left: 50%; right: auto /* resets the base knob's inline-start placement, which is `right` in rtl */; top: calc(var(--ts-slider-thumb) / 2 + (100% - var(--ts-slider-thumb)) * (1 - var(--ts-slider-value))); width: var(--ts-slider-thumb); height: var(--ts-slider-thumb); margin: calc(var(--ts-slider-thumb) / -2) 0 0 calc(var(--ts-slider-thumb) / -2); }
 
 /* ---- segmented control ---- */
 .ts-segmented { display: flex; padding: 2px; gap: 2px; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); background: transparent; max-width: 100%; }
@@ -52,7 +53,7 @@
   transition: background-color var(--ts-dur-state) var(--ts-ease-emphasized), color var(--ts-dur-state) var(--ts-ease-emphasized); }
 .ts-segmented__item::after { content: ""; position: absolute; inset: calc((var(--ts-touch) - var(--ts-button-h-sm)) / -2) 0; }
 .ts-segmented--hug .ts-segmented__item { flex: 0 0 auto; }
-.ts-segmented__item[aria-pressed="true"], .ts-segmented__item[aria-checked="true"], .ts-segmented__item.is-selected { background: var(--ts-fill); color: var(--ts-text); }
+.ts-segmented__item[aria-pressed="true"], .ts-segmented__item[aria-checked="true"], .ts-segmented__item.is-selected { background: var(--ts-fill); color: var(--ts-text);  font-weight: 600 /* the app's StashSegmented: w600 selected (stash_segmented.dart:69) */; }
 @media (hover: hover) { .ts-segmented__item:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
 .ts-segmented__item.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
 .ts-segmented__item:active, .ts-segmented__item.is-pressed { background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }
@@ -113,6 +114,13 @@
 .ts-segmented__item { overflow: hidden; }
 /* 200 % text: a cell's label wraps (the control grows downward; the cells stay level) instead of ending in an ellipsis */
 .ts-segmented__label { min-width: 0; overflow: hidden; overflow-wrap: anywhere; text-align: center; }
+/* the selected label is bolder (600): a hidden copy of the label in the bold weight sits under it, so the cell is as wide as its bold
+   form for every option and the control does not change width when the selection moves */
+.ts-segmented__label { display: inline-flex; flex-direction: column; }
+.ts-segmented__label::after { content: attr(data-text); font-weight: 600; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; user-select: none; }
+/* one option that cannot be chosen now (aria-disabled): the kit's disabled look, no hover or press layer */
+.ts-segmented__item.is-option-disabled { opacity: var(--ts-disabled-opacity); cursor: default; }
+.ts-segmented__item.is-option-disabled:hover, .ts-segmented__item.is-option-disabled:active { background-image: none; }
 .ts-segmented__item { white-space: normal; }
 .ts-segmented--hug .ts-segmented__item { flex: 0 1 auto; }
 /* the slider is dragged with a mouse: dragging must not select text on the page */

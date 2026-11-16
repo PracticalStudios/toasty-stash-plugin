@@ -41,10 +41,10 @@
 .ts-tooltip { display: none; position: absolute; z-index: var(--ts-z-tooltip); top: calc(100% + var(--ts-space-2)); left: 50%; transform: translateX(-50%); padding: var(--ts-space-1) var(--ts-space-2); border-radius: var(--ts-radius-sm);
   background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); font: var(--ts-body-sm); width: max-content; max-width: min(20rem, calc(100vw - 16px)); overflow-wrap: anywhere; pointer-events: none;
   translate: var(--ts-tip-dx, 0px) var(--ts-tip-dy, 0px); }
-.ts-tooltip--end { left: calc(100% + var(--ts-space-2)); top: 50%; transform: translateY(-50%); }
-.ts-tooltip--start { left: auto; right: calc(100% + var(--ts-space-2)); top: 50%; transform: translateY(-50%); }
-.ts-tooltip--below-start { left: 0; transform: none; }
-.ts-tooltip--below-end { left: auto; right: 0; transform: none; }
+.ts-tooltip--end { inset-inline-start: calc(100% + var(--ts-space-2)); inset-inline-end: auto; top: 50%; transform: translateY(-50%); }
+.ts-tooltip--start { inset-inline-start: auto; inset-inline-end: calc(100% + var(--ts-space-2)); top: 50%; transform: translateY(-50%); }
+.ts-tooltip--below-start { inset-inline-start: 0; inset-inline-end: auto; transform: none; }
+.ts-tooltip--below-end { inset-inline-start: auto; inset-inline-end: 0; transform: none; }
 .ts-tooltip--above { top: auto; bottom: calc(100% + var(--ts-space-2)); }
 .ts-tooltip-host:focus-visible > .ts-tooltip { display: block; }
 .ts-tooltip-host.is-hover > .ts-tooltip { display: block; }

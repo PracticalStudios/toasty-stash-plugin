@@ -66,24 +66,38 @@ export function sideRoomFor(widthPx: number, rootPx: number, minimized: boolean)
   return Math.max(NAV_SIZES.railPx, rem(NAV_SIZES.railRem));
 }
 
-/** S1: the address is our watch page (the video player). There the side panel has no rail at any width: only the menu button (and the
- *  logo) stay, and the menu opens the full panel as a drawer. Never throws. */
-export function onWatchPage(): boolean {
+/** S2 (scope correction 2, amendment S2): the addresses where the user is viewing a video, a gallery or an image, under the page's base:
+ *  the plugin's watch page, the Feed's player window (its own address), the Reels screen, the plugin's gallery page; Stash's own scene,
+ *  image and gallery page (one item, numeric id; /scenes/new and /scenes/markers and the lists are not). */
+const VIEWING_ADDRESS = /^\/(?:plugins\/toasty\/(?:watch|feed\/play|reels|gallery)(?:\/|$)|(?:scenes|images|galleries)\/\d+(?:\/|$))/;
+
+/** The address is a viewing page. Under a base only an address inside the base counts. Never throws. */
+export function onViewingAddress(): boolean {
   try {
     const base = new URL(document.baseURI).pathname.replace(/\/?$/, "/");
     const p = window.location.pathname;
-    // Under a base only an address inside the base counts; one outside it is not our page.
     if (!p.startsWith(base)) return false;
-    const rel = "/" + p.slice(base.length);
-    return /^\/plugins\/toasty\/watch(\/|$)/.test(rel);
+    return VIEWING_ADDRESS.test("/" + p.slice(base.length));
   } catch {
     return false;
   }
 }
 
-/** The page's form now: the window's width (the media-query width, scrollbar included) and the root text size; "none" on the watch page (S1). */
+/** S2: the user is viewing media: a viewing address. There the side panel has no rail at any width: only the menu button (and the
+ *  logo) stay, and the menu opens the full panel as a drawer. The plugin's image viewer LAYER is not part of the form: it covers the whole
+ *  window itself, and a changed form would re-lay the page under it and lose the reader's place. Never throws. */
+export function onViewingPage(): boolean {
+  return onViewingAddress();
+}
+
+/** S1 name kept: the same answer as onViewingPage (the watch page is one of the viewing pages). */
+export function onWatchPage(): boolean {
+  return onViewingPage();
+}
+
+/** The page's form now: the window's width (the media-query width, scrollbar included) and the root text size; "none" on a viewing page (S2). */
 export function currentNavForm(): NavForm {
-  if (onWatchPage()) return "none";
+  if (onViewingPage()) return "none";
   let root = 14;
   try {
     root = parseFloat(getComputedStyle(document.documentElement).fontSize) || 14;
@@ -258,10 +272,13 @@ export function sidePanel(): SidePanel {
       // changes it: Stash fixes the root at 14 px, so the browser's own text-size preference does not reach the page).
       onWideChange: (l) => {
         window.addEventListener("resize", l);
+        // S2: Back / Forward change the address (the frame also re-reads on every router change of the path or the query).
+        window.addEventListener("popstate", l);
         const mo = typeof MutationObserver !== "undefined" ? new MutationObserver(l) : null;
         mo?.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "class"] });
         return () => {
           window.removeEventListener("resize", l);
+          window.removeEventListener("popstate", l);
           mo?.disconnect();
         };
       },

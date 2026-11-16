@@ -247,6 +247,9 @@ export interface PreparedGalleries {
   /** FS-107: gallery `id`'s pictures when at least `need` of them were prepared, or all the gallery has (`count`), or
    *  the read came back shorter than it asked for; null otherwise. */
   batch(id: string, need: number, count: number): ReadonlyArray<PreparedPicture> | null;
+  /** The pictures last stored for gallery `id`, however many they are (null: never read). A card that has drawn a collage keeps these until
+   *  the larger batch it now needs has arrived (galleryPicturesFor). */
+  latest(id: string): ReadonlyArray<PreparedPicture> | null;
   /** FS-108: stores a read; the least recently stored go first past 400. */
   put(id: string, pictures: ReadonlyArray<PreparedPicture>, asked: number): void;
   readonly size: number;
@@ -262,6 +265,10 @@ export function createPreparedGalleries(cap: number = PREPARED_GALLERIES_CAP): P
       if (n >= need || n >= count || n < e.asked) return e.pictures;
       return null;
     },
+    latest(id) {
+      const e = lists.get(id);
+      return e === undefined ? null : e.pictures;
+    },
     put(id, pictures, asked) {
       lists.delete(id);
       lists.set(id, { pictures, asked });
@@ -273,6 +280,19 @@ export function createPreparedGalleries(cap: number = PREPARED_GALLERIES_CAP): P
     },
     get size() { return lists.size; },
   };
+}
+
+/**
+ * The pictures a gallery card is drawn from, for the card AND for the list's estimate of it (one function, so the two cannot differ): the
+ * batch the current need is met by (`exact`), else the pictures read earlier, however few (a card that showed a collage keeps it until the
+ * larger batch arrives; it never falls back to the waiting placeholder), else none. The store holds pictures only for galleries that were read
+ * hydrated, so no hydration test is needed here: nothing is stored for a gallery whose data was not there.
+ */
+export function galleryPicturesFor(prepared: PreparedGalleries, g: { readonly id: string; readonly count: number }, need: number):
+  { readonly pictures: ReadonlyArray<PreparedPicture> | null; readonly exact: boolean } {
+  const exact = prepared.batch(g.id, need, g.count);
+  if (exact !== null) return { pictures: exact, exact: true };
+  return { pictures: prepared.latest(g.id), exact: false };
 }
 
 /** The inputs of one card's layout. */

@@ -749,6 +749,14 @@ export interface LibraryIndex {
    *  nothing while a job of ours of ANY action (verify included) is READY or RUNNING: it follows that job instead and
    *  decides again when it has ended (the rule above). */
   refresh(trigger: IndexTrigger): void;
+  /** Look without starting (the plugin's build indicator on a page where no screen asks the index anything: the watch
+   *  page and search results after a direct load). Runs the first part of a refresh only: back-end check when its state is
+   *  still unknown (ping), then join a job of ours if one exists (findRunningTask for build, incremental, verify; then
+   *  followJob), else read `status` once; while another job holds the lease it asks again every OTHERS_POLL_MS, and after a
+   *  failed read or a lost follow it retries on the usual delays, both again as observe. It never starts a task or an
+   *  operation (no build, incremental, verify or prune call), never decides "due", never re-detects an unavailable
+   *  backend, and a real refresh() queued behind it still runs as a real one. Never awaits. */
+  observe(): void;
   /** Resolves when the copy is complete, or with the current view after `timeoutMs` (the app's ready(timeout)). */
   ready(timeoutMs: number, opts?: RequestOptions): Promise<IndexView>;
   /** The Feed sheet's "Verify index" row (force: true; BACKEND-CONTRACT 5.4) and the weekly deep verify (force:

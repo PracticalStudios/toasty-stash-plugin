@@ -1,0 +1,53 @@
+/* SH-05 (C-N12): the build indicator's text and bar. Copied from the owner's prototype (.planning/plugin/ref/index-progress.html: .m-status, .m-txt,
+   .m-l1, .m-l2, .m-tip, .m-bar) with the plugin's tokens. This sheet is NOT a shell sheet: it loads with the screens, and the indicator draws only
+   after it is there (BuildStatus.tsx). Only the zero-size slot (.ts-strip__status) is in sh-04.shell.css.
+   Nothing here changes any box outside the indicator: no height, width, margin, padding, grid or flex value of the strip moves in any state.
+   Forms are chosen by measuring (BuildStatus.tsx fitBuild: the first form of the ladder full, count, line, short, button, none whose natural width fits
+   the slot) and written as data-form on .ts-build; every piece is flex: none and nothing is clipped, so nothing can be squeezed or cover its neighbor. */
+.ts-build { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: var(--ts-space-2); flex: none; width: max-content; padding-inline: var(--ts-space-2); border-radius: var(--ts-radius-sm); color: var(--ts-text); animation: ts-build-in var(--ts-dur-fade) linear both; }
+.ts-build.is-leaving { animation: none; opacity: 0; visibility: hidden; transition: opacity var(--ts-dur-fade) linear, visibility 0s linear var(--ts-dur-fade); }
+@keyframes ts-build-in { from { opacity: 0; } to { opacity: 1; } }
+.ts-build:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-text); outline-offset: -2px; }
+.ts-build__text { display: grid; justify-items: end; text-align: end; }
+.ts-build__l1, .ts-build__l2 { display: flex; gap: 0.35em; font: var(--ts-body-sm); white-space: nowrap; }
+.ts-build__l1 { color: var(--ts-text); font-weight: var(--ts-weight-medium); }
+.ts-build__l2 { color: var(--ts-text-muted); }
+.ts-build__lead, .ts-build__word, .ts-build__cnt, .ts-build__keep, .ts-build__pct { flex: none; }
+.ts-build__word { display: none; }
+.ts-build__pct { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+/* right-to-left: the two lines are flex rows in the page's direction; each piece of words takes its own direction from its first letter (an untranslated English sentence keeps its period at its end), the percent keeps the page's, so its dot sits on the lead's side */
+.ts-build__lead, .ts-build__word, .ts-build__cnt, .ts-build__keep, .ts-build .ts-tooltip, .ts-build .ts-btn { unicode-bidi: plaintext; }
+.ts-build__pct:not(:empty)::before { content: "\00B7"; margin-inline-end: 0.35em; }
+.ts-build__pct:empty, .ts-build__cnt:empty, .ts-build__keep:empty { display: none; }
+.ts-build__l2[hidden], .ts-build__keep[hidden], .ts-build__text[hidden] { display: none; }
+.ts-build .ts-btn { flex: none; white-space: nowrap; }
+.ts-build .ts-tooltip { text-align: start; white-space: normal; font-weight: 400; }
+.ts-build:focus-within > .ts-tooltip { display: block; }
+/* the forms (data-form, set by fitBuild): full shows everything; count drops line 2's sentence; line drops line 2; short is the word and the percent;
+   button is the button alone (the text block has the hidden attribute); none is visually hidden, still role="status" with its name (not display: none) */
+.ts-build[data-form="count"] .ts-build__keep, .ts-build[data-form="line"] .ts-build__l2 { display: none; }
+.ts-build[data-form="short"] .ts-build__l2, .ts-build[data-form="short"] .ts-build__lead { display: none; }
+.ts-build[data-form="short"] .ts-build__word { display: inline; }
+.ts-build[data-form="none"] { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.ts-build[data-form="none"] .ts-btn { display: none; }
+
+/* the slot's layout (its zero size is in sh-04.shell.css) and the bar's place (out of flow) */
+.ts-strip__status { align-self: center; height: 0; display: flex; align-items: center; justify-content: flex-end; }
+.ts-strip.is-narrow.is-searching .ts-strip__status { display: none; }
+.ts-build-bar { position: absolute; inset-inline: var(--ts-space-3); bottom: 0; height: 3px; pointer-events: none; }
+/* the bar: a 1 px rail with a 3 px fill and a 3 px gap; only the fill's transform moves (never a width or height) */
+.ts-build-bar { border-radius: var(--ts-radius-pill); overflow: hidden; animation: ts-build-in var(--ts-dur-fade) linear both; }
+.ts-build-bar.is-leaving { animation: none; opacity: 0; visibility: hidden; transition: opacity var(--ts-dur-fade) linear, visibility 0s linear var(--ts-dur-fade); }
+.ts-build-bar::before { content: ""; position: absolute; inset-inline: 0; top: 1px; height: 1px; background: var(--ts-star-empty); }
+.ts-build-bar i { position: absolute; inset: 0; border-radius: var(--ts-radius-pill); background: var(--ts-accent); box-shadow: 3px 0 0 var(--ts-wall); transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform var(--ts-dur-state) linear; }
+.ts-build-bar:dir(rtl) i { box-shadow: -3px 0 0 var(--ts-wall); transform: translateX(calc((1 - var(--p, 0)) * 100%)); }
+.ts-build-bar.is-rail i { display: none; }
+.ts-build-bar.is-unknown i { inset-inline: 0 auto; width: 30%; box-shadow: 3px 0 0 var(--ts-wall), -3px 0 0 var(--ts-wall); transition: none; animation: ts-build-sweep 1600ms linear infinite; }
+.ts-build-bar.is-unknown:dir(rtl) i { animation-name: ts-build-sweep-rtl; }
+@keyframes ts-build-sweep { from { transform: translateX(-105%); } to { transform: translateX(340%); } }
+@keyframes ts-build-sweep-rtl { from { transform: translateX(105%); } to { transform: translateX(-340%); } }
+@media (prefers-reduced-motion: reduce) {
+  .ts-build, .ts-build-bar { animation: none; }
+  .ts-build.is-leaving, .ts-build-bar.is-leaving, .ts-build-bar i { transition: none; }
+  .ts-build-bar.is-unknown i { animation: none; visibility: hidden; }
+}

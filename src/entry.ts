@@ -1,6 +1,7 @@
 import * as React from "react";
 import manifest from "toasty:manifest";
 import { appUrl, bestRoute, screenUrl, screensCssUrl } from "./loader";
+import type { Stub } from "./sceneopen/stub";
 
 // SKELETON-OWNED: never edited by screen pieces. The build generates `toasty:manifest` from src/screens/ (one route
 // table entry per screen file) and src/shell/boot.ts (optional, loaded once at start), so adding a screen means adding
@@ -65,6 +66,64 @@ function routeComponent(route: string, name: string): React.FC<{ location?: { pa
   };
 }
 
+// Scene open (SO-03, SO-04). The two patches below are registered while this script runs, so they are in place before Stash
+// draws any page and Stash's own player never mounts on a taken-over scene. They stay tiny: the logic is in
+// dist/app/sceneopen/stub.js (src/sceneopen/stub.ts), loaded on the first scene draw. Until it is there they draw nothing; if
+// it cannot be used they draw Stash's own component with Stash's own props, both of them together (never both players, never none).
+let sceneMod: { Stub: typeof Stub; markFailed: (why: string, e?: unknown, quiet?: boolean) => void } | null = null;
+let sceneDead = false; // the takeover cannot be used on this page load: Stash's own components
+let sceneLoad: Promise<void> | null = null;
+const sceneWaiting = new Set<() => void>();
+const sceneRedraw = () => sceneWaiting.forEach((f) => f());
+// Falling back at glue level: the shell (if alive) must answer "Stash's page" too (src/sceneopen/off.ts holds the one door of
+// door.ts; it is a module of its own so that it loads even when stub.js did not).
+function sceneOff(why: string, e?: unknown, quiet?: boolean): void {
+  if (sceneDead) return;
+  if (sceneMod) {
+    sceneMod.markFailed(why, e, quiet); // already showing: its failure state flips page and player in ONE pass, logs, and tells the shell
+    return;
+  }
+  if (!quiet) console.error(`[toasty] scene takeover failed (${why}); Stash's own scene page and player are shown`, e);
+  sceneDead = true;
+  sceneRedraw();
+  import(/* @vite-ignore */ appUrl(document.baseURI, "sceneopen/off.js", manifest.build)).then(
+    (m) => typeof m.default === "function" && m.default(),
+    () => {} // the shell then keeps its own answer; Stash's components are drawn all the same
+  );
+}
+function loadSceneStub(): void {
+  if (sceneLoad) return;
+  sceneLoad = import(/* @vite-ignore */ appUrl(document.baseURI, "sceneopen/stub.js", manifest.build)).then(
+    (m) => {
+      if (sceneDead) return;
+      if (typeof m.Stub === "function" && typeof m.markFailed === "function") sceneMod = m;
+      else sceneOff("no stub");
+    },
+    (e) => sceneOff("the stub could not be loaded", e)
+  ).then(sceneRedraw);
+}
+function SceneGlue(p: { kind: "Page" | "Player"; original: React.ComponentType<any>; props: Record<string, unknown> }): React.ReactElement | null {
+  const [, tick] = React.useState(0);
+  React.useEffect(() => {
+    const f = () => tick((n) => n + 1);
+    sceneWaiting.add(f);
+    loadSceneStub();
+    if (sceneMod || sceneDead) f();
+    return () => {
+      sceneWaiting.delete(f);
+    };
+  }, []);
+  if (sceneDead) return React.createElement(p.original, p.props);
+  return sceneMod ? React.createElement(sceneMod.Stub, p) : null;
+}
+function sceneComponent(kind: "Page" | "Player") {
+  return (...a: unknown[]): React.ReactElement => {
+    const original = a[a.length - 1] as React.ComponentType<any>;
+    const props = (a.length > 1 && a[0] && typeof a[0] === "object" ? a[0] : {}) as Record<string, unknown>;
+    return React.createElement(SceneGlue, { kind, original, props });
+  };
+}
+
 // Stash can load this script twice and a second copy has its own module state: the page (window) itself holds the claim, as data-toasty-started does for the mount.
 const mark = window as unknown as { _ts?: number };
 if (mark._ts) {
@@ -76,10 +135,23 @@ if (mark._ts) {
       PluginApi.register.route(route, routeComponent(route, s.name));
     }
   }
+  // Both or none: Stash has no "unpatch", so a failure on the second registration is shown by the first one's glue (no stub).
+  if (manifest.takeover) {
+    try {
+      PluginApi.patch.instead("ScenePage", sceneComponent("Page"));
+      PluginApi.patch.instead("ScenePlayer", sceneComponent("Player"));
+    } catch (e) {
+      sceneOff("the patches could not be registered", e);
+    }
+  }
   if (manifest.boot) {
+    // The shell (boot.js) failing to load or to start leaves the takeover without its frame: Stash's own page and player then.
     import(/* @vite-ignore */ appUrl(document.baseURI, "boot.js", manifest.build)).then(
       (m) => typeof m.default === "function" && m.default(),
-      (e) => console.error("[toasty] boot failed; Stash is unaffected", e)
+      (e) => {
+        console.error("[toasty] boot failed; Stash is unaffected", e);
+        if (manifest.takeover) sceneOff("the shell could not be loaded", e, true); // quiet: the boot line above is its one line (the shell is the takeover's frame)
+      }
     );
   }
 } catch (e) {

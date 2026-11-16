@@ -11,6 +11,7 @@
 // Stash served under a sub-path keeps its prefix. The result is path, query and hash only (same origin).
 import type { BrowseItem, BrowseKind, ItemOpenTarget, OpenOrigin } from "./api";
 import { WATCH_LIST, feedPlayHref, watchHref } from "../watch/address";
+import { watchCardSize } from "../watch/shape";
 
 /** Stash's route segment of each kind (App.tsx routes of v0.31.1). A marker has no page of its own. */
 const SEGMENT: Readonly<Record<BrowseKind, string>> = {
@@ -79,8 +80,8 @@ export function itemOpenTarget(item: BrowseItem, origin: OpenOrigin, baseHref?: 
       // The Feed's full-screen pager has its own address (TOASTY_ROUTES.feedPlay, built: src/feedplay).
       if (origin === "feed") return { kind: "plugin_pager", href: feedPlayHref(item.id, baseHref) };
       // Every other scene card of ours opens the watch page. Reels' "Open in player" does not ask to resume (`t` is the position).
-      if (origin === "reels_details") return { kind: "watch_page", href: watchHref(item.id, { list: list ?? WATCH_LIST.reels }, baseHref), poster: posterOf(item) };
-      return { kind: "watch_page", href: itemHref(item, baseHref, list), poster: posterOf(item) };
+      if (origin === "reels_details") return { kind: "watch_page", href: watchHref(item.id, { list: list ?? WATCH_LIST.reels }, baseHref), poster: posterOf(item), size: watchCardSize(item.card) };
+      return { kind: "watch_page", href: itemHref(item, baseHref, list), poster: posterOf(item), size: watchCardSize(item.card) };
     case "marker":
       return { kind: "watch_page", href: itemHref(item, baseHref, list), poster: posterOf(item) };
     case "gallery":

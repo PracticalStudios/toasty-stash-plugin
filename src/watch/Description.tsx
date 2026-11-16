@@ -25,9 +25,9 @@ export const WatchDescriptionContext = React.createContext<boolean>(false);
 
 export interface WatchDescriptionProps {
   readonly detail: SceneDetailFields;
-  /** Stash's own page of a tag / gallery (a real link: Ctrl-click opens a new tab). */
-  readonly hrefOf: (kind: "tag" | "gallery", id: string) => string;
-  readonly onOpen: (kind: "tag" | "gallery", id: string) => void;
+  /** Stash's own page of a tag / gallery / group (a real link: Ctrl-click opens a new tab). */
+  readonly hrefOf: (kind: "tag" | "gallery" | "group", id: string) => string;
+  readonly onOpen: (kind: "tag" | "gallery" | "group", id: string) => void;
   /** Seeks the video to a second of the scene. */
   readonly onSeek: (sec: number) => void;
   /** The Details panel's form (under 1024 px of page area, WatchDetailsPanel): the box is always open, without its "Show less", and has no box look of its own. */
@@ -120,7 +120,7 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
   const details = detail.details !== null && detail.details !== undefined ? detail.details.trim() : "";
   const tags = detail.tags ?? [];
   const plays = detail.play_count ?? 0;
-  const groups = watchGroupLinesOf(detail);
+  const groupRefs = (detail.groups ?? []).map((g) => ({ id: typeof g.group.id === "string" && g.group.id !== "" ? g.group.id : null, name: g.group.name, index: g.scene_index !== null && g.scene_index !== undefined ? g.scene_index : null }));
   const director = detail.director !== null && detail.director !== undefined ? detail.director.trim() : "";
   const urls = (detail.urls ?? []).filter((u) => typeof u === "string" && u.trim() !== "");
   const galleries = detail.galleries ?? [];
@@ -194,7 +194,19 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
     <p className="ts-wd__facts" data-testid="watch-desc-facts">
       <span data-testid="watch-desc-plays">{resolveText(text("playerPlays", { count: plays }))}</span>
       {detail.rating100 !== null && detail.rating100 !== undefined && detail.rating100 >= 5 ? <span className="ts-wd__rating"><Rating value100={detail.rating100} /></span> : null}
-      {groups.length > 0 ? <span data-testid="watch-desc-group">{groups.join(" · ")}</span> : null}
+      {groupRefs.length > 0 ? (
+        <span data-testid="watch-desc-group">
+          {groupRefs.map((g, i) => (
+            <React.Fragment key={String(g.id) + ":" + i}>
+              {i > 0 ? " · " : null}
+              {g.id !== null
+                ? <Pressable className="ts-wd__link" href={hrefOf("group", g.id)} onPress={() => onOpen("group", g.id as string)} attrs={{ "data-testid": "watch-desc-group-link" }}>{g.name}</Pressable>
+                : g.name}
+              {g.index !== null ? " · #" + String(g.index) : null}
+            </React.Fragment>
+          ))}
+        </span>
+      ) : null}
     </p>
   );
   const opener = (
