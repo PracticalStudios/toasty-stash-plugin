@@ -1,14 +1,14 @@
 /* SG-01: the suggestion panel under the top bar's field (src/search/suggest/Suggest.tsx). App: search_suggestions.dart (rows 56 / 48 dp,
    40 dp picture, bold match, muted kind line, the fill arrow). Desktop need: a dropdown under the field, scrolling inside. */
 .ts-suggest { --ts-suggest-css: 1; position: fixed; z-index: var(--ts-z-window); display: flex; flex-direction: column; box-sizing: border-box; overflow: hidden;
-  padding: var(--ts-space-1) 0; background: var(--ts-raised); color: var(--ts-text); border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-thumb); box-shadow: var(--ts-shadow-window); }
+  padding: var(--ts-space-1) 0; background: var(--ts-raised); color: var(--ts-text); border: 0 /* colour audit 8: raised fill plus shadow */; border-radius: var(--ts-radius-thumb); box-shadow: var(--ts-shadow-window); }
 .ts-suggest__list { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .ts-suggest__row { display: flex; align-items: center; min-width: 0; }
 .ts-suggest__opt { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-3); min-height: 56px; padding: var(--ts-space-1) 0 var(--ts-space-1) var(--ts-space-4); cursor: pointer; font: var(--ts-body-lg); text-align: start; }
 .ts-suggest__row--plain .ts-suggest__opt { min-height: var(--ts-touch); }
 @media (hover: hover) { .ts-suggest__opt:hover { background: var(--ts-hover-layer); } }
 .ts-suggest__opt:active { background: var(--ts-press-layer); }
-.ts-suggest__opt.is-active { background: var(--ts-accent-soft); }
+.ts-suggest__opt.is-active { background: var(--ts-hover-layer); }
 .ts-suggest__lead { flex: none; width: 40px; display: grid; place-items: center; color: var(--ts-text-muted); }
 .ts-suggest__lead .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
 .ts-suggest__body { flex: 1; min-width: 0; display: flex; flex-direction: column; }

@@ -34,6 +34,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-on-danger: #171614;
   --ts-success: #2DA44E;
   --ts-queued: #D9822B;
+  --ts-queued-on-neutral: #A85A00;   /* the warning icon on the neutral selected chip (cream here): 4.41:1 (the orange itself is 2.54:1 there) */
   --ts-fill: #302A24;
   --ts-fill-strong: #38322B;
   --ts-fill-raised: var(--ts-fill-strong);   /* the fill under fields, chips and tonal buttons on a raised layer: in the dark looks the plain fill equals the layer */
@@ -45,6 +46,13 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-on-neutral-fill: #171614;
   --ts-accent-soft: rgba(232, 181, 106, 0.18);
   --ts-warn-fill: rgba(217, 130, 43, 0.18);
+  /* Colour audit 2026-11-17 (ref/color-audit.html): one token per border idea, derived so every look follows; the only focus ring and text selection */
+  --ts-border: var(--ts-outline);                /* hairlines on controls (chips, segmented, buttons, toast) */
+  --ts-divider: var(--ts-outline-variant);       /* one-side dividers and the docked panel's line */
+  --ts-control-edge: var(--ts-text-muted);       /* field underlines and unchecked boxes (3:1 or better) */
+  --ts-accent-wash: color-mix(in srgb, var(--ts-accent) 10%, transparent);  /* the selected For you style card's tint */
+  --ts-focus-ring: var(--ts-accent);             /* solid 2 px ring colour */
+  --ts-selection: color-mix(in srgb, var(--ts-accent) 40%, transparent);    /* text selection highlight */
   --ts-shadow: rgba(0, 0, 0, 0.45);
   --ts-shadow-raised: 0 5px 14px rgba(0, 0, 0, 0.2);
   --ts-shadow-window: 0 8px 28px rgba(0, 0, 0, 0.45);
@@ -209,6 +217,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-on-danger: #FFFFFF;
   --ts-success: #1A7F37;
   --ts-queued: #A85A00;
+  --ts-queued-on-neutral: #D9822B;   /* the warning icon on the neutral selected chip (charcoal here): the other look's queued value, 5.46:1 */
   --ts-fill: #F2E8DB;
   --ts-fill-strong: #E4DBCE;
   --ts-fill-raised: var(--ts-fill);          /* in the light looks the plain fill already differs from the raised layer */
@@ -394,6 +403,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-on-danger: #FFFFFF;
   --ts-success: #1A7F37;
   --ts-queued: #A85A00;
+  --ts-queued-on-neutral: #D9822B;   /* the warning icon on the neutral selected chip (charcoal here): the other look's queued value, 5.46:1 */
   --ts-fill: #F2F2F2;
   --ts-fill-strong: #E5E5E5;
   --ts-fill-raised: var(--ts-fill);          /* in the light looks the plain fill already differs from the raised layer */
@@ -429,6 +439,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-card: #2A3844;
   --ts-raised: #374653;
   --ts-outline: #3C454C;
+  --ts-border: #506170;   /* the outline equals the raised layer here (1.01): a hairline that shows (1.52 on raised) */
   --ts-outline-variant: #363E45;
   --ts-text: #F5F8FA;
   --ts-text-muted: #BDCAD4;
@@ -590,6 +601,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-text-tertiary: #656565;
   --ts-accent: #1A8CD8;
   --ts-accent-pressed: #1877C9;
+  --ts-focus-ring: #1877C9;   /* the ring is 3:1 on the surface layer (the accent is 2.83 there) */
   --ts-link: #0068B2;
   --ts-on-accent: #0F0F0F;
   --ts-like: #E0245E;
@@ -600,6 +612,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-on-danger: #FFFFFF;
   --ts-success: #1A7F37;
   --ts-queued: #A85A00;
+  --ts-queued-on-neutral: #D9822B;   /* the warning icon on the neutral selected chip (charcoal here): the other look's queued value, 5.46:1 */
   --ts-fill: #E4E3E2;
   --ts-fill-strong: #D7D6D5;
   --ts-fill-raised: var(--ts-fill);          /* in the light looks the plain fill already differs from the raised layer */
@@ -641,6 +654,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-text-tertiary: #6A655F;
   --ts-accent: #1A8CD8;
   --ts-accent-pressed: #1877C9;
+  --ts-focus-ring: #1877C9;   /* the ring is 3:1 on the surface layer (the accent is 2.91 there) */
   --ts-link: #086AB4;
   --ts-on-accent: #0F0F0F;
   --ts-like: #E0245E;
@@ -651,6 +665,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-on-danger: #FFFFFF;
   --ts-success: #1A7F37;
   --ts-queued: #A85A00;
+  --ts-queued-on-neutral: #D9822B;   /* the warning icon on the neutral selected chip (charcoal here): the other look's queued value, 5.46:1 */
   --ts-fill: #EDE5DC;
   --ts-fill-strong: #DFD8CF;
   --ts-fill-raised: var(--ts-fill);          /* in the light looks the plain fill already differs from the raised layer */

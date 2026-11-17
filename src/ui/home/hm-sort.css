@@ -1,0 +1,10 @@
+/* family: home; blocks: ts-home-sort (the Sort chip of Home's chip bar and its dot), ts-home-chipbar__sort (its pinned place).
+   Decision page ref/home-chip-sort.html (2026-11-17): the chip stays in view at the end of the bar while the chips scroll behind a soft fade;
+   a small dot marks a sort that is not the row's own. Tokens only (no colour of its own). */
+.ts-home-chipbar__sort { position: relative; padding-inline-start: 0; }
+/* the soft fade: the chips go under the wall colour just before the Sort chip */
+.ts-home-chipbar__sort::before { content: ""; position: absolute; inset-block: 0; inset-inline-end: 100%; width: var(--ts-space-4); pointer-events: none; background: linear-gradient(to right, transparent, var(--ts-wall)); }
+.ts-home-sort { position: relative; display: inline-flex; flex: none; }
+.ts-home-sort__dot { position: absolute; top: 0; inset-inline-end: 0; width: var(--ts-space-2); height: var(--ts-space-2); border-radius: 50%; background: var(--ts-accent); pointer-events: none; }
+@media (min-width: 600px) { .ts-home-chipbar__sort { padding-inline-end: var(--ts-gutter-roomy); } }
+@media (max-width: 599px) { .ts-home-chipbar__sort { padding-inline-end: var(--ts-gutter); } }

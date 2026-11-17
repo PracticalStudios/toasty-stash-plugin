@@ -12,10 +12,10 @@
 @media (hover: hover) { .ts-search__field:hover { background-color: var(--ts-fill-strong); } }
 .ts-search__field.is-hover { background-color: var(--ts-fill-strong); }
 /* focus: the keyboard needs a visible mark on a desktop page (the app's pill has none); the fill stays */
-.ts-search__field:focus-within, .ts-search.is-focused .ts-search__field { outline: 2px solid var(--ts-accent); }
+.ts-search__field:focus-within, .ts-search.is-focused .ts-search__field { outline: var(--ts-focus-ring-w) solid var(--ts-focus-ring); }
 /* S7: the selected text stays readable in every look (the default grey selection hid dark text on the dark pill) */
 /* U7: as the app (Flutter's default selection): the accent at 40 % over the unchanged text color; measured 5.02:1 (dark) and 8.75:1 (light) over the pill's fill */
-.ts-search__input::selection { background: color-mix(in srgb, var(--ts-accent) 40%, transparent); color: inherit; }
+.ts-search__input::selection { background: var(--ts-selection); color: inherit; }
 /* the clear X is the app's muted, small icon button (search_screen.dart: StashIconButton muted, small) */
 .ts-search__clear { color: var(--ts-text-muted); }
 .ts-search__clear .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }

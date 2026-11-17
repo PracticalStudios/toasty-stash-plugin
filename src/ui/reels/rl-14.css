@@ -9,7 +9,7 @@
 /* ---- condition field and its floating menu (C-RF21) ---- */
 .ts-rfe-cond { position: relative; flex: none; padding: var(--ts-space-1) var(--ts-space-4) var(--ts-space-2); }
 .ts-rfe-cond .ts-field__icon { color: var(--ts-text-muted); }
-.ts-rfe-menu { position: absolute; z-index: 2; top: calc(100% - var(--ts-space-2)); inset-inline: var(--ts-space-4); display: flex; flex-direction: column; padding: var(--ts-space-2) 0; border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-sm); background: var(--ts-raised); box-shadow: var(--ts-shadow-window); }
+.ts-rfe-menu { position: absolute; z-index: 2; top: calc(100% - var(--ts-space-2)); inset-inline: var(--ts-space-4); display: flex; flex-direction: column; padding: var(--ts-space-2) 0; border: 0 /* colour audit 8: raised fill plus shadow */; border-radius: var(--ts-radius-sm); background: var(--ts-raised); box-shadow: var(--ts-shadow-window); }
 .ts-rfe-menu--inline { position: static; margin-top: var(--ts-space-1); }
 .ts-rfe-menu .ts-window-row { min-height: var(--ts-touch); }
 .ts-rfe-menu__row.is-current { background-color: var(--ts-fill-strong); }

@@ -34,7 +34,8 @@
 .ts-ff-switch .ts-window-row { padding-inline: 0; }
 
 /* ---- names pick list box (C-F77): a 240 px box that scrolls inside; also the empty picker area when no picker is given ---- */
-.ts-ff-list { display: flex; flex-direction: column; height: 240px /* typed: C-F77 names pick list is a 240 dp box; no app token */; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); }
+.ts-ff-list { display: flex; flex-direction: column; height: 240px /* typed: C-F77 names pick list is a 240 dp box; no app token */; min-width: 0; overflow-y: auto; overscroll-behavior: contain; border: 0 /* colour audit 8: no box; the rows are told apart by a divider */; border-radius: var(--ts-radius-md); }
+.ts-ff-list__row + .ts-ff-list__row { border-top: 1px solid var(--ts-border); }
 .ts-ff-list__row { display: flex; align-items: center; gap: var(--ts-space-3); flex: none; width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-space-3); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-md); text-align: start; cursor: pointer;
   transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
 .ts-ff-list__name { flex: 1; min-width: 0; overflow-wrap: anywhere; }

@@ -1,0 +1,7 @@
+/* Caret guard: a text cursor draws only inside a text field. Our own non-editable elements take a transparent caret colour (inherited, so it also covers
+   plain text) and the fields take it back; controls, bars, chips, the rails and overlay labels select no text, so a click on them (or a press on the
+   sliders) leaves no selection for a caret to sit in (Firefox with caret browsing on, F7, places one on any selectable text). Titles, details and
+   descriptions stay selectable. Keyboard focus rings are outlines and are not touched. */
+.ts-root, .toasty-shell { caret-color: transparent; }
+:is(.ts-root, .toasty-shell) :is(input, textarea, [contenteditable="true"]) { caret-color: auto; -webkit-user-select: text; user-select: text; }
+:is(.ts-root, .toasty-shell) :is(button, [role="slider"], [role="button"], [role="menuitem"], [role="tab"], [role="switch"], [role="option"], [role="radio"], [role="checkbox"], summary, .ts-chip, .ts-strip, .ts-rail, .ts-side, .ts-scrim, .ts-card__media, .ts-feed-media__res, .ts-feed-media__studio, .ts-feed-media__specs, .ts-reel-scrub__times, .ts-counter) { -webkit-user-select: none; user-select: none; }

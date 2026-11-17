@@ -6,9 +6,9 @@
 .ts-btn--lg { min-height: var(--ts-button-h-lg); padding-inline: var(--ts-sheet-body-side); }
 .ts-btn--expand { display: flex; width: 100%; }
 .ts-btn--filled { background: var(--ts-primary-fill); color: var(--ts-on-primary-fill); }
-.ts-btn--outline { background: transparent; border-color: var(--ts-outline); }
+.ts-btn--outline { background: transparent; border-color: var(--ts-border); }
 .ts-btn--text { background: transparent; color: var(--ts-link); padding-inline: var(--ts-space-3); }
-.ts-btn--danger { background: transparent; border-color: var(--ts-outline); color: var(--ts-danger-ink); }
+.ts-btn--danger { background: transparent; border-color: var(--ts-border); color: var(--ts-danger-ink); }
 .ts-btn--danger-filled { background: var(--ts-danger); color: var(--ts-on-danger); }
 .ts-btn__spinner { display: none; }
 @media (hover: hover) {

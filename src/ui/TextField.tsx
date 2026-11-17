@@ -24,6 +24,27 @@ export function graphemes(s: string): string[] {
   return Array.from(s);
 }
 
+/** True while the last input was a Tab key press (cleared by any other key or a pointer press): a field focused now was reached by keyboard
+ *  navigation, not by auto-focus or a click. :focus-visible cannot tell these apart for a text input, so the search pill uses this to show
+ *  the standard focus ring (class is-focus) only on Tab arrival. */
+let tabLast = false;
+let tabAt = 0;
+let tabWired = false;
+/** A Tab moves focus during its own key press, so only a focus within this many ms of the Tab counts as its arrival. */
+const TAB_FOCUS_MS = 150;
+function wireTab(): void {
+  if (tabWired || typeof document === "undefined") return;
+  tabWired = true;
+  document.addEventListener("keydown", (e) => { tabLast = e.key === "Tab"; tabAt = e.timeStamp; }, true);
+  document.addEventListener("pointerdown", () => { tabLast = false; }, true);
+}
+/** True when this focus is the arrival of a Tab press; the marker is spent either way (a later auto-focus never sees it). */
+function takeTab(e: { timeStamp: number }): boolean {
+  const hit = tabLast && Math.abs(e.timeStamp - tabAt) <= TAB_FOCUS_MS;
+  tabLast = false;
+  return hit;
+}
+
 let nextId = 1;
 function useFieldId(): string {
   const ref = React.useRef<string>("");
@@ -39,7 +60,9 @@ export function TextField(props: TextFieldProps): React.ReactElement {
   const placeholderText = placeholder ? resolveText(placeholder) : undefined;
   const hintText = hint ? resolveText(hint) : undefined;
   const errorText = error ? resolveText(error) : undefined;
-  const pinCls = pin ? "is-" + pin : "";
+  const [kbd, setKbd] = React.useState(false);
+  const pinCls = pin ? "is-" + pin : kbd && look === "pill" ? "is-focus" : "";
+  if (look === "pill") wireTab();
   const caretRef = React.useRef<number | null>(null);
   const preRef = React.useRef<{ v: string; at: number | null } | null>(null);
   const applyCaret = (): void => {
@@ -97,6 +120,7 @@ export function TextField(props: TextFieldProps): React.ReactElement {
   const field = (
     <label
       className={classes("ts-field", look === "pill" ? "ts-field--pill" : "", look === "outline" ? "ts-field--outline" : "", errorText ? "is-invalid" : "", disabled ? "is-disabled" : "", pinCls)}
+      onPointerDown={look === "pill" ? () => setKbd(false) : undefined}
     >
       {icon ? <span className={"ts-icon ts-icon--" + icon + " ts-field__icon"} aria-hidden="true" /> : null}
       <input
@@ -112,6 +136,8 @@ export function TextField(props: TextFieldProps): React.ReactElement {
         autoFocus={autoFocus}
         disabled={disabled}
         data-component={componentId}
+        onFocus={look === "pill" ? (e) => setKbd(takeTab(e.nativeEvent)) : undefined}
+        onBlur={look === "pill" ? () => setKbd(false) : undefined}
         onChange={(e) => { if ((e.nativeEvent as InputEvent).isComposing) onChange(e.currentTarget.value); else edit(e.currentTarget); }}
         onCompositionStart={(e) => { preRef.current = { v: value, at: e.currentTarget.selectionStart }; }}
         onCompositionEnd={(e) => {

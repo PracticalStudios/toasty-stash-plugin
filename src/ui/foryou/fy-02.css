@@ -34,16 +34,16 @@
 
 /* ---- section heading (C-Y02): icon, bold title, optional muted sub-line; the title wraps ---- */
 .ts-fy-heading { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2); }
-.ts-fy-heading__icon { flex: none; width: var(--ts-icon-md); height: var(--ts-icon-md); margin-top: 2px; color: var(--ts-accent); }
+.ts-fy-heading__icon { flex: none; width: var(--ts-icon-md); height: var(--ts-icon-md); margin-top: 2px; color: var(--ts-text-muted) /* colour audit 6: the app's heading icon is textMuted (foryou_controls.dart:45), not accent */; }
 .ts-fy-heading__text { flex: 1; min-width: 0; }
 .ts-fy-heading__title { margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-140); overflow-wrap: anywhere; }
 .ts-fy-heading__sub { margin: 2px 0 0; font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
 
 /* ---- divider (C-Y03) ---- */
-.ts-fy-divider { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-outline); flex: none; }
+.ts-fy-divider { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-border); flex: none; }
 
 /* ---- style radio card (C-Y04): mark, name, "Edited" tag, one-line description, optional "more" button ---- */
-.ts-fy-style { display: flex; align-items: center; gap: var(--ts-space-1); min-height: 64px /* typed: C-Y04 style card is 64 dp tall, no app token */; padding: 0 var(--ts-space-1) 0 0; border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text);
+.ts-fy-style { display: flex; align-items: center; gap: var(--ts-space-1); min-height: 64px /* typed: C-Y04 style card is 64 dp tall, no app token */; padding: 0 var(--ts-space-1) 0 0; border: 1px solid var(--ts-divider) /* colour audit 7: the app's resting card edge is outlineVariant */; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text);
   transition: background-color var(--ts-dur-fade) linear /* m2: the app's AnimatedContainer, default (linear) curve, 220 ms: foryou_controls.dart:166-167 */, border-color var(--ts-dur-fade) linear, transform var(--ts-dur-press-release) var(--ts-ease-sheet), opacity var(--ts-dur-fade); }
 .ts-fy-style--no-more { padding-inline-end: 0; }
 .ts-fy-style__main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-3); min-height: 62px /* typed: C-Y04 card height 64 dp minus its 1 dp borders */; padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer; border-radius: inherit; }
@@ -54,7 +54,7 @@
 .ts-fy-style--own .ts-fy-style__name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ts-fy-style__desc { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
 .ts-fy-style--own .ts-fy-style__desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.ts-fy-style.is-selected { background: var(--ts-accent-soft); border-color: var(--ts-accent); border-width: 1.5px; }
+.ts-fy-style.is-selected { background: var(--ts-accent-wash); border-color: var(--ts-accent); border-width: 1.5px; }
 .ts-fy-style.is-dimmed { opacity: 0.6; }
 @media (hover: hover) { .ts-fy-style:hover:not(.is-selected) { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
 .ts-fy-style.is-hover:not(.is-selected) { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
@@ -62,7 +62,7 @@
 .ts-fy-style__main:focus-visible { outline-offset: -2px; }
 
 /* ---- "Edited" tag (C-Y05) ---- */
-.ts-fy-tag { flex: none; display: inline-flex; align-items: center; padding: 1px var(--ts-space-2); border-radius: var(--ts-radius-pill); background: var(--ts-accent-soft); color: var(--ts-link); font: var(--ts-label-sm); font-weight: var(--ts-weight-bold); }
+.ts-fy-tag { flex: none; display: inline-flex; align-items: center; padding: 1px var(--ts-space-2); border-radius: var(--ts-radius-pill); background: var(--ts-accent-soft); color: var(--ts-text) /* colour audit 4: text on the soft accent is --ts-text */; font: var(--ts-label-sm); font-weight: var(--ts-weight-bold); }
 
 /* ---- slider row (C-Y06, C-Y10, C-Y16): label, Auto badge and value at the end, slider, end labels, hint ---- */
 .ts-fy-slider-row { display: flex; flex-direction: column; padding: var(--ts-space-1) 0 var(--ts-space-2); }
@@ -79,12 +79,12 @@
 .ts-fy-slider-row .ts-slider__bubble { left: 50%; }
 
 /* ---- Auto badge (C-Y07): filled on Auto, outlined with the undo icon once set; 32 px tall, label fixed at 12 px ---- */
-.ts-fy-auto { display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-1); min-height: var(--ts-chip-h); min-width: var(--ts-touch); padding: 0 var(--ts-space-3); border: 1px solid var(--ts-accent); border-radius: var(--ts-radius-pill);
-  background: var(--ts-accent); color: var(--ts-on-accent); font: 700 12px/16px var(--ts-font) /* typed: C-Y07 label is fixed at 12 dp and does not scale */; cursor: pointer; position: relative;
+.ts-fy-auto { display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-1); min-height: var(--ts-chip-h); min-width: var(--ts-touch); padding: 0 var(--ts-space-3); border: 0; border-radius: var(--ts-radius-pill);
+  background: var(--ts-accent-soft); color: var(--ts-text) /* colour audit 6: the app's Auto badge is a soft accent tint with no border */; font: 700 12px/16px var(--ts-font) /* typed: C-Y07 label is fixed at 12 dp and does not scale */; cursor: pointer; position: relative;
   transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet), background-color var(--ts-dur-micro); }
 .ts-fy-auto::after { content: ""; position: absolute; inset: calc(var(--ts-space-2) * -1) -2px; }
 .ts-fy-auto .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
-.ts-fy-auto--set { background: transparent; border-color: var(--ts-outline); color: var(--ts-text); }
+.ts-fy-auto--set { background: transparent; border: 1px solid var(--ts-border); color: var(--ts-text); }
 @media (hover: hover) { .ts-fy-auto:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
 .ts-fy-auto.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
 .ts-fy-auto:active, .ts-fy-auto.is-pressed { transform: scale(var(--ts-press-scale)); background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }

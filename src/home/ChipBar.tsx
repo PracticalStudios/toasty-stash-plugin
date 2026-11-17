@@ -17,6 +17,8 @@ import { animateScroll } from "../feed/scrollMotion";
 /** Gallery only. */
 export interface ChipBarExtras {
   readonly pinScroller?: EdgeScrollerPin;
+  /** Home chip sort: the Sort chip, pinned at the end of the bar outside the scrolling chips (SortControl.tsx); null on For you. */
+  readonly sortNode?: React.ReactNode;
 }
 
 /** C-H11: the thin line between For you and the row chips. */
@@ -30,7 +32,7 @@ export function ChipSkeletons(): React.ReactElement {
 }
 
 export function ChipBar(props: ChipBarProps & ChipBarExtras): React.ReactElement {
-  const { chips, labelOf, selectedId, state, customizeDisabled, joiningIds, onSelect, onReselect, onForYouMenu, onCustomize, onRetry, refreshNode, onReshuffle, pinScroller } = props;
+  const { chips, labelOf, selectedId, state, customizeDisabled, joiningIds, onSelect, onReselect, onForYouMenu, onCustomize, onRetry, refreshNode, onReshuffle, pinScroller, sortNode } = props;
   const row = React.useRef<HTMLDivElement | null>(null);
   const placed = React.useRef(false);
 
@@ -88,6 +90,7 @@ export function ChipBar(props: ChipBarProps & ChipBarExtras): React.ReactElement
         {customize.map(view)}
       </EdgeScroller>
       {refreshNode !== undefined && refreshNode !== null ? <div className="ts-home-chipbar__fixed">{refreshNode}</div> : null}
+      {sortNode !== undefined && sortNode !== null ? <div className="ts-home-chipbar__fixed ts-home-chipbar__sort">{sortNode}</div> : null}
     </div>
   );
 }

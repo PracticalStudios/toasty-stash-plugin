@@ -53,6 +53,7 @@ import type { JsonMap, SceneCardFields, GalleryCardFields, ImageCardFields, Perf
   TagCardFields, GroupCardFields, SceneMarkerCardFields } from "../core/contract";
 import type { ForYouFolds, ForYouService, ForYouSettings } from "../foryou/api";
 import type { FilterEntity, FindFilter, ObjectFilter, SavedFilter, SortSpec } from "../filters/api";
+import type { HomeSortPick } from "./sortCatalog";
 
 function notBuilt(piece: string): never {
   throw new Error("not built: " + piece);
@@ -191,6 +192,13 @@ export interface HomeState {
   readonly failure: ToastyError | null;
   /** The editor's save is running. */
   readonly saving: boolean;
+  /** Home chip sort (decision page 2026-11-17): the picks the Sort control shows, by chip id (a chip with no pick uses its row's
+   *  stored sort). Present on every state the controller makes. */
+  readonly sortPicks?: ReadonlyMap<string, HomeSortPick>;
+  /** The picks the shown lists were built from (they follow sortPicks after the press burst settles, HOME_SORT_SETTLE_MS). */
+  readonly sortApplied?: ReadonlyMap<string, HomeSortPick>;
+  /** Counts the settles that changed a list's sort; a screen that keeps a list in a memo reads the controller's list again when it changes. */
+  readonly sortRev?: number;
 }
 export interface HomeController {
   state(): HomeState;

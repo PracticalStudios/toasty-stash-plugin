@@ -3,7 +3,7 @@
 .ts-scroller::before, .ts-scroller::after { content: ""; position: absolute; z-index: 1; top: 0; bottom: 0; width: 56px /* typed: the fade at the scroller's edge is 56 dp wide; no token */; pointer-events: none; opacity: 0; transition: opacity var(--ts-dur-micro); }
 .ts-scroller::before { inset-inline-start: 0; background: linear-gradient(to right, var(--ts-wall) 30%, transparent); }
 .ts-scroller::after { inset-inline-end: 0; background: linear-gradient(to left, var(--ts-wall) 30%, transparent); }
-.ts-scroller__btn { position: absolute; z-index: 2; top: var(--ts-scroller-y); display: none; place-items: center; width: var(--ts-button-h); height: var(--ts-button-h); margin-top: calc(var(--ts-button-h) / -2); padding: 0; border: 1px solid var(--ts-outline); border-radius: 50%;
+.ts-scroller__btn { position: absolute; z-index: 2; top: var(--ts-scroller-y); display: none; place-items: center; width: var(--ts-button-h); height: var(--ts-button-h); margin-top: calc(var(--ts-button-h) / -2); padding: 0; border: 1px solid var(--ts-border); border-radius: 50%;
   background: var(--ts-raised); color: var(--ts-text); box-shadow: var(--ts-shadow-raised); cursor: pointer; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop), background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
 [dir="rtl"] .ts-scroller::before { background: linear-gradient(to left, var(--ts-wall) 30%, transparent); }
 [dir="rtl"] .ts-scroller::after { background: linear-gradient(to right, var(--ts-wall) 30%, transparent); }

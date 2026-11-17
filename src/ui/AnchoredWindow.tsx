@@ -121,6 +121,10 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
   const keepTransition = el.style.transition;
   el.style.transition = "none";
   el.style.transform = "none"; // measure the box at its full size, not mid-scale
+  // The measure below lifts the room cap for a moment: the body gets taller, its scroll range shorter, and Firefox clamps the scroll position to
+  // that shorter range and keeps it (a scroll to the end stopped 42 px short at 200 % text). The place is put back after the cap returns.
+  const body = el.querySelector<HTMLElement>(".ts-window__scroll");
+  const keepScroll = body ? body.scrollTop : 0;
   // fitFrame (FY fix B1/B6): no fixed height cap (the room under the anchor is the cap, set below) and the box is held inside the
   // screen's content frame (never over the side panel or the rail): its width gives way when the frame is narrower than the box.
   const frameEl = fitFrame ? document.querySelector<HTMLElement>(".ts-screen") : null;
@@ -158,6 +162,7 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
   top = Math.max(minTop, Math.min(top, maxBottom - usedH));
   if (hold !== null) hold.top = top;
   if (h > room && room > 0) el.style.maxHeight = Math.floor(room) + "px";
+  if (body && keepScroll > 0 && body.scrollTop !== keepScroll) body.scrollTop = keepScroll;
 
   let left = hold !== null && hold.keepLeft ? hold.left : (align === "start") !== rtl ? r.left : r.right - w;
   // bounds (optional): an element the window is kept inside (MARGIN from each edge; a window wider than it starts at its near edge).

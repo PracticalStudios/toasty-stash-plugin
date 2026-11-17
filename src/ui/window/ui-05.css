@@ -4,7 +4,7 @@
    features/reels/ui/reels_windows.dart. The window is placed by the caller (left/top or right/top as custom
    properties); it never covers its anchor and scrolls inside when short of room. */
 .ts-window { position: fixed; z-index: var(--ts-z-window); top: var(--ts-window-top, auto); left: var(--ts-window-left, auto); right: var(--ts-window-right, auto); bottom: var(--ts-window-bottom, auto);
-  display: flex; flex-direction: column; width: min(max(320px /* typed: the window of C-R28 is 320 dp wide; no token */, 20rem /* review F3: grows with the text size (rem follows it) */), calc(100% - var(--ts-space-4))); max-height: min(60%, max(560px /* typed: the window height cap; no token */, 35rem)); padding: var(--ts-space-2) 0; overflow: hidden; border: 1px solid var(--ts-outline-variant); border-radius: var(--ts-radius-thumb);
+  display: flex; flex-direction: column; width: min(max(320px /* typed: the window of C-R28 is 320 dp wide; no token */, 20rem /* review F3: grows with the text size (rem follows it) */), calc(100% - var(--ts-space-4))); max-height: min(60%, max(560px /* typed: the window height cap; no token */, 35rem)); padding: var(--ts-space-2) 0; overflow: hidden; border: 0 /* colour audit 8: raised fill plus shadow, no line (the app's anchored window) */; border-radius: var(--ts-radius-thumb);
   background: var(--ts-raised); color: var(--ts-text); box-shadow: var(--ts-shadow-window); transform-origin: var(--ts-window-origin, 50% 50%); transform: scale(0.96); opacity: 0; visibility: hidden;
   /* M-008 / M-009: AnchoredWindowLook.open 160 ms (anchored_window.dart:42); in on the sheet curve, out on easeOut flipped = this closed state's own
      curve is --ts-ease-out; it grows from --ts-window-origin (set by AnchoredWindow.tsx: the middle of the control, the window's near edge). The close timer
@@ -21,11 +21,11 @@
 .ts-window__head { flex: none; display: flex; align-items: center; gap: var(--ts-space-1); min-height: var(--ts-icon-state); padding: 0 var(--ts-space-2) 0 var(--ts-space-4); }
 .ts-window__head--back { padding-inline-start: 0; }
 .ts-window__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-140); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-.ts-window__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-outline); flex: none; }
+.ts-window__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-border); flex: none; }
 .ts-window__footer { flex: none; display: flex; justify-content: flex-end; gap: var(--ts-space-2); padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-1); }
 /* review F3: a window taller than its room scrolls inside; while rows are left below, the bottom edge fades (the cue) */
 .ts-window__scroll.has-more { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 28px), transparent); }
-.ts-window__scroll.is-overflowing + .ts-window__footer { border-top: 1px solid var(--ts-outline); }
+.ts-window__scroll.is-overflowing + .ts-window__footer { border-top: 1px solid var(--ts-border); }
 .ts-window__cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .ts-window__pair { display: grid; grid-template-columns: 1fr 1fr; }
 
@@ -45,7 +45,7 @@
 .ts-window-row.is-selected .ts-window-row__label, .ts-window-row[role="menuitemradio"][aria-checked="true"] .ts-window-row__label { font-weight: var(--ts-weight-semibold); }
 .ts-window-row.is-selected .ts-window-row__tick, .ts-window-row[aria-checked="true"] .ts-window-row__tick { visibility: visible; }
 .ts-window-row.is-active { background: var(--ts-accent-soft); }
-.ts-window-row.is-active .ts-window-row__label { font-weight: var(--ts-weight-semibold); color: var(--ts-link); /* C-13: text uses the link token (the accent is 3.63:1 on raised in the light look) */ }
+.ts-window-row.is-active .ts-window-row__label { font-weight: var(--ts-weight-semibold); color: var(--ts-text); /* colour audit 9: text on the soft accent is --ts-text (the link token is 4.47:1 on it in the light look); the soft row and the tick carry the accent */ }
 .ts-window-row--danger, .ts-window-row--danger .ts-window-row__lead { color: var(--ts-danger-ink); }
 .ts-window-row--cell { flex-direction: column; justify-content: center; gap: 2px; padding-inline: var(--ts-space-1); text-align: center; font: var(--ts-body-md); }
 .ts-window-row--cell { min-width: 0; }

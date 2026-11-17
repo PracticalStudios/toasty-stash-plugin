@@ -68,7 +68,7 @@
    and removes it when the move ends. Reduced motion: no transition. */
 .ts-reels--desk > .ts-sheet.ts-sheet--tall, .ts-reels--desk > .ts-sheet.ts-sheet--tall.is-open { position: absolute; inset: auto; inset-block-start: 16px; inset-inline-end: 84px /* the column's 48 + its 24 from the edge + 12: the panel stands on the column's inner side (decision 5a) */; z-index: 3; display: flex; flex-direction: column; box-sizing: border-box; width: var(--rl-pw); height: var(--rl-rh); overflow: hidden; max-height: none; border: 0; border-radius: var(--ts-radius-lg); box-shadow: none; background: var(--ts-raised);
   transform: translateX(calc((1 - var(--rl-p)) * 16px * var(--rl-dir))); opacity: var(--rl-p); visibility: hidden; transition: visibility var(--ts-dur-sheet); }
-.ts-reels--desk > .ts-sheet.ts-sheet--tall::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: var(--ts-hairline) solid var(--ts-outline); border-radius: inherit; pointer-events: none; }
+.ts-reels--desk > .ts-sheet.ts-sheet--tall::after { content: ""; position: absolute; inset: 0; box-sizing: border-box; border: 0; border-inline-start: var(--ts-hairline) solid var(--ts-border) /* colour audit 8: the docked panel keeps one inline-start hairline */; border-radius: inherit; pointer-events: none; }
 .ts-reels--desk > .ts-sheet.ts-sheet--tall.is-open { visibility: visible; transition-delay: 0s; }
 /* it covers (the room is not changed) where the room would keep under 360 px: the kit's window shadow, same place (decision 5d) */
 .ts-reels--desk:not(.is-push) > .ts-sheet.ts-sheet--tall { box-shadow: var(--ts-shadow-window); }

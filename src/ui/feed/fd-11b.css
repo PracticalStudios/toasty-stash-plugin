@@ -14,7 +14,7 @@
 
 /* ---- panel frame: a column; the host sheet or page scrolls it ---- */
 .ts-ff-panel { display: flex; flex-direction: column; min-width: 0; padding-bottom: var(--ts-space-4); }
-.ts-ff-panel--overlay { width: min(var(--ts-side-panel-w), 100%); min-height: 100%; background: var(--ts-raised); border-inline-start: 1px solid var(--ts-outline); }
+.ts-ff-panel--overlay { width: min(var(--ts-side-panel-w), 100%); min-height: 100%; background: var(--ts-raised); border-inline-start: 1px solid var(--ts-border); }
 
 /* ---- chip strip (C-F63): one row that scrolls sideways; 8 px between chips, 20 px at the sides ---- */
 .ts-ff-strip { padding-inline: var(--ts-sheet-body-side); scroll-padding-inline: var(--ts-sheet-body-side); }
@@ -24,8 +24,8 @@
 
 /* ---- chips ---- */
 .ts-ff-chip--saved .ts-chip__label { max-width: 260px /* typed: C-F64 saved chip name runs to 260 dp before it ellipsizes; no token */; }
-.ts-ff-chip--warning.ts-chip--lit { border-color: var(--ts-queued); }
-.ts-ff-chip--warning .ts-chip__icon { color: var(--ts-queued); }
+/* colour audit 3/15: the warning colour is the icon only, never a border (the chip is the neutral lit chip) */
+.ts-ff-chip--warning.ts-chip--lit .ts-chip__icon { color: var(--ts-queued-on-neutral); } /* the chip is neutral (cream or charcoal): the queued value of the other look, 4.41:1 dark / 5.46:1 light (queued itself is 2.54:1 on cream) */
 
 /* ---- unsupported note (C-F68): one muted line under the chip strip ---- */
 .ts-ff-note { margin: 0; padding: var(--ts-space-2) var(--ts-sheet-body-side) var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }

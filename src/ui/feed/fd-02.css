@@ -7,7 +7,7 @@
 /* ---- header toolbar (C-F03): inside ts-top-bars; on phones it is the screen header, no logo ---- */
 .ts-feed-toolbar__lane { --ts-feed-bar-pad: var(--ts-gutter); }
 /* owner 2026-11-14 (Home's rule applied to the Feed): the toolbar stays directly under the top strip while the list scrolls, on the wall color it already has, full width of the Feed's area; no new line or shadow. Sticky in the page's own flow, the same offset as Home's pin (hm-02.css). */
-.ts-feed-toolbar { position: sticky; top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); z-index: var(--ts-z-bars); --ts-feed-bar-pad: var(--ts-gutter); display: flex; align-items: center; min-height: var(--ts-header-h); background: var(--ts-wall); border-bottom: 1px solid var(--ts-outline-variant); }
+.ts-feed-toolbar { position: sticky; top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); z-index: var(--ts-z-bars); --ts-feed-bar-pad: var(--ts-gutter); display: flex; align-items: center; min-height: var(--ts-header-h); background: var(--ts-wall); border-bottom: 1px solid var(--ts-divider); }
 /* DL-03: the bar keeps its full-width ground and hairline; its controls sit in one inner box with the list's own width rule (760 px in one
    column, both columns and the gap in two) and side padding, so the mode control starts at the card's start edge and the end group ends at its end edge */
 .ts-feed-toolbar__inner, .ts-feed-toolbar__lane { box-sizing: border-box; width: 100%; margin-inline: auto; padding-inline: var(--ts-feed-bar-pad); max-width: calc(var(--ts-feed-card-max) + 2 * var(--ts-feed-bar-pad)); }

@@ -133,8 +133,10 @@
    pill color with a thin ink ring so it reads over any frame (5.08 on white); the rules in watch.css that still name the old top row are dead */
 .ts-wc .ts-wc-autoplay { width: 44px; height: var(--ts-wc-btn); border-radius: var(--ts-radius-sm); }
 .ts-wc .ts-wc-autoplay:hover { background: var(--ts-media-hover-layer); }
-.ts-wc .ts-wc-autoplay__track { background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-ink-muted); }
-.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent-soft); box-shadow: inset 0 0 0 1px var(--ts-media-accent); }
+/* colour audit 10 / change 11: one switch look, the kit's .ts-switch (off track = the 3:1 rail value, on track solid accent, no inset ring); the media accent stands in for the accent because the player is dark in every look */
+.ts-wc .ts-wc-autoplay__track { background: var(--ts-star-empty); box-shadow: none; }
+.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-media-accent); box-shadow: none; }
+.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__thumb { background: var(--ts-on-accent); color: var(--ts-media-accent); }
 
 /* FULL SCREEN (P6, design 5 / acceptance 45): the page's frame `.ts-watch` is full screen and shows the stage alone (watch.css), so these sizes are CSS alone: row 56, buttons 48, glyphs 28, the time and the
    chapter name one text step up, the bar's zone 28, the gradient 1.2 times as tall (every stop scaled). Previous / Next are 48 circles with a 34 glyph and Play
@@ -193,10 +195,11 @@
 .ts-wc__dark { color-scheme: dark; --ts-raised: #302A24; --ts-surface: #25211D; --ts-card: #25211D; --ts-wall: #171614; --ts-text: #F4EEE5; --ts-text-muted: #B5AB9F; --ts-text-tertiary: #B1A58F;
   --ts-outline: #38322B; --ts-outline-variant: #302A24; --ts-accent: #E8B56A; --ts-link: #E8B56A; --ts-on-accent: #171614; --ts-accent-soft: rgba(232, 181, 106, 0.18);
   --ts-hover-layer: rgba(244, 238, 229, 0.08); --ts-press-layer: rgba(244, 238, 229, 0.12); --ts-fill: #302A24; --ts-fill-strong: #38322B; --ts-fill-raised: #38322B;
+  --ts-border: var(--ts-outline); --ts-divider: var(--ts-outline-variant); --ts-control-edge: var(--ts-text-muted); --ts-focus-ring: var(--ts-accent); /* colour audit: the derived tokens follow this window's own dark values */
   --ts-star-empty: #897052; /* P6: the switch's off track and the slider's rail read this; Toasty Light has its own value, so reset it: the window is the same in every look */
   --ts-card-hover: #1E1B18; --ts-skeleton: #38322B; --ts-skeleton-highlight: rgba(255, 255, 255, 0.06); --ts-shadow-window: 0 8px 28px rgba(0, 0, 0, 0.45);
   background: var(--ts-raised); color: var(--ts-text); }
-.ts-wc__win, .ts-wc__up { position: absolute; z-index: 3; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ts-outline-variant);
+.ts-wc__win, .ts-wc__up { position: absolute; z-index: 3; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 0 /* colour audit 8: raised fill plus shadow, no line */;
   box-shadow: var(--ts-shadow-window); font: var(--ts-body-md); pointer-events: auto; user-select: none; -webkit-user-select: none; cursor: default; }
 .ts-wc__win { inset-inline-end: var(--ts-wc-win-end, 8px); bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); width: min(max(300px, 18.75rem), calc(100% - 16px));
   max-height: 60%; border-radius: var(--ts-radius-thumb); transform-origin: bottom right; animation: ts-wc-win-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
@@ -237,7 +240,7 @@
 .ts-wc-gear__check { color: var(--ts-accent); }
 [dir="rtl"] .ts-wc-gear__chev { transform: scaleX(-1); }
 .ts-wc-gear__back { font-weight: var(--ts-weight-semibold, 600); }
-.ts-wc__win .ts-window__divider { height: 1px; margin: var(--ts-space-1) 14px; border: 0; background: var(--ts-outline); }
+.ts-wc__win .ts-window__divider { height: 1px; margin: var(--ts-space-1) 14px; border: 0; background: var(--ts-border); }
 .ts-wc-gear__stepper { padding: var(--ts-space-1) 14px var(--ts-space-2); }
 .ts-wc-gear__stepper-label { font: var(--ts-label-md); color: var(--ts-text-muted); }
 .ts-wc-gear__stepper-row { display: flex; align-items: center; }

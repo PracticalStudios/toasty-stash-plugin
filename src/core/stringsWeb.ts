@@ -77,6 +77,10 @@ export const WEB_MESSAGES = {
   "webRailLabel": "Reel controls",
   // The Sort by button's name for a sort that has no direction (Random, For you): "Sort by: Random" (the app says "Sort by: Random, Random").
   "webSortA11yNoOrder": "Sort by: {sort}",
+  // Home's Sort window (decision page home-chip-sort.html): the order row of a text sort, and the row that opens the full list.
+  "webHomeSortAz": "A to Z",
+  "webHomeSortZa": "Z to A",
+  "webHomeSortMore": "More sorts",
   "webRailFill": "Fill the screen",
   "webRailFit": "Fit to screen",
   "webScrollLeft": "Scroll left",

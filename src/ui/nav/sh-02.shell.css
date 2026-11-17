@@ -29,7 +29,7 @@
 .ts-side__top { display: none; flex: none; align-items: center; gap: var(--ts-space-1); min-height: max(var(--ts-header-h), var(--ts-nav-top-min)); padding: 0 var(--ts-space-3); }
 .ts-side__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ts-space-1) var(--ts-space-3) var(--ts-space-4); scrollbar-width: thin; scrollbar-color: var(--ts-fill-strong) transparent; }
 .ts-side__group { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
-.ts-side__rule { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-outline); }
+.ts-side__rule { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-border); }
 /* The drawer's motion exists only while the SideNav marks a toggle by the user (body[data-toasty-side]); a form change from a resize, a text-size change or a load is instant (Firefox ran a live transition there). */
 body[data-toasty-side] .ts-side { transition: transform var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
 body[data-toasty-side] .ts-side.is-open { transition: transform var(--ts-dur-sheet) var(--ts-ease-sheet), visibility 0s; }

@@ -9,4 +9,4 @@
   min-height: var(--ts-button-h); padding: var(--ts-space-1) var(--ts-space-4); gap: var(--ts-space-3); font: var(--ts-body-md);
 }
 /* a divider between two groups of rows (prototype components/menu.css .ts-menu__divider); not a row: the arrow keys skip it */
-.ts-menu__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-outline); flex: none; }
+.ts-menu__divider { height: 1px; margin: var(--ts-space-1) 0; border: 0; background: var(--ts-border); flex: none; }

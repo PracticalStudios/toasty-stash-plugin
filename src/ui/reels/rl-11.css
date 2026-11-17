@@ -6,7 +6,7 @@
 .ts-reel-state__text { margin: 0; padding: 0 var(--ts-space-4); font: var(--ts-body-lg); color: var(--ts-text); text-align: center; overflow-wrap: anywhere; }
 .ts-reel-state > .ts-buffering { border-color: color-mix(in srgb, var(--ts-text) 28%, transparent); border-top-color: var(--ts-text); }
 /* the error block's action: the kit button, in the page's colors */
-.ts-reel-state .ts-state__action { background: transparent; border-color: color-mix(in srgb, var(--ts-text) 28%, transparent); color: var(--ts-text); }
+.ts-reel-state .ts-state__action { background: transparent; border-color: var(--ts-border); color: var(--ts-text); }
 @media (hover: hover) { .ts-reel-state .ts-state__action:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
 .ts-reel-state .ts-state__action.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
 /* crossfade (D182 Q2 A): the new state sits at full strength under the old one, which fades off on top; no touches on it */

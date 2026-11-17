@@ -31,8 +31,11 @@ import type { BrowseItem, BrowseKind, ForYouRow, HomeChip, HomeRowSpec, HomeStat
   ItemOpenTarget } from "./api";
 import { HOME_PAGE_SIZE } from "./constants";
 import { createHomeController } from "./controller";
+import { HomeRowListImpl } from "./lists";
 import type { HomeListBase, HomeListStateFull } from "./lists";
 import { DEFAULT_SORT_OF_KIND, HOME_FOR_YOU_CHIP, isRandomSort } from "./rows";
+import { HomeSortControl } from "./SortControl";
+import { sortKeyWire } from "../filters/api";
 import { gridColumnsFor, layoutForYou, shelfBandFor } from "./shelfLayout";
 import type { ForYouShelfBand } from "./api";
 import { itemHref, itemOpenTarget, stashHref } from "./itemOpen";
@@ -68,6 +71,7 @@ import { scrollPageToTop } from "../feed/BackToTop";
 import { listsToTop } from "../ui/VirtualList";
 import { USE_PLUGIN_VIEWER } from "../viewer/flag";
 import type { ViewerOrigin } from "../viewer/open";
+import { whenIdle } from "./idle";
 import { openGalleryInViewer, pressedCard, rectOf, reportListRestored } from "./viewerOpen";
 
 /** Home pressed again within this many ms of the last refresh's end is part of the same burst: it only goes to the top. */
@@ -381,13 +385,24 @@ export default function Home(): React.ReactElement {
   const chosen = st.selectedChip;
   // The controller's lists are HomeListBase (controller.ts); the intersection type of createHomeController picks the
   // interface's HomeList overload, so the built type is restored here.
-  const list = React.useMemo(() => h.controller.list(chosen) as HomeListBase | null, [h, chosen]);
+  // Home chip sort: sortRev changes when a press burst of the Sort control settled on a different sort; the chip's list is then a new one.
+  const sortRev = st.sortRev ?? 0;
+  const list = React.useMemo(() => h.controller.list(chosen) as HomeListBase | null, [h, chosen, sortRev]); // eslint-disable-line react-hooks/exhaustive-deps
   const listState = useListState(list);
   // IV-18 (the viewer's host, H3): a reload on a viewer address opens the viewer once the list has taken its saved place. The list
   // takes it when it mounts (a layout effect of the windowed list); this is a NORMAL effect, which runs after it. Until it runs the host
   // waits (at most 1500 ms).
   const listShown = list !== null && listState !== null && listPhase(listState) !== "loading";
-  homeLoading.current = st.phase !== "ready" || (list !== null && !listShown);  React.useEffect(() => {
+  homeLoading.current = st.phase !== "ready" || (list !== null && !listShown);
+  // Chip prefetch: once Home has painted its first content and the browser is idle, the other row chips' first pages are read in advance,
+  // one at a time (controller.startPrefetch). It ends when Home is left: nothing is started after that.
+  const painted = st.phase === "ready" && listShown;
+  React.useEffect(() => {
+    if (!painted) return undefined;
+    const cancelIdle = whenIdle(() => h.controller.startPrefetch());
+    return () => { cancelIdle(); h.controller.stopPrefetch(); };
+  }, [h, painted]);
+  React.useEffect(() => {
     if (listShown) reportListRestored(router.location.pathname);
   }, [listShown, router]);
   // D85.5 / home_chip_list.dart:156 (_refresh): a new list (a refresh) takes the placeholders of the old one with it. Not at the
@@ -413,6 +428,16 @@ export default function Home(): React.ReactElement {
     lastChosen.current = chosen;
   }, [chosen]);
   const chosenChip = st.chips.find((c) => c.id === chosen) ?? null;
+  // The row the shown list was built from: the chip's own row, or that row with the sort picked in the Sort control (settled).
+  const rowSpec: HomeRowSpec | null = list instanceof HomeRowListImpl ? list.spec : chosenChip !== null && chosenChip.kind === "row" ? chosenChip.row : null;
+  // A sort change starts the list at the top (the owner's decision page: the first 20 cards of the new order). Not at mount.
+  const seenSortRev = React.useRef(sortRev);
+  React.useEffect(() => {
+    if (seenSortRev.current === sortRev) return;
+    seenSortRev.current = sortRev;
+    if (stopTop.current !== null) { stopTop.current(); stopTop.current = null; }
+    if (!listsToTop()) window.scrollTo(0, 0);
+  }, [sortRev]);
 
   // ---- opening ----
   const navigate = React.useCallback((href: string) => router.push(routerPath(href)), [router]);
@@ -542,6 +567,10 @@ export default function Home(): React.ReactElement {
     } else if (chosenChip !== null && chosenChip.kind === "row") {
       const row = chosenChip.row;
       const name = rowLabel(row);
+      // The sort the shown list has (the Sort control's settled pick, else the row's own). A picked sort keeps its own place under its own id,
+      // so the saved place of the row's own order is never given to another order.
+      const shownSort = (rowSpec ?? row).query.find.sort;
+      const restoreSortSuffix = rowSpec !== null && rowSpec !== row && shownSort ? ":" + sortKeyWire(shownSort) + "." + shownSort.direction : "";
       body = (
         <ChipList componentId="C-H15" phase={phase} items={listState.items} layout={null} head={listState.head}
           columns={4} grid={rowGridOf(row.query.kind)} total={listState.total} footer={footerOf(listState)} refreshing={refreshing}
@@ -549,8 +578,8 @@ export default function Home(): React.ReactElement {
           failure={listState.failure} folds={folds} onEndReached={() => void list.loadMore()}
           onRetry={() => void list.retry()} onRetryMore={() => void list.loadMore()} onOpen={open} onMenu={onMenu}
           onScrollIndex={noop} hrefOf={hrefOf} onOpenPerformer={openPerformer} generation={listState.generation}
-          rowName={name} sortKey={row.query.find.sort ? row.query.find.sort.key : null}
-          restore={{ store: s.restore, listId: "home:" + chosen }} onReviveHead={() => void list.reviveHead()} />
+          rowName={name} sortKey={shownSort ? shownSort.key : null}
+          restore={{ store: s.restore, listId: "home:" + chosen + restoreSortSuffix }} onReviveHead={() => void list.reviveHead()} />
       );
     }
   }
@@ -574,8 +603,18 @@ export default function Home(): React.ReactElement {
   // D66.3 (home_root_screen.dart:293-299): a shown random-sorted row offers Reshuffle; it reads that row again (a new seed) and the
   // list starts at its top. For you and the other rows have none.
   const reshuffle = chosenChip !== null && chosenChip.kind === "row" && list !== null
-    && isRandomSort(chosenChip.row.query.find.sort ?? DEFAULT_SORT_OF_KIND[chosenChip.row.query.kind])
+    && isRandomSort((rowSpec ?? chosenChip.row).query.find.sort ?? DEFAULT_SORT_OF_KIND[chosenChip.row.query.kind])
     ? () => runRefresh(() => list.refresh()) : undefined;
+
+  // Home chip sort (Q1 A): the Sort chip is pinned at the end of the bar on every row chip, never on For you or while the rows are not read.
+  const sortRow = chosenChip !== null && chosenChip.kind === "row" ? chosenChip.row : null;
+  const sortDefault = sortRow === null ? null : sortRow.query.find.sort ?? DEFAULT_SORT_OF_KIND[sortRow.query.kind];
+  const sortPick = sortRow === null ? undefined : st.sortPicks?.get(chosen);
+  const sortNode = sortRow !== null && sortDefault !== null ? (
+    <HomeSortControl kind={sortRow.query.kind} changed={sortPick !== undefined} overlays={overlays}
+      pick={sortPick ?? { key: sortDefault.key, direction: sortDefault.direction }}
+      onPick={(p) => h.controller.setSort(chosen, p)} onReset={() => h.controller.setSort(chosen, null)} />
+  ) : null;
 
   return (
     <ScreenFrame screen="home" className="ts-home">
@@ -583,7 +622,7 @@ export default function Home(): React.ReactElement {
       <ChipBar chips={st.chips} labelOf={chipLabel} selectedId={chosen} state={chipState} customizeDisabled={false}
         joiningIds={EMPTY_IDS} onSelect={(id) => h.controller.selectChip(id)} onReselect={toTop}
         onForYouMenu={(chip) => setQuick(quickWindowOpenedAt(chip))} onCustomize={() => setEditorOpen(true)}
-        onRetry={() => void h.controller.load()} onReshuffle={reshuffle} />
+        onRetry={() => void h.controller.load()} onReshuffle={reshuffle} sortNode={sortNode} />
       </div>
       {chosen === HOME_FOR_YOU_CHIP ? <ForYouLearningPausedLine settings={s.forYouSettings} toasts={s.toasts} /> : null}
       {notPersonalized || lineHeld ? <QuietLine componentId="C-H08" text={text("homeForYouNotPersonalized")} collapsing={lineHeld} /> : null}

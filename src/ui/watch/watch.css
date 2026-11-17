@@ -138,12 +138,9 @@
    third child, empty (and then not drawn) until the list has more entries than the side column holds; the side section has no bottom padding while it exists. */
 .ts-watch__cont { grid-column: 1 / -1; min-width: 0; margin-top: var(--ts-card-gap); padding-bottom: var(--ts-space-6); }
 .ts-watch__cont:empty { display: none; }
-/* No blank band under the details: in the side form the continuation starts in the left column right under the details (grid row 2, the row the side column also spans),
-   not under both columns after the side column ends (that left up to one card of empty room under the details). Row 1 is the stage and details alone (the side
-   column spans a flexible row, so it does not stretch row 1); the order of the cards is the same (side column first, then the continuation). */
-.ts-watch__page[data-form="side"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid { grid-template-rows: auto minmax(0, 1fr); }
-.ts-watch__page[data-form="side"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid > .ts-watch-upnext { grid-column: 2; grid-row: 1 / span 2; }
-.ts-watch__page[data-form="side"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid > .ts-watch__cont { grid-column: 1; grid-row: 2; align-self: start; }
+/* Owner 2026-11-17: the continuation spans BOTH grid columns, from the stage's start edge to the side block's end edge, and starts 12 px under the last side entry
+   (U-05). It is never confined to the left column: that left the right column empty for the rest of the page (the earlier "continuation in the left column" rule,
+   c283b44, is removed). The gap under the details is at most one side entry (the K rule, U-04). */
 /* full screen: the continuation is not drawn and not reachable by Tab; its cards stay mounted (no remount on return) */
 .ts-watch:fullscreen .ts-watch__cont { display: none; }
 .ts-watch__grid:has(> .ts-watch__cont:not(:empty)) .ts-watch-upnext { padding-bottom: 0; }
@@ -174,9 +171,9 @@
   background: transparent; border-radius: 999px; cursor: pointer; color: inherit; }
 .ts-wc-autoplay__track { display: flex; align-items: center; justify-content: flex-start; box-sizing: border-box; width: 36px; height: 20px; padding: 2px; border-radius: 10px;
   transition: background 160ms ease; }
-.ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent-soft); justify-content: flex-end; }
+.ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent); justify-content: flex-end; }
 .ts-wc-autoplay__thumb { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; background: var(--ts-media-ink); color: var(--ts-wall, #000); }
-.ts-wc-autoplay.is-on .ts-wc-autoplay__thumb { background: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-wc-autoplay.is-on .ts-wc-autoplay__thumb { background: var(--ts-on-accent); color: var(--ts-accent); }
 .ts-wc-autoplay__thumb .ts-icon { width: 12px; height: 12px; }
 
 /* DL-18: the description box under the video (src/watch/Description.tsx). Ground --ts-surface, radius --ts-radius-thumb, padding 12 x 16, 24 under it
@@ -218,7 +215,7 @@
 .ts-wd__marker-tag { margin-inline-start: auto; color: var(--ts-text-muted); }
 .ts-wd__files { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); /* two columns while each is 20rem wide: at 200 % text (rem doubles) one column */
   column-gap: var(--ts-space-5); margin: var(--ts-space-4) 0 0; }
-.ts-wd__file { display: grid; grid-template-columns: minmax(80px, 38%) minmax(0, 1fr); column-gap: var(--ts-space-3); padding: var(--ts-space-1) 0; border-bottom: 1px solid var(--ts-outline-variant); }
+.ts-wd__file { display: grid; grid-template-columns: minmax(80px, 38%) minmax(0, 1fr); column-gap: var(--ts-space-3); padding: var(--ts-space-1) 0; border-bottom: 1px solid var(--ts-divider); }
 .ts-wd__file-label { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
 .ts-wd__file-value { margin: 0; font: var(--ts-body-md); color: var(--ts-text); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; user-select: text; }
 .ts-wd__file-value.is-missing { color: var(--ts-text-tertiary); }

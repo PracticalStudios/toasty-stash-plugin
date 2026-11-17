@@ -245,13 +245,16 @@ export interface ResolvedHomeRow {
   readonly spec: HomeRowSpec;
   /** `index|kind|sort key (random without seed)|direction|q|filter saved JSON|saved filter id`. */
   readonly stableKey: string;
+  /** The row's identity without its position (`kind|sort|direction|q|filter|saved filter id`): the key of the sort memory, so a row keeps its
+   *  pick when other rows are removed, added or moved; `stableKey` is `index|memoryKey`. */
+  readonly memoryKey: string;
   /** The saved filter the row lists, or null for a custom row. */
   readonly savedFilterId: string | null;
 }
 
 /** BrowseQuery.toJson's identity: kind + q + saved filter + sort + direction + saved filter id and name. */
 function queryJson(query: HomeRowQuery, sfId: string | null, sfName: string | null, kit: HomeFilterKit): {
-  key: string; stableKey: (index: number) => string;
+  key: string; stableKey: (index: number) => string; memoryKey: string;
 } {
   const sort = query.find.sort ?? DEFAULT_SORT_OF_KIND[query.kind];
   const filterJson = JSON.stringify(query.filter === null ? {} : kit.objectFilterToSaved(query.filter));
@@ -262,9 +265,11 @@ function queryJson(query: HomeRowQuery, sfId: string | null, sfName: string | nu
     kind: query.kind, q, filter: JSON.parse(filterJson) as unknown, sort: sortWire, dir: dirWire, sfId, sfName,
   });
   const seedless = isRandomSort(sort) ? "random" : sortWire;
+  const memoryKey = [query.kind, seedless, dirWire, q, filterJson, String(sfId)].join("|");
   return {
     key,
-    stableKey: (index) => [index, query.kind, seedless, dirWire, q, filterJson, String(sfId)].join("|"),
+    stableKey: (index) => index + "|" + memoryKey,
+    memoryKey,
   };
 }
 
@@ -288,7 +293,7 @@ export function resolveHomeRowsDetailed(content: ReadonlyArray<JsonMap>, savedFi
         const id = queryJson(query, null, null, kit);
         out.push({
           spec: { index: i, query, message: homeRowMessageOf(row.messageId), name: customTitle(row.raw), key: id.key },
-          stableKey: id.stableKey(i), savedFilterId: null,
+          stableKey: id.stableKey(i), memoryKey: id.memoryKey, savedFilterId: null,
         });
         return;
       }
@@ -304,14 +309,21 @@ export function resolveHomeRowsDetailed(content: ReadonlyArray<JsonMap>, savedFi
         };
         const id = queryJson(query, f.id, f.name, kit);
         out.push({ spec: { index: i, query, message: "other", name: f.name, key: id.key }, stableKey: id.stableKey(i),
-          savedFilterId: f.id });
+          memoryKey: id.memoryKey, savedFilterId: f.id });
         return;
       }
       default:
         return;
     }
   });
-  return out;
+  // Rows with the same base memory key (identical kind, sort, text, filter) get their own entry: the first keeps the plain key (stored picks
+  // stay valid), the next ones add "#<occurrence>". stableKey keeps the plain key (it is also the old `index|key` of the migration).
+  const seen = new Map<string, number>();
+  return out.map((r) => {
+    const n = (seen.get(r.memoryKey) ?? 0) + 1;
+    seen.set(r.memoryKey, n);
+    return n === 1 ? r : { ...r, memoryKey: r.memoryKey + "#" + String(n) };
+  });
 }
 
 /** resolveHomeRows (interface signature, plus the optional kit). */

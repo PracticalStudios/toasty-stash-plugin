@@ -5,7 +5,7 @@
 /* ---- Info sheet (C-F39, C-F40): link chips, then a table of label and value rows ---- */
 .ts-fs-info__chips { padding-bottom: var(--ts-space-2); }
 .ts-fs-info__table { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
-.ts-fs-info__row { display: grid; grid-template-columns: minmax(96px /* typed: C-F39 label column minimum is 96 dp, no app token */, 34%) minmax(0, 1fr); gap: var(--ts-space-3); padding: var(--ts-space-3) 0; border-bottom: 1px solid var(--ts-outline-variant); }
+.ts-fs-info__row { display: grid; grid-template-columns: minmax(96px /* typed: C-F39 label column minimum is 96 dp, no app token */, 34%) minmax(0, 1fr); gap: var(--ts-space-3); padding: var(--ts-space-3) 0; border-bottom: 1px solid var(--ts-border); }
 .ts-fs-info__row:last-child { border-bottom: 0; }
 .ts-fs-info__label { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
 .ts-fs-info__value { margin: 0; font: var(--ts-body-md); color: var(--ts-text); overflow-wrap: anywhere; user-select: text; font-variant-numeric: tabular-nums; }

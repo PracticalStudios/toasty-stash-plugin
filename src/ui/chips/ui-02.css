@@ -9,7 +9,7 @@
 .ts-chip::after { content: ""; position: absolute; inset: calc((var(--ts-touch) - var(--ts-chip-h)) / -2) 0; }
 .ts-chip__label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12.5rem /* typed: the longest chip label before it ends in an ellipsis (200 dp at 100 % text); in rem so the cap grows with the text size; no token */; }
 .ts-chip__icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); color: var(--ts-text-muted); flex: none; }
-.ts-chip--outline { background: transparent; border-color: var(--ts-outline); }
+.ts-chip--outline { background: transparent; border-color: var(--ts-border); }
 /* GAP-A L4: "Open scene page" (src/watch/scenePageLink.tsx) draws its icon in the label's color, as the app's outline button does (stash_button.dart: fg for both) */
 .ts-scene-page-link .ts-chip__icon { color: var(--ts-text); }
 .ts-chip--sm { min-height: var(--ts-chip-h-sm); padding: 2px var(--ts-space-2); font: var(--ts-label-md); }
@@ -19,11 +19,13 @@
 .ts-chip.is-selected, .ts-chip[aria-pressed="true"], .ts-chip[aria-selected="true"] { background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); }
 .ts-chip.is-selected .ts-chip__icon, .ts-chip[aria-pressed="true"] .ts-chip__icon, .ts-chip[aria-selected="true"] .ts-chip__icon { color: inherit; }
 /* lit: an active filter chip of the Reels filter window */
-.ts-chip--lit { background: var(--ts-accent-soft); border-color: var(--ts-accent); }
-.ts-chip--dashed { background: transparent; border: 1px dashed var(--ts-outline); }
+/* colour audit 3: the same neutral selected look as the Home chip (the app's selectedFill and selectedBorder); no accent border */
+.ts-chip--lit { background: var(--ts-neutral-fill); border-color: var(--ts-neutral-fill); color: var(--ts-on-neutral-fill); }
+.ts-chip--lit .ts-chip__icon, .ts-chip--lit .ts-chip__remove, .ts-chip--lit .ts-chip__remove:hover { color: inherit; }
+.ts-chip--dashed { background: transparent; border: 1px dashed var(--ts-border); }
 /* the mark of a filter chip: a letter in a small filled circle (it does not scale with text), or an icon */
 .ts-chip__mark { display: inline-grid; place-items: center; width: var(--ts-icon-sm); height: var(--ts-icon-sm); border-radius: 50%; background: var(--ts-fill-strong); color: var(--ts-text); font: 600 11px/1 var(--ts-font) /* typed: a fixed 11 px letter that must not scale with text; no token */; flex: none; }
-.ts-chip--lit .ts-chip__mark { background: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-chip--lit .ts-chip__mark { background: var(--ts-fill-strong); color: var(--ts-text); }
 /* the cross of a chip: its own tap area, as tall as the chip */
 .ts-chip__remove { display: inline-grid; place-items: center; align-self: stretch; width: 28px /* typed: the cross's tap area is 28 dp wide; no token */; margin: calc(-1 * var(--ts-space-1)) calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-1)) 0; padding: 0; border: 0; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text-muted); cursor: pointer; position: relative; z-index: 1; }
 .ts-chip__remove--wide { width: var(--ts-button-h-sm); min-height: var(--ts-chip-h); }
@@ -36,7 +38,7 @@
   font: 700 calc(var(--ts-fys-mark-size) * 0.42)/1 var(--ts-font) /* typed: initials are 42 % of the mark size (C-Y33), so they scale with the mark; no type token */; letter-spacing: 0; text-transform: uppercase; overflow: hidden; user-select: none; }
 .ts-fys-mark--lg { --ts-fys-mark-size: 38px; }
 .ts-fys-mark--studio, .ts-fys-mark--tag { border-radius: var(--ts-radius-sm); }
-.ts-fys-mark--tag { background: var(--ts-accent-soft); color: var(--ts-link); text-transform: none; }
+.ts-fys-mark--tag { background: var(--ts-accent-soft); color: var(--ts-text); text-transform: none; }
 @media (hover: hover) {
   .ts-chip:not(.ts-chip--static):hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
   .ts-chip.is-selected:hover, .ts-chip[aria-pressed="true"]:hover, .ts-chip[aria-selected="true"]:hover { background-image: linear-gradient(var(--ts-inverse-hover-layer), var(--ts-inverse-hover-layer)); }

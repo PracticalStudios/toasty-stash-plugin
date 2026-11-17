@@ -23,7 +23,7 @@
 .ts-sheet__subtitle { margin: 2px 0 0; font: var(--ts-body-sm); color: var(--ts-text-muted); }
 .ts-sheet__body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 var(--ts-sheet-body-side) var(--ts-space-4); }
 .ts-sheet__body--flush { padding-inline: 0; }
-.ts-sheet__footer { flex: none; display: flex; justify-content: flex-end; gap: var(--ts-space-2); padding: var(--ts-space-3) var(--ts-sheet-body-side); border-top: 1px solid var(--ts-outline); }
+.ts-sheet__footer { flex: none; display: flex; justify-content: flex-end; gap: var(--ts-space-2); padding: var(--ts-space-3) var(--ts-sheet-body-side); border-top: 1px solid var(--ts-border); }
 .ts-sheet__footer--split > * { flex: 1 1 0; }
 /* a short window: the footer buttons keep their own width and scroll sideways */
 @media (max-height: 479px) { .ts-sheet__footer--split { overflow-x: auto; justify-content: flex-start; } .ts-sheet__footer--split > * { flex: 0 0 auto; } }
@@ -34,7 +34,7 @@
     transition: transform var(--ts-dur-sheet) var(--ts-ease-out), opacity var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
   .ts-sheet.is-open { transform: translate(-50%, -50%); opacity: 1; }
   .ts-sheet__handle { display: none; }
-  .ts-sheet--tall { left: auto; right: 0; top: 0; bottom: 0; width: min(var(--ts-side-panel-w), 86%); max-height: none; border-radius: 0; background: var(--ts-raised); border-inline-start: 1px solid var(--ts-outline); transform: translateX(100%); opacity: 1; }
+  .ts-sheet--tall { left: auto; right: 0; top: 0; bottom: 0; width: min(var(--ts-side-panel-w), 86%); max-height: none; border-radius: 0; background: var(--ts-raised); border-inline-start: 1px solid var(--ts-border); transform: translateX(100%); opacity: 1; }
   .ts-sheet--tall.is-open { transform: none; }
 }
 /* M-004: the sheet comes in on the sheet curve and leaves on easeOut flipped (stash_windows.dart:266-267): the closed state above carries --ts-ease-out, the open state the sheet curve. The close timer of Sheet.tsx reads --ts-dur-sheet from this transition. */
