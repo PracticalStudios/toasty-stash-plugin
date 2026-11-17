@@ -22,6 +22,7 @@
  */
 import * as React from "react";
 import type { OverlayHistory } from "../shell/api";
+import { syncCutTitle } from "../ui/cutTitle";
 import { Pressable } from "../ui/Pressable";
 import { Spinner } from "../ui/Spinner";
 import { resolveText, text } from "../ui/text";
@@ -303,15 +304,15 @@ export const ViewerGrid = React.forwardRef<GridHandle, GridProps>(function Viewe
     >
       <div className="ts-iv15__ground" aria-hidden="true" />
       <div className="ts-iv15__bar" data-iv15-bar="" style={{ height: GRID_BAR_PX }}>
-        <Pressable className="ts-iv15__btn" labelText={resolveText(text("imageGridClose"))} title={resolveText(text("imageGridClose"))} onPress={onClose} attrs={{ "data-iv-chrome": "", "data-iv15-close": "" }}>
+        <Pressable className="ts-iv15__btn" labelText={resolveText(text("imageGridClose"))} onPress={onClose} attrs={{ "data-iv-chrome": "", "data-iv15-close": "" }}>
           <span className="ts-icon ts-icon--close" aria-hidden="true" />
         </Pressable>
-        <h2 className="ts-iv15__title" title={title}>{title}</h2>
+        <h2 className="ts-iv15__title" onMouseEnter={(e) => syncCutTitle(e.currentTarget, e.currentTarget, "x")}>{title}</h2>
         <span className="ts-iv15__page-no" aria-label={pageSpoken} data-iv15-pageno="">{pageLabel}</span>
         <Pressable
           className="ts-iv15__btn"
           labelText={resolveText(text("imageGridOptions"))}
-          title={resolveText(text("imageGridOptions"))}
+         
           onPress={() => setOptionsOpen(true)}
           attrs={{ "data-iv-chrome": "", "data-iv15-options-btn": "" }}
         >
@@ -321,13 +322,13 @@ export const ViewerGrid = React.forwardRef<GridHandle, GridProps>(function Viewe
       {geom.chevrons ? (
         <>
           <div className="ts-iv15__chev is-prev" style={chevronStyle}>
-            <Pressable className="ts-iv15__btn" labelText={resolveText(text("feedTheaterPrevious"))} title={resolveText(text("feedTheaterPrevious"))} disabled={!canPrev}
+            <Pressable className="ts-iv15__btn" labelText={resolveText(text("feedTheaterPrevious"))} disabled={!canPrev}
               onPress={() => { go(-1); }} attrs={{ "data-iv-chrome": "", "data-iv15-prev": "" }}>
               <span className="ts-icon ts-icon--chevron-left" aria-hidden="true" />
             </Pressable>
           </div>
           <div className="ts-iv15__chev is-next" style={chevronStyle}>
-            <Pressable className="ts-iv15__btn" labelText={resolveText(text("feedTheaterNext"))} title={resolveText(text("feedTheaterNext"))} disabled={!canNext}
+            <Pressable className="ts-iv15__btn" labelText={resolveText(text("feedTheaterNext"))} disabled={!canNext}
               onPress={() => { go(1); }} attrs={{ "data-iv-chrome": "", "data-iv15-next": "" }}>
               <span className="ts-icon ts-icon--chevron-right" aria-hidden="true" />
             </Pressable>

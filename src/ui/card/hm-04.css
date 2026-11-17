@@ -1,39 +1,58 @@
 /* HM-04 (C-H17 scene and gallery card, C-H16 card grid, C-H18 Photo sets shelf, C-H19 shelf tile). Rules copied from the */
 /* prototype components/card.css, unchanged in substance. The performer line and avatar (C-H20, C-H17 circle) are UI-07 rules: not copied here. */
-.ts-thumb__studio { position: absolute; top: var(--ts-media-overlay-inset); inset-inline-end: var(--ts-media-overlay-inset); max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: var(--ts-body-md); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-130); letter-spacing: var(--ts-tracking-thumb); color: color-mix(in srgb, var(--ts-media-ink) 75%, transparent); /* owner 2026-11-14: no box behind text over a picture; the app's media-ink at the label opacity plus its shadow */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); }
-.ts-thumb__specs { position: absolute; bottom: var(--ts-media-overlay-bottom); inset-inline-end: var(--ts-media-overlay-inset); font: var(--ts-body-md); line-height: var(--ts-leading-130); color: var(--ts-media-ink); /* owner 2026-11-14: no box */ text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); font-variant-numeric: tabular-nums; transition: opacity var(--ts-dur-specs-fade); }
-.ts-thumb__specs > b { font-weight: var(--ts-weight-bold); letter-spacing: var(--ts-tracking-thumb); }
+/* Thumbnail text, the app's (media_card.dart _Thumb/_studioName): 14 px, tight letter spacing on every run, one shadow, no box (owner 2026-11-14). The studio name is FontWeight.w900 at the label opacity, its right edge one inset in, at most 40% of the picture less one inset (overlayMaxFraction); the specs are weight 400 with the resolution w900, 0.3 rem (4.2 px) apart. w900 has no token (typed). */
+.ts-thumb__studio { position: absolute; top: var(--ts-media-overlay-inset); inset-inline-end: var(--ts-media-overlay-inset); max-width: calc(40% - var(--ts-media-overlay-inset)); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: end; font: var(--ts-body-md); font-weight: 900; line-height: var(--ts-leading-130); letter-spacing: var(--ts-tracking-thumb); color: color-mix(in srgb, var(--ts-media-ink) 75%, transparent); text-shadow: var(--ts-media-shadow); }
+.ts-thumb__specs { position: absolute; bottom: var(--ts-media-overlay-bottom); inset-inline-end: var(--ts-media-overlay-inset); font: var(--ts-body-md); font-weight: 400; line-height: var(--ts-leading-130); letter-spacing: var(--ts-tracking-thumb); color: var(--ts-media-ink); text-shadow: var(--ts-media-shadow); font-variant-numeric: tabular-nums; transition: opacity var(--ts-dur-specs-fade); }
+.ts-thumb__specs > b { font-weight: 900; }
+/* the web UI and the app hide the specs while the pointer is over the picture (_hovered, 500 ms) */
+@media (hover: hover) { .ts-preview-scope:hover .ts-thumb__specs { opacity: 0; } }
+.ts-card.is-hover .ts-thumb__specs { opacity: 0; }
+/* the app's watched line (MetadataRibbon, card placement): a 4 px track across the whole foot (ribbonTrack, white at 18%) with the amber fill on it, at least 2%; the picture clips it to the rounded corners */
+.ts-card__media > .ts-thumb__progress { inset-inline: 0; width: auto; background: linear-gradient(to right, var(--ts-media-accent) 0 max(2%, calc(var(--ts-progress, 0) * 100%)), rgba(255, 255, 255, 0.18) 0); z-index: 1; }
+/* a card with no picture: the name as plain text on the grey placeholder (MediaPlaceholder/_PlaceholderName, D102.3): centered, muted, 14 px w600, at most 6 lines */
+.ts-thumb__name { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: var(--ts-space-2); box-sizing: border-box; text-align: center; font: var(--ts-title-sm); font-weight: var(--ts-weight-semibold); color: var(--ts-text-muted); overflow: hidden; overflow-wrap: anywhere; pointer-events: none; }
 .ts-thumb__badge { position: absolute; top: var(--ts-space-2); inset-inline-start: var(--ts-space-2); display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-1); min-height: var(--ts-badge-h); min-width: var(--ts-badge-h); box-sizing: border-box; padding: 0 var(--ts-space-1); border-radius: var(--ts-radius-sm); background: var(--ts-media-pill); color: var(--ts-media-ink); font: var(--ts-label-sm); font-variant-numeric: tabular-nums; /* the app's MediaBadge (badges.dart): the count badge keeps the app's pill (coordinator 2026-11-14); not a text label */ }
 .ts-thumb__badge .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
 .ts-card { display: flex; flex-direction: column; min-width: 0; position: relative; color: var(--ts-text); }
-.ts-card__media { display: block; border-radius: var(--ts-radius-thumb); text-decoration: none; color: inherit; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); }
-.ts-card__meta { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2) var(--ts-space-2); min-width: 0; }
-.ts-card__avatar { display: flex; flex: none; margin-top: var(--ts-space-1); } /* HM-04: the circle is UI-07's Avatar inside this box (the prototype puts the class on the circle itself) */
+.ts-card__media { display: block; overflow: hidden; /* the picture clips the watched line and the overlays to its rounded corners, as the app's ClipRRect does */ border-radius: var(--ts-radius-thumb); text-decoration: none; color: inherit; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); }
+.ts-card__meta { display: flex; align-items: flex-start; gap: var(--ts-space-3); padding: var(--ts-space-3) 0 var(--ts-space-2) 0; /* the app's block starts at the picture's edge (cardMetaGap above); the title starts there when there is no circle */ min-width: 0; }
+.ts-card__avatar { display: flex; flex: none; margin: 6px 0 0 6px; /* the 36 px circle sits centered in the app's 48 px target (_AvatarTarget): 6 px in and 6 px down */ } /* HM-04: the circle is UI-07's Avatar inside this box (the prototype puts the class on the circle itself) */
 .ts-card__text { flex: 1; min-width: 0; text-decoration: none; color: inherit; border-radius: var(--ts-radius-sm); }
-.ts-card__title { margin: 0; font: var(--ts-title-md); font-weight: var(--ts-weight-semibold); line-height: var(--ts-leading-140); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
-.ts-card__line { display: flex; gap: var(--ts-space-2); margin: var(--ts-space-1) 0 0; font: var(--ts-body-md); color: var(--ts-text-muted); min-width: 0; }
+.ts-card__title { margin: 0; font: var(--ts-title-sm); /* the app's card title: titleSmall, 14 px weight 500 (MediaCardMetrics.titleStyle) */ line-height: var(--ts-leading-140); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ts-card__line { display: flex; gap: var(--ts-space-2); margin: var(--ts-space-1) 0 0; font: var(--ts-body-sm); /* the app's line: bodySmall, 12 px weight 400 (MediaCardMetrics.lineStyle) */ color: var(--ts-text-muted); min-width: 0; }
 .ts-card__line > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ts-card__extra { flex: none; }
 .ts-card__more { flex: none; margin: calc(-1 * var(--ts-space-1)) calc(-1 * var(--ts-space-1)) 0 0; }
-@media (hover: hover) { .ts-card:hover .ts-thumb > img { filter: brightness(1.08); } .ts-card__text:hover .ts-card__title { text-decoration: underline; } }
-.ts-card.is-hover .ts-thumb > img { filter: brightness(1.08); }
+/* hover and press, the app's StashPressable state layer: the text colour laid over the whole card (picture and text) at 8% hovered, 12% pressed (stateHoverOpacity, statePressOpacity), rounded like the picture; no brightening of the picture */
+.ts-card::after { content: ""; position: absolute; inset: 0; border-radius: var(--ts-radius-thumb); background: color-mix(in srgb, var(--ts-text) 0%, transparent); pointer-events: none; transition: background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+@media (hover: hover) { .ts-card:hover::after { background: color-mix(in srgb, var(--ts-text) 8%, transparent); } .ts-card__text:hover .ts-card__title { text-decoration: underline; } }
+.ts-card.is-hover::after { background: color-mix(in srgb, var(--ts-text) 8%, transparent); }
 .ts-card.is-hover .ts-card__title { text-decoration: underline; }
+.ts-card:has(.ts-card__media:active)::after, .ts-card.is-pressed::after { background: color-mix(in srgb, var(--ts-text) 12%, transparent); }
 .ts-card__media:active, .ts-card.is-pressed .ts-card__media { transform: scale(var(--ts-press-scale-card)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); /* pressable.dart:181-190: 90 ms easeOut in, release springPop */ }
-.ts-card.is-pressed .ts-thumb, .ts-card__media:active .ts-thumb { box-shadow: 0 0 0 var(--ts-space-2) var(--ts-card-hover); }
 .ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(min(var(--ts-grid-min-card), 100%), calc((100% - (var(--ts-grid-max-cols) - 1) * var(--ts-card-gap)) / var(--ts-grid-max-cols))), 1fr)); /* at most --ts-grid-max-cols columns: a wide window gets bigger cards, not more of them */ gap: var(--ts-card-gap); padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-4); align-items: start; }
 .ts-shelf { display: flex; gap: var(--ts-space-3); overflow-x: auto; scrollbar-width: none; padding: var(--ts-space-2) var(--ts-gutter) var(--ts-space-4); scroll-snap-type: x proximity; scroll-padding-inline: var(--ts-gutter); }
 .ts-shelf::-webkit-scrollbar { display: none; }
 .ts-shelf > * { flex: 0 0 148px /* typed: the Photo sets cover is 148 dp wide (C-H18); no token */; scroll-snap-align: start; }
 /* HM-polish1: the prototype's card.css line 62, missing from this copy: from 600 px the shelf has the roomy gutter and 166 px covers */
 @media (min-width: 600px) { .ts-shelf { gap: var(--ts-space-3); padding-inline: var(--ts-gutter-roomy); scroll-padding-inline: var(--ts-gutter-roomy); } .ts-shelf > * { flex-basis: 166px /* typed: the Photo sets cover is 166 dp wide from 600 px (C-H18); no token */; } }
-.ts-tile { display: flex; flex-direction: column; min-width: 0; color: var(--ts-text); }
-.ts-tile__media { display: block; border-radius: var(--ts-radius-thumb); text-decoration: none; color: inherit; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); /* shelf_tile.dart passes no releaseDuration: the default 180 ms (durPressReleaseTile 260 is Browse's and Saved's tiles) */ }
-.ts-tile__meta { display: flex; align-items: flex-start; gap: 2px; padding-top: var(--ts-space-2); min-width: 0; }
-.ts-tile__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-sm); line-height: var(--ts-leading-135); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-decoration: none; color: inherit; }
+.ts-tile { display: flex; flex-direction: column; min-width: 0; position: relative; color: var(--ts-text); }
+.ts-tile .ts-thumb { border-radius: var(--ts-radius-md); /* shelf_tile.dart radius = radiusMd 10 (the cards' 12 is the card's) */ }
+.ts-tile__media { display: block; overflow: hidden; border-radius: var(--ts-radius-md); text-decoration: none; color: inherit; transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); /* shelf_tile.dart passes no releaseDuration: the default 180 ms (durPressReleaseTile 260 is Browse's and Saved's tiles) */ }
+.ts-tile__meta { display: flex; align-items: flex-start; gap: 2px; padding-top: 7px /* typed: shelf_tile.dart textGap 7 */; min-width: 0; }
+.ts-tile__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-sm); line-height: var(--ts-leading-130) /* shelf_tile.dart titleStyle height 1.3 */; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; text-decoration: none; color: inherit; }
 .ts-tile__more { flex: none; margin: calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-2)) 0; }
-.ts-tile__line { margin-top: 2px; }
-@media (hover: hover) { .ts-tile:hover .ts-thumb > img { filter: brightness(1.08); } }
-.ts-tile.is-hover .ts-thumb > img { filter: brightness(1.08); }
+.ts-tile__line { margin-top: 0; /* the app's line follows the title directly */ }
+.ts-tile__line .ts-person-line { gap: 6px; /* _PersonLine.gap 6 */ }
+.ts-tile__line .ts-person-line__name { gap: 6px; color: var(--ts-text); font-weight: 500; /* nameStyle: textPrimary, weight 500 */ }
+/* the count: icon 16 + number 13 px weight 700 in the primary text color with the media shadow, no pill, top 8, start 9.8 (shelf_tile.dart 195-219) */
+.ts-tile .ts-thumb__badge { top: var(--ts-space-2); inset-inline-start: var(--ts-media-overlay-inset); min-height: 0; min-width: 0; padding: 0; gap: var(--ts-space-1); border-radius: 0; background: transparent; color: var(--ts-text); font: 700 min(0.8125rem, 19.5px)/1.2 var(--ts-font); text-shadow: var(--ts-media-shadow); }
+.ts-tile .ts-thumb__badge .ts-icon { filter: drop-shadow(var(--ts-media-shadow)); }
+/* hover and press: the app's StashPressable layer (text color at 8 % hovered, 12 % pressed) over the cover, title and line, rounded like the cover; no brightening */
+.ts-tile::after { content: ""; position: absolute; top: 0; inset-inline: 0; bottom: 0; border-radius: var(--ts-radius-md); background: color-mix(in srgb, var(--ts-text) 0%, transparent); pointer-events: none; transition: background-color var(--ts-dur-micro) var(--ts-ease-emphasized); }
+@media (hover: hover) { .ts-tile:hover::after { background: color-mix(in srgb, var(--ts-text) 8%, transparent); } }
+.ts-tile.is-hover::after { background: color-mix(in srgb, var(--ts-text) 8%, transparent); }
+.ts-tile:has(.ts-tile__media:active)::after, .ts-tile.is-pressed::after { background: color-mix(in srgb, var(--ts-text) 12%, transparent); }
 .ts-tile__media:active, .ts-tile.is-pressed .ts-tile__media { transform: scale(var(--ts-press-scale-card)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); }
 /* HM-04 addition: the thumbnail's overlays (studio, specs, badge, progress) sit in the link, so the link is the box they measure from. */
 .ts-card__media, .ts-tile__media { position: relative; }

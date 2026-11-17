@@ -4,17 +4,14 @@
 // No import of strings.ts: once a screen uses it the build puts it (with the 150 KB app table) in a chunk the boot script would load.
 
 export const SHELL_MESSAGES = {
-  "webNavCloseMenu": "Close menu",
   "webNavFeed": "Feed",
   "webNavHome": "Home",
   "webNavHomeLink": "Toasty Stash, go to Home",
   "webNavMenuButton": "Menu",
-  "webNavMenuOpen": "Open menu",
   "webNavReels": "Reels",
   "webNavTasksRunning": "{name}, tasks running",
   "webPageTitle": "{screen} · Toasty Stash",
-  "webSearchKeyHint": "Press / to search",
-  "webSearchLibrary": "Search your library",
+  "webSearchLibrary": "Search",
 } as const;
 
 export type ShellStringKey = keyof typeof SHELL_MESSAGES;

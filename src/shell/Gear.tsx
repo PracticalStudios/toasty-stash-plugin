@@ -56,7 +56,7 @@ export interface GearProps {
   readonly pin?: "hover" | "focus" | "pressed";
 }
 
-/** The gear: an icon button (48 px target, 24 px glyph as C-Y46) with Stash's label as its name and tooltip. */
+/** The gear: an icon button (48 px target, 24 px glyph as C-Y46) with Stash's label as its name (no hover bubble). */
 export function Gear(props: GearProps): React.ReactElement {
   const { item, jobsRunning, navigate, pin } = props;
   const href = "href" in item.target ? item.target.href : undefined;
@@ -65,9 +65,8 @@ export function Gear(props: GearProps): React.ReactElement {
     else item.target.onPress();
   };
   return (
-    <Pressable className={classes("ts-icon-btn", "ts-tooltip-host", jobsRunning ? "is-busy" : "")} componentId="C-N10" href={href} onPress={press} labelText={jobsRunning ? resolveText(webText("webNavTasksRunning", { name: item.label })) : item.label} ariaBusy={jobsRunning} pin={pin}>
+    <Pressable className={classes("ts-icon-btn", jobsRunning ? "is-busy" : "")} componentId="C-N10" href={href} onPress={press} labelText={jobsRunning ? resolveText(webText("webNavTasksRunning", { name: item.label })) : item.label} ariaBusy={jobsRunning} pin={pin}>
       {item.icon.render()}
-      <span className="ts-tooltip ts-tooltip--below-end" role="tooltip" data-component="C-W02">{item.label}</span>
     </Pressable>
   );
 }

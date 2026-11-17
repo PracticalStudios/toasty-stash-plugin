@@ -213,11 +213,11 @@ export function ViewerOverlay(props: ViewerOverlayProps): React.ReactElement {
         onClick={onRootClick}
       >
         <div className="ts-ivo__dim" data-ivo-dim="" />
-        <Pressable className="ts-ivo__pin is-close" labelText={t("imageDetailsClose")} title={t("imageDetailsClose")} onPress={onClose} attrs={{ "data-ivo-close": "" }}>
+        <Pressable className="ts-ivo__pin is-close" labelText={t("imageDetailsClose")} onPress={onClose} attrs={{ "data-ivo-close": "" }}>
           <Icon name="arrow-back" />
         </Pressable>
         {onGrid ? (
-          <Pressable className="ts-ivo__pin is-grid" labelText={t("imageShowGrid")} title={t("imageShowGrid")} onPress={onGrid} attrs={{ "data-ivo-grid": "" }}>
+          <Pressable className="ts-ivo__pin is-grid" labelText={t("imageShowGrid")} onPress={onGrid} attrs={{ "data-ivo-grid": "" }}>
             <span className="ts-icon ts-icon--iv-grid" aria-hidden="true" />
           </Pressable>
         ) : null}
@@ -248,7 +248,7 @@ export function ViewerOverlay(props: ViewerOverlayProps): React.ReactElement {
             />
             {details !== "" ? (
               <Section title={t("sceneSectionAbout")} id="about">
-                <button type="button" className="ts-ivo__about" title={t("sceneShowMore")} data-ivo-about="" onClick={() => setDetailsOpen(true)}>
+                <button type="button" className="ts-ivo__about" data-ivo-about="" onClick={() => setDetailsOpen(true)}>
                   <span className="ts-ivo__about-text">{details}</span>
                 </button>
               </Section>

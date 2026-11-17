@@ -58,8 +58,7 @@ import { WatchFacts, WatchFactsSkeleton, watchFactTailOf, watchTitleOf } from ".
 import { createWatchTracking } from "./tracking";
 import type { WatchTracking } from "./tracking";
 import { watchServices } from "./services";
-import { watchCardSize, watchLoadingSize, watchOpenState, watchSceneSize, watchSizeOfState } from "./shape";
-import type { WatchSize } from "./shape";
+import { watchOpenState } from "./shape";
 import { createWatchBus } from "./bus";
 import { WatchControls } from "./Controls";
 import type { WatchUpNextControl } from "./Controls";
@@ -143,14 +142,12 @@ function writeSecondToAddress(sec: number): void {
   } catch { /* an address that cannot be rewritten stays as it is */ }
 }
 
-function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery; readonly posterFromCard: string | null; readonly feed: UpNextFeed; readonly openerSize: WatchSize | null; readonly leftSize: { current: WatchSize | null }; readonly seams: Seams }): React.ReactElement {
-  const { sceneId, query, posterFromCard, feed, openerSize, leftSize, seams } = props;
+function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery; readonly posterFromCard: string | null; readonly feed: UpNextFeed; readonly seams: Seams }): React.ReactElement {
+  const { sceneId, query, posterFromCard, feed, seams } = props;
   const router = useHistory();
   const w = React.useMemo(() => watchServices(), []);
   const [load, setLoad] = React.useState<Load>({ phase: "loading" });
   const [attempt, setAttempt] = React.useState(0);
-  // m2 (W-01): the video's own size, once it reports one (loadedmetadata); the page is keyed per scene, so it starts empty for each scene.
-  const [videoSize, setVideoSize] = React.useState<WatchSize | null>(null);
   const handleRef = React.useRef<WatchStageHandle | null>(null);
   const trackingRef = React.useRef<WatchTracking | null>(null);
   const lastPosRef = React.useRef(0);
@@ -180,32 +177,12 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
 
   const ready = load.phase === "ready" ? load : null;
 
-  // ---- m2 (W-01): "then the video's own size". At loadedmetadata the video's size is compared with the file's; the page takes the video's shape only when it
-  // differs by more than 1 % (and then in this same task, before playback starts). Equal shapes: no state change at all, so no extra layout pass. ----
-  React.useEffect(() => {
-    if (ready === null) return undefined;
-    const el = handleRef.current !== null ? handleRef.current.element : null;
-    if (el === null) return undefined;
-    const check = (): void => {
-      const vw = el.videoWidth, vh = el.videoHeight;
-      if (!(vw > 0 && vh > 0)) return;
-      const file: WatchSize = { width: ready.scene.width, height: ready.scene.height };
-      if (watchSceneSize(file, { width: vw, height: vh }) === file) return; // the shapes agree: nothing happens
-      setVideoSize((old) => (old !== null && old.width === vw && old.height === vh ? old : { width: vw, height: vh }));
-    };
-    el.addEventListener("loadedmetadata", check);
-    check(); // metadata that arrived before this effect ran
-    return () => { el.removeEventListener("loadedmetadata", check); };
-  }, [ready]);
   // The bridge seam (SO-15 to SO-18, piece 3): attached to the stage of a ready scene, detached when the scene changes or the page goes.
   React.useEffect(() => {
     if (ready === null || handleRef.current === null) return undefined;
     const off = seams.bridge.attach(handleRef.current, { id: sceneId });
     return typeof off === "function" ? off : undefined;
   }, [ready, sceneId, seams]);
-  // the size this scene's page is drawn with, for the loading shell of the NEXT scene (MF1: a form never changes when the scene lands)
-  const shownSize: WatchSize | null = ready !== null ? watchSceneSize({ width: ready.scene.width, height: ready.scene.height }, videoSize) : null;
-  React.useEffect(() => { if (shownSize !== null && shownSize.width !== null && shownSize.height !== null) leftSize.current = { width: shownSize.width, height: shownSize.height }; });
 
   // ---- the browser tab's title: the video's title, restored on leaving ----
   React.useEffect(() => {
@@ -263,8 +240,8 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   React.useEffect(() => { if (load.phase === "ready") feed.start(load.detail); }, [load, feed]);
   /** Opens another video in this page: the entry is REPLACED (the app replaces the player's location, player_screen_controls.dart
    *  _showPlayingLocation), the poster of the card goes along in the location state, the page scrolls to the top. */
-  const openScene = React.useCallback((id: string, opts: { readonly poster: string | null; readonly ask: boolean; readonly size?: WatchSize | null }): void => {
-    router.replace(routerPathOf(watchHref(id, { list: WATCH_LIST.upNext, askResume: opts.ask })), watchOpenState(opts.poster, opts.size));
+  const openScene = React.useCallback((id: string, opts: { readonly poster: string | null; readonly ask: boolean }): void => {
+    router.replace(routerPathOf(watchHref(id, { list: WATCH_LIST.upNext, askResume: opts.ask })), watchOpenState(opts.poster));
     try { window.scrollTo(0, 0); } catch { /* no scrolling in this environment */ }
   }, [router]);
   const posterOf = (c: SceneCardFields | null): string | null => (c !== null && c.paths && c.paths.screenshot ? c.paths.screenshot : null);
@@ -273,7 +250,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
     const c = feed.take(card.id, sceneId);
     if (c === null) return;
     feed.start(c); // the list moves now, with the card in hand
-    openScene(c.id, { poster: posterOf(c), ask: true, size: watchCardSize(c) });
+    openScene(c.id, { poster: posterOf(c), ask: true });
   }, [feed, sceneId, openScene]);
   /** Next (G-WATCH-036) and the end of a scene with autoplay on: the first Up next scene; never the resume prompt. */
   const playNext = React.useCallback((): boolean => {
@@ -281,22 +258,19 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
     const c = feed.advance(sceneId);
     if (c === null) return false;
     feed.start(c);
-    openScene(c.id, { poster: posterOf(c), ask: false, size: watchCardSize(c) });
+    openScene(c.id, { poster: posterOf(c), ask: false });
     return true;
   }, [feed, sceneId, openScene, seams]);
   const playPrevious = React.useCallback((): void => {
     const id = feed.back(sceneId);
-    if (id !== null) openScene(id, { poster: posterOf(feed.cardOf(id)), ask: false, size: watchCardSize(feed.cardOf(id)) });
+    if (id !== null) openScene(id, { poster: posterOf(feed.cardOf(id)), ask: false });
     else seams.queue.previous(); // SO-25: nothing before in this visit: the queue's previous scene (piece 4)
   }, [feed, sceneId, openScene, seams]);
   const advanceRef = React.useRef<() => void>(() => undefined);
   advanceRef.current = (): void => { if (w.autoplay.get()) playNext(); };
   const nextUp = upNextNextOf(upState.items, upState.playingId);
-  const nextCardOf = seams.queue.nextCard() ?? nextUp;
   const upNextControl: WatchUpNextControl = {
     hasNext: nextUp !== null || seams.queue.hasNext(), hasPrevious: upState.history.length > 0 || seams.queue.hasPrevious(),
-    // Next's tooltip card (design 2.12): the first Up next scene's picture and title (the queue's first card leads, SO-22)
-    nextCard: nextCardOf !== null ? { title: nextCardOf.title !== null && nextCardOf.title.trim() !== "" ? nextCardOf.title : nextCardOf.files.length > 0 ? nextCardOf.files[0].basename : "", pictureUrl: w.services.stash.mediaUrl(posterOf(nextCardOf)) } : undefined,
     autoplayAvailable: nextUp !== null || seams.queue.hasNext() || upState.loading, autoplay,
     onToggleAutoplay: () => w.autoplay.set(!w.autoplay.get()), onNext: () => { playNext(); }, onPrevious: playPrevious,
     onSkipEnds: () => {
@@ -371,12 +345,10 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
     // Up next column keep the sizes of the real ones, so nothing jumps when the detail lands (the performer row only when the last
     // scene seen had performers: a first scene assumes them).
     const cardPoster = w.services.stash.mediaUrl(posterFromCard);
-    // MF1 (W-12): the loading shell has the form and box the loaded page will have: the next scene's file size from its card when the feed has the card,
-    // else the size of the scene being left (the CURRENT form stays), else 16:9; and the theater choice. The same function (computeWatchLayout) decides.
-    const card = feed.cardOf(sceneId);
-    const loadingSize = watchLoadingSize(watchCardSize(card), leftSize.current, openerSize);
+    // MF1 (W-12): the loading shell has the form and box the loaded page will have: the same function (computeWatchLayout) decides, from the window and the
+    // theater choice only (every video gets the 16:9 box, owner 2026-11-16), so the form never changes when the scene lands.
     return (
-      <WatchShell width={loadingSize.width} height={loadingSize.height} attrs={theaterOn
+      <WatchShell attrs={theaterOn
         ? { role: "status", "aria-label": resolveText(text("sceneLoading")), "data-testid": "watch-loading", "data-theater": "true" }
         : { role: "status", "aria-label": resolveText(text("sceneLoading")), "data-testid": "watch-loading" }}
         main={(
@@ -421,7 +393,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   performersLast = performers.length > 0;
   return (
     <React.Fragment>
-      <WatchShell width={shownSize !== null ? shownSize.width : load.scene.width} height={shownSize !== null ? shownSize.height : load.scene.height} attrs={theaterOn ? { "data-testid": "watch-page", "data-theater": "true" } : { "data-testid": "watch-page" }}
+      <WatchShell attrs={theaterOn ? { "data-testid": "watch-page", "data-theater": "true" } : { "data-testid": "watch-page" }}
         main={(
           <React.Fragment>
             <WatchStage key={load.scene.id} scene={load.scene} startSec={start.startSec} captions={captions} nativeControls={false}
@@ -465,10 +437,10 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   );
 }
 
-/** What an opener hands over in the router's location state: the card's picture and the file size for the loading shape. */
-export function watchOpenerOf(state: unknown): { readonly poster: string | null; readonly size: WatchSize | null } {
+/** What an opener hands over in the router's location state: the card's picture. */
+export function watchOpenerOf(state: unknown): { readonly poster: string | null } {
   const st = state as { [WATCH_POSTER_STATE]?: string } | undefined | null;
-  return { poster: st && typeof st[WATCH_POSTER_STATE] === "string" ? st[WATCH_POSTER_STATE] as string : null, size: watchSizeOfState(state) };
+  return { poster: st && typeof st[WATCH_POSTER_STATE] === "string" ? st[WATCH_POSTER_STATE] as string : null };
 }
 
 export interface WatchSceneProps {
@@ -476,22 +448,19 @@ export interface WatchSceneProps {
   /** The address's query as the page reads it (once per scene: the caller memoizes it per scene id). */
   readonly query: WatchQuery;
   readonly poster: string | null;
-  readonly openerSize: WatchSize | null;
   readonly seams: Seams;
 }
 
 /** The page of one visit: the frame, the Up next feed that lives for the visit (the page remounts for each scene, the list and the played scenes
  *  stay) and the page of the scene. Fed by its caller (the route's screen below, or the takeover of Stash's scene route). */
 export function WatchScene(props: WatchSceneProps): React.ReactElement {
-  const { sceneId, query, poster, openerSize, seams } = props;
+  const { sceneId, query, poster, seams } = props;
   const feed = React.useMemo(() => new UpNextFeed(forYouUpNextSource(watchServices().services.forYou)), []);
-  // the size of the scene the visit just left (MF1): lives with the visit, so the next scene's loading shell keeps the current form while its own size is not known
-  const leftSize = React.useRef<WatchSize | null>(null);
   React.useEffect(() => () => feed.dispose(), [feed]);
   React.useEffect(() => () => { resetWatchVisitRate(); resetWatchVisitLoop(); }, []); // W2-6: the speed (and P7's loop choice) is kept for the visit; leaving the page ends it
   return (
     <ScreenFrame screen="watch" className="ts-watch">
-      {sceneId !== "" ? <WatchPage key={sceneId} sceneId={sceneId} query={query} posterFromCard={poster} feed={feed} openerSize={openerSize} leftSize={leftSize} seams={seams} /> : null}
+      {sceneId !== "" ? <WatchPage key={sceneId} sceneId={sceneId} query={query} posterFromCard={poster} feed={feed} seams={seams} /> : null}
     </ScreenFrame>
   );
 }
@@ -503,5 +472,5 @@ export default function Watch(): React.ReactElement {
   // The address is read once per scene (the page rewrites `t` itself while it plays; that must not reload the video).
   const query = React.useMemo(() => parseWatchQuery(location.search), [sceneId]); // eslint-disable-line react-hooks/exhaustive-deps
   const opener = watchOpenerOf(location.state);
-  return <WatchScene sceneId={sceneId} query={query} poster={opener.poster} openerSize={opener.size} seams={DEFAULT_SEAMS} />;
+  return <WatchScene sceneId={sceneId} query={query} poster={opener.poster} seams={DEFAULT_SEAMS} />;
 }

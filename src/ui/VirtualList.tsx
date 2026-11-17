@@ -166,6 +166,25 @@ const SLIVER = 0.5;
 /** The column gap of the cells (masonry and the kept focused cell), as the stylesheet's grid uses it. */
 const COL_GAP = "var(--ts-vlist-col-gap, var(--ts-card-gap))";
 
+/** When the page last went Back / Forward (popstate, performance.now): the browser puts the page back at the position it kept for that entry
+ *  right after it, a scroll that is not the reader's (see the list's onScroll). */
+let lastPopAt = -1e9;
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("popstate", () => { lastPopAt = typeof performance !== "undefined" ? performance.now() : Date.now(); });
+}
+const BROWSER_RESTORE_MS = 2000;
+
+/** The handle: every mounted list registers its `toTop` here (the screens do not pass a ref through their own lists). */
+const TO_TOP = new Set<() => void>();
+/** Put the page at its top through the mounted lists' engines (see the list's `toTop`): the hold ends, the first item is the anchor, the
+ *  page is written to 0 and the top is kept through a layout change of the same or the next frames. Returns false when no list is mounted
+ *  (the caller scrolls itself). */
+export function listsToTop(): boolean {
+  if (TO_TOP.size === 0) return false;
+  for (const f of Array.from(TO_TOP)) f();
+  return true;
+}
+
 /** In-memory offsets of saved places, per listId, for this page load (ListPlace stores no offset). */
 interface SavedOffset {
   key: string | null; px: number; frac: number;
@@ -1133,7 +1152,9 @@ function keyScrollsPage(ev: KeyboardEvent): boolean {
 function pressOnControl(ev: Event): boolean {
   const t = ev.target as Element | null;
   try {
-    return !!t && typeof t.closest === "function" && t.closest(KEY_OWNERS) !== null;
+    // (The shell's own chrome, the side panel, the rail and the top strip, is not the page: a press on a row of the panel is the reader
+    // choosing a page, not moving this one; it must not drop the place the list is holding and saves on leaving.)
+    return !!t && typeof t.closest === "function" && t.closest(KEY_OWNERS + ", #toasty-side, .ts-rail, [data-toasty-strip]") !== null;
   } catch {
     return false;
   }
@@ -1216,9 +1237,27 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
   const restoredNow = React.useRef(false);
   /** The reader has used the wheel, a key, a touch or the mouse on this page since the list mounted. */
   const userMoved = React.useRef(false);
+  /** Set (nowMs, so not 0) when `toTop` ran (Home pressed again); 0: not asked, or the reader pressed a control since (a chip, a button: the
+   *  reader's own change of list, which lands at the list's start as it always did). While it is set and the reader has moved the page since
+   *  the press, no new generation scrolls the page to the list's start, however late it comes (the press's refresh, a quiet retry): the
+   *  reader's place stays. It ends with the next press of Home, a control press or the page changing (the list unmounts), not with a timer. */
+  const topAsked = React.useRef(0);
+  /** Until when (nowMs) the page is not moved by the fold of the new list's measuring (see measure; set with the keep of the reader's place). */
+  const keepPageUntil = React.useRef(0);
+  /** The page's y at the moment the new list took the reader's place (set with keepPageUntil). */
+  const keepY = React.useRef<number | null>(null);
+  /** The page's height as the keep last saw it: a move of the page that comes with another height is the browser's (its clamp or scroll
+   *  anchoring on the new rows); a move at the same height is the reader's (a scrollbar drag sends no wheel or key). */
+  const keepH = React.useRef(0);
   /** The heights this list had when it was left (MEMOS), kept for this mount: a column count that settles after the first
    *  render (the grid reads its width first) clears the measured heights, and they are given back when the count matches. */
   const memoRef = React.useRef<HeightMemo | null>(null);
+  /** The heights as they were at rest before the layout changed (taken when a hold starts with no carried unit: the reader's own layout), and the
+   *  width, gap and text size those heights belong to (read at the start of the measure, before it takes the new ones). A list left while the
+   *  reader's unit is still held (the panel pushed the page aside and the reader chose a row of it) keeps these for Back, not the heights of
+   *  the layout the page around it made. */
+  const restMemo = React.useRef<HeightMemo | null>(null);
+  const layoutCtx = React.useRef({ cellW: -1, gap: 0, fontPx: -1 });
   /** The saved place just applied (this mount, for 2 s, until the reader moves the page): a column count that settles after
    *  the first render (the grid reads its width first) would otherwise keep the place of the first render's guess. */
   const placeTarget = React.useRef<{ key: string | null; sub?: string | null; px: number; frac: number | null } | null>(null);
@@ -1316,8 +1355,13 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       } else {
         // RL1: taken again at the start of a hold when the reader has moved (or there was none). The view is the anchor's: with the carry (M1)
         // a fresh pick follows a reader's move, when the anchor was just taken from the page as it is (review engine 3, round 3: M26).
+        const lc = layoutCtx.current;
+        restMemo.current = lc.cellW > 0 && e.itemH.size > 0 ? { cellW: lc.cellW, cols: e.cols, masonry: e.masonry, gap: lc.gap, fontPx: lc.fontPx,
+          itemH: new Map(e.itemH), counted: new Set(e.counted), mSum: e.mSum, eSum: e.eSum, ratioUsed: e.ratioUsed } : null;
         const vt = e.anchoredViewTop();
-        e.intent = e.readerAnchor(vt, pageScrollY());
+        // (A place waiting to be written to the page, a restore at Back: the view is the anchor's, not the page's y that has not been written
+        // yet; with y 0 the pick would be the page's top, "a reader at the very top", and the saved place would be lost.)
+        e.intent = e.readerAnchor(vt, scrollNeeded.current ? Math.max(0, e.listTop + vt - e.inset) : pageScrollY());
         // RL3: a unit hanging over the bar (its top more than AT_BAR above it) keeps the FRACTION of itself above the bar, taken here once.
         const h0 = e.unitOwnH(e.intent.index);
         if (e.intent.px > AT_BAR && h0 > 0) e.intent.frac = e.intent.px / h0;
@@ -1559,7 +1603,16 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
         // list is scrolled to the list's start; a view above it stays where it is.
         eng.anchor = { index: 0, key: eng.keyOf(props.items[0], 0), px: Math.min(viewBefore, 0), sub: eng.subOf(0) };
         eng.atEnd = false;
-        if (viewBefore > 0) scrollNeeded.current = true;
+        // The refresh of a "Home again" press (toTop) ends after the reader has scrolled on: nothing but the reader moves the page then;
+        // the new list is shown at the view the reader has (the anchor taken from it), not scrolled to the list's start.
+        const askedAt = topAsked.current;
+        if (viewBefore > 0 && askedAt > 0 && userMoved.current) {
+          eng.anchorFrom(pageScrollY() + eng.inset - eng.listTop);
+          keepPageUntil.current = nowMs() + 1500;
+          keepY.current = pageScrollY();
+          keepH.current = (document.scrollingElement || document.documentElement).scrollHeight;
+        }
+        else if (viewBefore > 0) scrollNeeded.current = true;
       }
     }
     if (mounted.current && !genChanged && !reapplied) {
@@ -1581,7 +1634,10 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       const rowH = eng.unitH(idx);
       // A negative px: the card is to sit that far below the bar's bottom; never farther than the room under the bar leaves
       // (a short window), so the card is on screen (U4).
-      const room = Math.max(0, window.innerHeight - (eng.inset > 0 ? eng.inset : bodyInset() + pinHeight(rootRef.current, props.pinVar)) - rowH);
+      // (At least a quarter of the room is left to the card: a card as tall as the window, or one the reader had partly below the window's
+      // edge, would otherwise lose its offset below the bar and be put at the bar, 239 px off at 1000 px wide in Chromium.)
+      const avail = Math.max(0, window.innerHeight - (eng.inset > 0 ? eng.inset : bodyInset() + pinHeight(rootRef.current, props.pinVar)));
+      const room = avail - Math.min(rowH, avail * 0.25);
       const px = waiting.px < 0 ? -Math.min(-waiting.px, room) : waiting.frac !== null && waiting.px >= rowH ? waiting.frac * rowH : Math.min(waiting.px, Math.max(0, rowH - 1));
       eng.anchor = { index: idx, key: eng.keyOf(props.items[idx], idx), px, sub: eng.subIn(idx, waiting.sub) };
       eng.shift = 0;
@@ -1642,6 +1698,7 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
     if (!root || !win || !root.isConnected) return;
     const e = engRef.current as Engine<T>;
     const y = pageScrollY();
+    layoutCtx.current = { cellW: e.cellW, gap: e.gap, fontPx: e.fontPx };
     // H1: the anchor names the unit the view top is in (not one that has shrunk above it since it was taken), before this measure's changes.
     if (!e.holding && !scrollNeeded.current) e.reanchor();
     // 5.B: a hold that ended inside the flip lock: the anchor is taken again from the view once the lock is over (before the model changes).
@@ -2075,6 +2132,12 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       if (win.style.transform !== tr) win.style.transform = tr;
     }
     const se = document.scrollingElement || document.documentElement;
+    // The new list that replaced the list under a reader who scrolled on after "Home again" (keepPageUntil): the page stays where the reader
+    // put it; the rows' real heights shift the cards instead of a compensating scroll (the content is new anyway).
+    if (normalized && !scrollNeeded.current && !reapply && keepPageUntil.current > nowMs()) {
+      normalized = false;
+      e.anchorFrom(y + e.inset - e.listTop);
+    }
     let target = y;
     // X5: a reader who has not moved the page and is at its very top (y <= 1) stays at the top when the layout above or around the list
     // changes (a text-size change grows the head line and the pinned row): the anchor is taken from the view again, not held.
@@ -2088,6 +2151,9 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       keepEnd = true;
     }
     target = Math.max(0, target);
+    // While the new list is kept under the reader (keepPageUntil) the page is at the place the reader had (keepY): a move the browser makes
+    // while the new rows are laid out (its clamp to a shorter page, its scroll anchoring) is put back; the reader's own input ends the keep.
+    if (keepPageUntil.current > nowMs() && keepY.current !== null && !scrollNeeded.current) target = keepY.current;
     // R3: a held card whose place is past the page's end, with the page already at its end: no write (the browser would clamp it again).
     // The anchor then follows the view as it really is (as after a clamp, below): the reader's card stays frozen.
     if (reapply && !scrollNeeded.current && !normalized && !followList && !holdAnchor && target > y && y >= se.scrollHeight - window.innerHeight - 1) {
@@ -2124,6 +2190,7 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       e.cfgCellW = e.cellW;
     }
     e.expectY = yNow;
+    if (keepPageUntil.current > nowMs()) keepH.current = se.scrollHeight;
   };
 
   /** Re-render when the cells to draw changed. */
@@ -2161,7 +2228,38 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
 
     const onScroll = (): void => {
       const r = rootRef.current;
+      const notOurs = e.expectY === null || Math.abs(pageScrollY() - e.expectY) >= 1;
+      // The new list kept under the reader (keepPageUntil) and a scroll the engine did not cause. With another page height than the keep last
+      // saw it is the browser's own move while the new rows are laid out (a clamp to a shorter page, its scroll anchoring): the page goes back.
+      // At the same height it is the reader (a scrollbar drag sends no wheel, key or, in some browsers, press): the keep ends.
+      if (r && !scrollNeeded.current && keepPageUntil.current > nowMs() && keepY.current !== null && Math.abs(pageScrollY() - keepY.current) >= 1 && notOurs) {
+        const se = document.scrollingElement || document.documentElement;
+        if (se.scrollHeight !== keepH.current) {
+          window.scrollTo(0, keepY.current);
+          e.expectY = pageScrollY();
+          keepH.current = se.scrollHeight;
+          handlers.current.measure();
+          return;
+        }
+        keepPageUntil.current = 0;
+      }
+      // Any change of the page's y that the engine did not cause, after the press of Home again (its own landing at 0 is the engine's), is the
+      // reader moving the page (a scrollbar drag, a script): a list that arrives later no longer takes the page to the list's start.
+      if (topAsked.current > 0 && !userMoved.current && notOurs && nowMs() - lastPopAt >= BROWSER_RESTORE_MS) userMoved.current = true;
       if (!r || scrollNeeded.current) return;
+      // A saved place waits for its rows, or is in force (placeTarget: the first draw may be in another column count) and the reader has
+      // given no input: a scroll the engine did not cause is the browser's own restore of the page's position at Back (the position of
+      // the moment the page was left, which is not this list's place when the panel's layout differed), not the reader. The place stays
+      // the list's: this scroll neither cancels it nor takes the anchor, and the next measure puts the page at the place.
+      if ((pending.current !== null || placeTarget.current !== null) && !userMoved.current && nowMs() - lastPopAt < BROWSER_RESTORE_MS
+        && (e.expectY === null || Math.abs(pageScrollY() - e.expectY) >= 1)) {
+        if (placeTarget.current !== null) {
+          scrollNeeded.current = true;
+          handlers.current.measure();
+          handlers.current.follow();
+        }
+        return;
+      }
       retakeAnchor.current = false; // a scroll takes the anchor from the view (below) or keeps a held unit
       let endedHold = false;
       if (e.intent !== null) {
@@ -2281,6 +2379,7 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
     const onUserInput = (endHold: boolean = true, moved: boolean = true): void => {
       if (moved) {
         userMoved.current = true;
+        keepPageUntil.current = 0; // the reader's input ends the keep of the page under a new list
         placeTarget.current = null;
       }
       if (endHold) {
@@ -2308,10 +2407,43 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
         console.error("[toasty] VirtualList onRestored failed", err);
       }
     };
+    // toTop (the list's handle; see listsToTop): the caller asks for the page's top (Home pressed again). In one step: the hold ends as the
+    // reader's input ends it (onUserInput), the model forgets every shift and takes the list's first item as the anchor, and the page is
+    // written to 0 here, as an engine write (expectY: the scroll event that follows is ours, never read as a reader's jump). The reader has
+    // not moved the page afterwards (userMoved false), so E18c / X5 keep the top through a layout change of the same or the following
+    // frames (the panel closing: the hold that change starts takes the page's top as its unit, `top`). A later wheel, key, touch or
+    // scrollbar drag is the reader's again and wins at once (onUserInput, onScroll).
+    const toTop = (): void => {
+      onUserInput(true, true);
+      userMoved.current = false;
+      topAsked.current = nowMs();
+      staleY.current = null;
+      retakeAnchor.current = false;
+      scrollNeeded.current = false;
+      foldShift.current = false;
+      foldCol.current = null;
+      holdEnd();
+      const r = rootRef.current;
+      if (!mounted.current || !r) { window.scrollTo(0, 0); return; }
+      e.shift = 0;
+      for (let c = 0; c < e.mShift.length; c++) e.mShift[c] = 0;
+      window.scrollTo(0, 0);
+      e.listTop = r.getBoundingClientRect().top + pageScrollY();
+      e.inset = bodyInset() + pinHeight(r, cb.current.pinVar);
+      e.anchorFrom(pageScrollY() + e.inset - e.listTop);
+      e.expectY = pageScrollY();
+      e.atEnd = false;
+      handlers.current.measure();
+      handlers.current.follow();
+    };
+    TO_TOP.add(toTop);
     // M2: a keydown ends the hold only when it can scroll the page: one of the keys that scroll it, from the page and not from a text field,
     // a control, a dialog, a menu, a list box or a radio group (the Feed's keyboard column toggle is such a control: it ended its own hold).
     // Any other key leaves the hold alone; a scroll that a key does cause still ends it (onScroll).
-    const onKeyInput = (ev: KeyboardEvent): void => onUserInput(keyScrollsPage(ev));
+    const onKeyInput = (ev: KeyboardEvent): void => {
+      if ((ev.key === "Enter" || ev.key === " ") && pressOnControl(ev)) topAsked.current = 0; // a control used by key: the reader's own change
+      onUserInput(keyScrollsPage(ev));
+    };
     const onWheelInput = (): void => onUserInput();
     // M2 for the mouse and touch (review engine 4, must-fix 1): a press on a control (a button, a radio, a field, a dialog, a sheet, a menu:
     // the same KEY_OWNERS as the keys) cannot scroll the page: it is not the reader moving, so it neither ends the hold nor drops the carried
@@ -2319,7 +2451,7 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
     // page itself (its scrollbar, the list's own background, a card's plain area) still does. A restore still waiting for its rows is
     // cancelled by any press (a touch on a card may begin a swipe; the scroll it makes ends the hold in onScroll).
     const onPressInput = (ev: Event): void => {
-      if (pressOnControl(ev)) onUserInput(false, false);
+      if (pressOnControl(ev)) { topAsked.current = 0; keepPageUntil.current = 0; onUserInput(false, false); } // a control pressed: the reader's own change, no longer the press's refresh
       else onUserInput();
     };
     window.addEventListener("wheel", onWheelInput, { passive: true });
@@ -2329,6 +2461,7 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
     return () => {
       // M4: the list is gone: nothing delayed may measure it or call its caller (the hold's frames and timer, the visible-range reports).
       mounted.current = false;
+      TO_TOP.delete(toTop);
       freshGen.current++;
       snaps.current = []; // FIX 10: no layout is kept after the list is gone
       restoreCheck.current = null;
@@ -2432,19 +2565,31 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
         return;
       }
       if (e.items.length === 0) return;
-      if (staleY.current !== null) { e.anchorFrom(staleY.current + e.inset - e.listTop); staleY.current = null; }
-      // A held reader's card is the anchor at a negative offset: the place saved is still the row (card) at the view top, as before.
-      if (e.anchor.px < 0 && e.anchoredViewTop() > 0) {
-        const card = e.anchor.sub;
-        e.anchorFrom(e.anchoredViewTop());
-        e.anchor.sub = e.subIn(e.anchor.index, card); // the reader's card is kept when it is in that row
+      // The reader's unit (the intent: the card the reader was looking at, with its exact offset below the bar) is the place saved while the
+      // reader has not moved since the last layout change (the engine drops it at the reader's input and at every scroll it did not cause).
+      // Left in the middle of a re-layout (a panel's push-aside, a resize; this list leaves at once when a row of the panel is chosen), or
+      // left at rest in the layout that change made, the place is then still the one the reader last saw before the change, not a place
+      // read from a layout in motion (the card at the view top there is another one). Back shows it at the same offset in whatever layout it finds.
+      const itAt = e.intent !== null && !e.intent.top ? e.find(e.intent.key, e.intent.sub) : undefined;
+      const it = itAt !== undefined ? e.intent : null;      if (it === null) {
+        if (staleY.current !== null) { e.anchorFrom(staleY.current + e.inset - e.listTop); staleY.current = null; }
+        // A held reader's card is the anchor at a negative offset: the place saved is still the row (card) at the view top, as before.
+        if (e.anchor.px < 0 && e.anchoredViewTop() > 0) {
+          const card = e.anchor.sub;
+          e.anchorFrom(e.anchoredViewTop());
+          e.anchor.sub = e.subIn(e.anchor.index, card); // the reader's card is kept when it is in that row
+        }
       }
-      const a = e.anchor;
+      const a: Anchor = it !== null && itAt !== undefined ? { index: itAt, key: it.key, px: it.px, sub: it.sub } : e.anchor;
       cfg.store.save(cfg.listId, { index: a.index, key: a.key });
-      if (e.cellW > 0) {
+      // With the reader's unit still held (it) the layout now is one the page around the list made since the reader moved (the panel pushed it
+      // aside): the heights kept are those of the layout before it (restMemo), the one Back finds again; none when there are none.
+      const memoNow: HeightMemo | null = it !== null ? restMemo.current
+        : e.cellW > 0 ? { cellW: e.cellW, cols: e.cols, masonry: e.masonry, gap: e.gap, fontPx: rootFontPx(), itemH: new Map(e.itemH),
+          counted: new Set(e.counted), mSum: e.mSum, eSum: e.eSum, ratioUsed: e.ratioUsed } : null;
+      if (memoNow !== null) {
         MEMOS.delete(cfg.listId);
-        MEMOS.set(cfg.listId, { cellW: e.cellW, cols: e.cols, masonry: e.masonry, gap: e.gap, fontPx: rootFontPx(), itemH: new Map(e.itemH),
-          counted: new Set(e.counted), mSum: e.mSum, eSum: e.eSum, ratioUsed: e.ratioUsed });
+        MEMOS.set(cfg.listId, memoNow);
         while (MEMOS.size > MEMO_LISTS) MEMOS.delete(MEMOS.keys().next().value as string);
       }
       const rowH = e.unitH(Math.min(a.index, e.items.length - 1));
@@ -2453,7 +2598,7 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       const ts = touchSub.current;
       const ti = e.find(tk, ts);
       if (tk !== null && ti !== undefined) touch = { key: e.keyOf(e.items[ti], ti), sub: ts, off: Math.round(e.unitTop(ti) - e.anchoredViewTop()) };
-      const saved: SavedOffset = { key: a.key, sub: a.sub ?? null, px: a.px, frac: rowH > 0 ? a.px / rowH : 0, touch,
+      const saved: SavedOffset = { key: a.key, sub: a.sub ?? null, px: a.px, frac: it !== null && it.frac > 0 ? it.frac : rowH > 0 ? a.px / rowH : 0, touch,
         sig: { cols: e.cols, w: window.innerWidth, h: window.innerHeight, font: rootFontPx() } };
       OFFSETS.set(cfg.listId, saved);
       writeStoredOffset(cfg.listId, saved);

@@ -20,8 +20,9 @@ export function ShelfTile(props: ShelfTileProps): React.ReactElement {
     <Picture src={dropped ? null : imageUrl} alt="" shape={shape === "cover" ? "portrait" : "image"}
       fit={shape === "cover" ? "cover" : "contain"} placeholder={dropped ? "still" : "breathing"} />
   );
-  const badge = count !== null && !dropped
-    ? <span className="ts-thumb__badge"><Icon name="photo-library" />{count}</span>
+  // The app draws the count only when it is above 0 (shelf_tile.dart:195), grouped by the locale's number format.
+  const badge = count !== null && count > 0 && !dropped
+    ? <span className="ts-thumb__badge"><Icon name="photo-library" />{count.toLocaleString()}</span>
     : null;
   const media = dropped
     ? <span className="ts-tile__media">{picture}{badge}</span>

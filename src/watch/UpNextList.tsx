@@ -7,15 +7,13 @@
 // (:362-415). A re-ranked list replaces the shown one in one cross-fade of 250 ms (upNextSwap, player_tokens.dart:48; D213 Q1 D): the old
 // cards fade out over the new ones fading in; the page keeps its scroll. The playing card stays in the old list marked "Now playing"
 // (player_up_next_list.dart:261-265) until the re-ranked list swaps in. The Home card menu is NOT drawn here (seam: SEAMS.md).
-// THE PAGE'S LIST SPLITS (UPNEXT-SPACE-DESIGN.md, U-04..U-09, restated by WINDOW-SPACE-DESIGN.md W-10): in the side form and the tall form the
-// list beside the video holds only the first K ROWS of c cards (side form: c = W-06's n columns of the same 360 px card; tall form: c = the end
-// column's grid columns, Home's 320 px rule; Shell.tsx watchUpNextColsOf hands c in WatchLayoutContext.cols), filled in reading order, so the
+// THE PAGE'S LIST SPLITS (UPNEXT-SPACE-DESIGN.md, U-04..U-09, restated by WINDOW-SPACE-DESIGN.md W-10): in the side form (the only form with a list
+// beside the video; the tall form is gone, owner 2026-11-16) the
+// list beside the video holds only the first K ROWS of c cards (c = W-06's n columns of the same 360 px card; Shell.tsx watchUpNextColsOf hands c in WatchLayoutContext.cols), filled in reading order, so the
 // side list draws min(K x c, list length) entries; the entries after them are portalled into the shell's host under both columns (Shell.tsx
-// WatchUpNextHostContext) in Home's grid columns. The EDGE the rows must reach is the details' bottom (`.ts-watch__info`) in the side form and the
-// stage's bottom (`.ts-watch-stage`) in the tall form. Stacked and theater: one list, K not used. With c = 1 every rule below is the one-entry rule.
+// WatchUpNextHostContext) in Home's grid columns. The EDGE the rows must reach is the details' bottom (`.ts-watch__info`) in the side form. Stacked and theater: one list, K not used. With c = 1 every rule below is the one-entry rule.
 // Below, "K", "count" and "entry" read as ROWS: n entries drawn make R = ceil(n / c) rows, a row's bottom is its lowest card's bottom (cards
-// of one row may differ in height), and L is the list's row count ceil(length / c). The tall form keeps K at least one row even when the
-// details already end under the stage (design silent; the heading keeps one row of cards under it). A change of c or of the form is a
+// of one row may differ in height), and L is the list's row count ceil(length / c). A change of c or of the form is a
 // release (P3b: both are in the release key and in every state).
 // HOW K IS FOUND (fix 3; one rule, no lock, no pixel threshold). U-04 defines K at rest: the smallest count whose K-th entry's bottom edge is at
 // or below the details' bottom edge, at least 1, at most the list length (all entries when none reaches). `nextK` measures the drawn side
@@ -200,10 +198,10 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
   const hasCards = total > 0;
   const hostEl = React.useContext(WatchUpNextHostContext);
   const splitOn = props.split === true && hostEl !== null;
-  // W-10 (piece B): K counts whole ROWS of `cols` cards (side form: W-06 n; tall form: the end column's grid columns; Shell.tsx watchUpNextColsOf)
+  // W-10 (piece B): K counts whole ROWS of `cols` cards (side form: W-06 n; Shell.tsx watchUpNextColsOf)
   const lay = React.useContext(WatchLayoutContext);
   const form = lay.form ?? "side";
-  const ctxCols = form === "side" || form === "tall" ? Math.max(1, Math.floor(lay.cols ?? 1)) : 1;
+  const ctxCols = form === "side" ? Math.max(1, Math.floor(lay.cols ?? 1)) : 1;
   // The split as drawn: K rows of c cards. A new c from the shell is ADOPTED only by a measure (nextK, while the details are drawn), so in
   // full screen (W1) a change of the window's width changes nothing drawn: no card moves between the parts and none remounts.
   const [sp, setSp] = React.useState<{ readonly k: number; readonly c: number }>(() => ({ k: 3, c: ctxCols }));
@@ -257,14 +255,9 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
     if (info.getClientRects().length === 0) return null;
     // the shell gives another c (a window resize, a scene of another shape): adopt it first, keeping K rows; the next measure works in it
     if (ctxColsRef.current !== colsRef.current) return kRef.current;
-    // W-10: the edge the rows must reach: the details' bottom in the side form (U-04), the stage's bottom in the tall form
+    // W-10: the edge the rows must reach: the details' bottom in the side form (U-04)
     const fm = formRef.current;
-    let edge = info.getBoundingClientRect().bottom;
-    if (fm === "tall") {
-      const stage = page === null ? null : page.querySelector(".ts-watch-stage");
-      if (stage === null) return null;
-      edge = stage.getBoundingClientRect().bottom;
-    }
+    const edge = info.getBoundingClientRect().bottom;
     const end = edge - 0.01;
     const kids = list.children;
     const n = kids.length;

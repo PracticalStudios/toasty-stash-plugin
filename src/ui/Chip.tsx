@@ -70,7 +70,6 @@ export function Chip(props: ChipProps & ChipExtras): React.ReactElement {
     <Pressable
       className={classes("ts-chip__remove", isStatic && "ts-chip__remove--wide")}
       labelText={removeText}
-      title={isStatic ? removeText : undefined}
       disabled={disabled}
       pin={removePin}
       onPress={() => onRemove()}

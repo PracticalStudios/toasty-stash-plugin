@@ -60,9 +60,12 @@ body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-na
 .ts-strip.is-folded .ts-strip__find { display: inline-flex; }
 .ts-strip.is-folded .ts-search { display: none; }
 .ts-strip.is-folded.is-searching .ts-strip__find { display: none; }
-.ts-strip.is-folded.is-searching .ts-search { display: block; width: min(100%, 30rem); transform-origin: right center; animation: ts-search-unfold var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+.ts-strip.is-folded.is-searching .ts-search { display: block; width: min(100%, 30rem); transform-origin: right center; }
+/* The unfold is keyed to a class of the field's own (TopStrip.tsx sets it while the folded field is open), not to the strip's classes: the strip's fit() takes those
+   classes off and puts them back on every render and resize to measure, and an animation keyed to them restarted each time (the open field, caret in it, flashed and jumped). */
+.ts-search.is-unfold { animation: ts-search-unfold var(--ts-dur-micro) var(--ts-ease-sheet) both; }
 @keyframes ts-search-unfold { from { opacity: 0; transform: scaleX(0.6); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) { .ts-strip.is-folded.is-searching .ts-search { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .ts-search.is-unfold { animation: none; } }
 
 /* C-N12: the build indicator's slot adds 0 px to the strip (no content size: container-type inline-size; -2px cancels the end group's gap). Everything else of it is in sh-05.build.css (loads with the indicator). */
 .ts-strip__status { flex: 1 1 0; min-width: 0; container-type: inline-size; }
@@ -72,6 +75,8 @@ body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-na
 .ts-strip.has-build-room.is-compact .ts-strip__end > .ts-strip__status { min-width: var(--ts-room, 12.5rem); }
 /* --ts-room: set by TopStrip.tsx useStripFit in the compact form only (the room shrinks to what the search field leaves); the ::after is the probe that reads the room in px (12.5rem is converted with the sheet, so the script cannot know it) */
 .ts-strip::after { content: ""; position: absolute; width: 12.5rem; visibility: hidden; pointer-events: none; }
+/* the second probe: the least room the indicator's shortest words need (its button alone, "Try again", is the widest); the compact form never gives it less (TopStrip.tsx), it goes narrow instead */
+.ts-strip::before { content: ""; position: absolute; width: 7.5rem; visibility: hidden; pointer-events: none; }
 
 /* SH-INT: Stash's list pages stick the filter sidebar's toggle button 7 px below Stash's own bar (48.75 px, fixed in px), and on a phone-width
    window (below 576 px) Stash moves its bar to the bottom and sticks the button at 7 px from the top. With our strip on top (48 px, or 96 px at

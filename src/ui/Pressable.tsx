@@ -27,8 +27,6 @@ export interface PressableElementProps extends PressableProps {
   readonly ariaBusy?: boolean;
   /** A spoken name that is already a string (a server name); wins over `ariaLabel`. */
   readonly labelText?: string;
-  /** The native title attribute (a hint for a control whose name is its icon). */
-  readonly title?: string;
   /** "span": a span with role="button" and its own Enter / Space handling (for a control that holds another button). */
   readonly as?: "button" | "span";
   /** Extra attributes (data-*), passed on as they are. */
@@ -50,7 +48,7 @@ function isOwn(e: React.SyntheticEvent<HTMLElement>): boolean {
 
 /** A native button (type="button"), or an anchor when `href` is set and the control is enabled, or a span (as="span"). */
 export function Pressable(props: PressableElementProps): React.ReactElement {
-  const { className, componentId, ariaLabel, labelText, title, as, attrs, ariaPressed, ariaBusy, children, onPress, onMenu, disabled, href, pin } = props;
+  const { className, componentId, ariaLabel, labelText, as, attrs, ariaPressed, ariaBusy, children, onPress, onMenu, disabled, href, pin } = props;
   const cls = classes(className, pinClass(pin));
   const isSpan = as === "span" && href === undefined;
   const keyMenu = React.useRef<"menu" | "f10" | "done" | null>(null); // the key whose contextmenu event may follow (until its keyup or a mouse press)
@@ -112,7 +110,6 @@ export function Pressable(props: PressableElementProps): React.ReactElement {
   const common = {
     ...attrs,
     className: cls,
-    title,
     "data-component": componentId,
     "aria-label": label,
     "aria-pressed": ariaPressed,

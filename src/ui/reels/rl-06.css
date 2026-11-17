@@ -34,7 +34,7 @@
    .ts-reel-scrim--top above: on the frame only, never on the wall). The desktop form has no chrome layer. ---- */
 .ts-reels--phone > .ts-reel-pager > .ts-reel-chrome { --rl-pcw: min(100cqw, calc(var(--rl-rh) * 9 / 16)); inset-inline: calc((100cqw - var(--rl-pcw)) / 2); container-type: inline-size; }
 .ts-reel-phone-act { position: absolute; inset-inline-end: var(--ts-reel-top-side); inset-block-end: var(--ts-space-2); display: flex; align-items: center; }
-.ts-reel-phone-act > .ts-tooltip-host > .ts-icon-btn, .ts-reel-phone-act > .ts-icon-btn { width: var(--ts-button-h); height: var(--ts-button-h); margin: calc((var(--ts-touch) - var(--ts-button-h)) / 2) /* the app's 40 px disc in its 48 px footprint */; border-radius: 50%; background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-hover-layer); }
+.ts-reel-phone-act > .ts-icon-btn { width: var(--ts-button-h); height: var(--ts-button-h); margin: calc((var(--ts-touch) - var(--ts-button-h)) / 2) /* the app's 40 px disc in its 48 px footprint */; border-radius: 50%; background: var(--ts-media-pill); box-shadow: inset 0 0 0 1px var(--ts-media-hover-layer); }
 @media (hover: hover) { .ts-reel-phone-act .ts-icon-btn:hover { background: var(--ts-media-pill-hover); } }
 .ts-reel-phone-act .ts-icon-btn.is-hover, .ts-reel-phone-act .ts-icon-btn:active, .ts-reel-phone-act .ts-icon-btn[aria-pressed="true"] { background: var(--ts-media-pill-hover); }
 .ts-reel-phone-act .ts-icon-btn[aria-pressed="true"]:not(.ts-like) { color: var(--ts-media-accent); }

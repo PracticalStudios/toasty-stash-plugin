@@ -20,8 +20,6 @@ export const FEED_PLAY_PATH = "plugins/toasty/feed/play/";
 export const WATCH_RESUME_ASK = "ask";
 /** The location state key an opener uses to hand over the card's picture (a same-origin address), so the poster shows at once. */
 export const WATCH_POSTER_STATE = "toastyPoster";
-/** The location state key an opener uses to hand over the scene's file size, [width, height] in px (two numbers only), so the loading page already has the right form (W-12). Built by shape.ts `watchOpenState`. */
-export const WATCH_SIZE_STATE = "toastySize";
 
 /**
  * The values of `list`: where the user came from. The Up next group (G-WATCH-023) CONSUMES them: this module is the one

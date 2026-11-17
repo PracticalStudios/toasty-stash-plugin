@@ -21,6 +21,7 @@ import "../../ui/registerAppText";
 import { ensureScreensStylesheet, screenServices } from "../../shell/screenServices";
 import { stashHref } from "../../home/itemOpen";
 import { watchHref } from "../../watch/address";
+import { syncCutTitle } from "../../ui/cutTitle";
 import { Spinner } from "../../ui/Spinner";
 import { resolveText, text } from "../../ui/text";
 import { recordSearch, suggestSession } from "./session";
@@ -95,7 +96,7 @@ function recentLine(r: RecentScene, nowMs: number): string {
 function Bold(props: { readonly name: string; readonly q: string }): React.ReactElement {
   const m = matchSpan(props.name, props.q);
   return (
-    <span className="ts-suggest__name" title={props.name}>
+    <span className="ts-suggest__name" onMouseEnter={(e) => syncCutTitle(e.currentTarget, e.currentTarget, "x")}>
       <bdi>{m === null ? props.name : <React.Fragment>{m[0]}<b>{m[1]}</b>{m[2]}</React.Fragment>}</bdi>
     </span>
   );
@@ -313,7 +314,7 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
   const keepFocus = (e: React.MouseEvent): void => e.preventDefault(); // a click on the panel never takes the focus from the field
   const fillLabel = (w: string): string => resolveText(text("searchFillSemantic", { name: w }));
   const fillButton = (words: string): React.ReactElement => (
-    <button className="ts-suggest__fill" type="button" tabIndex={-1} aria-label={fillLabel(words)} title={fillLabel(words)}
+    <button className="ts-suggest__fill" type="button" tabIndex={-1} aria-label={fillLabel(words)}
       onMouseDown={keepFocus} onClick={() => props.onFill(words)}>
       <span className="ts-icon ts-icon--arrow-up ts-suggest__fill-icon" aria-hidden="true" />
     </button>
@@ -331,7 +332,7 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
               <div key={id} className="ts-suggest__row ts-suggest__row--plain">
                 <div id={id} role="option" aria-selected={i === safeActive} aria-label={label} className={cls} onClick={pick}>
                   <span className="ts-suggest__lead ts-suggest__lead--icon" aria-hidden="true"><span className="ts-icon ts-icon--search" /></span>
-                  <span className="ts-suggest__body"><span className="ts-suggest__name ts-suggest__name--two" title={label}><bdi>{label}</bdi></span></span>
+                  <span className="ts-suggest__body"><span className="ts-suggest__name ts-suggest__name--two" onMouseEnter={(e) => syncCutTitle(e.currentTarget, e.currentTarget, "y")}><bdi>{label}</bdi></span></span>
                 </div>
                 <span className="ts-suggest__tail" aria-hidden="true" />
               </div>

@@ -9,7 +9,7 @@
  * 5.4). ON HOLD: owner decision, scope correction 1 item 12 (UI-08, C-F28, C-R16).
  *
  * Implemented by (piece: file), per family (the ids each family serves are on the family's type):
- *   UI-01 Button.tsx, IconButton.tsx, Pressable.tsx, Tooltip.tsx      UI-02 Chip.tsx
+ *   UI-01 Button.tsx, IconButton.tsx, Pressable.tsx               UI-02 Chip.tsx
  *   UI-03 Toast.tsx, toasts.ts (ToastHost)                            UI-04 Sheet.tsx, OptionRow.tsx
  *   UI-05 AnchoredWindow.tsx, WindowRow.tsx, SwitchRow.tsx            UI-06 Skeleton.tsx, Spinner.tsx, StateBlock.tsx
  *   UI-07 LikeButton.tsx, Rating.tsx, Performer.tsx                   UI-08 ON HOLD (scope correction 1 item 12)
@@ -158,7 +158,7 @@ export interface IconProps {
 }
 
 // =====================================================================================================================
-// UI-01: buttons, icon buttons, tooltip (buttons.css: ts-btn, ts-icon-btn, ts-tooltip)
+// UI-01: buttons, icon buttons (buttons.css: ts-btn, ts-icon-btn)
 // =====================================================================================================================
 
 /** C-Y45, C-Y20, C-Y26 (pill buttons), the footers of sheets and dialogs. */
@@ -182,7 +182,7 @@ export interface ButtonProps extends PressableProps {
 export interface IconButtonProps extends PressableProps {
   readonly componentId?: ComponentId;
   readonly icon: IconName;
-  /** Required: icon-only buttons are named (spoken and in the tooltip, C-W02). */
+  /** Required: icon-only buttons are named (the accessible name; there is no hover bubble). */
   readonly label: Text;
   readonly variant?: "plain" | "muted" | "filled" | "tonal" | "float" | "onMedia" | "onMediaSoft" | "chip" | "danger";
   readonly size?: "sm" | "md";
@@ -192,7 +192,6 @@ export interface IconButtonProps extends PressableProps {
   readonly toggled?: boolean;
   /** is-refreshing (C-W11). */
   readonly refreshing?: boolean;
-  readonly tooltipPlacement?: TooltipProps["placement"];
   /** "float" variant only (e.g. back to top, C-F35): shown or hidden by the caller (is-shown); default shown. */
   readonly shown?: boolean;
   /** Only the class the prototype's markup puts on this button as an element of the block around it
@@ -200,16 +199,6 @@ export interface IconButtonProps extends PressableProps {
    *  size, expand are props), never an is-* state class (U3), never a style of a screen's own (U9). */
   readonly className?: string;
 }
-/** C-W02. Hidden; shown after a short delay on hover or keyboard focus; never on touch. */
-export interface TooltipProps {
-  readonly text: Text;
-  /** "start": beside the control on its start side (the prototype's ts-tooltip--start, used by the Reels rail C-W12;
-   *  the CSS rule exists). Batch 6 item 9: declared; Tooltip.tsx maps it to its class in UI-01's follow-up (until then
-   *  it draws below). */
-  readonly placement?: "below" | "above" | "end" | "start" | "belowStart" | "belowEnd";
-  readonly children: React.ReactNode;
-}
-
 // =====================================================================================================================
 // UI-02: chips (chips.css: ts-chip, ts-chip-row)
 // =====================================================================================================================
@@ -726,8 +715,6 @@ export interface SoundControlProps {
   readonly className?: string;
   /** data-component of the button. */
   readonly componentId?: ComponentId;
-  /** Draw the button's tooltip (default false). */
-  readonly tooltip?: boolean;
   /** The button's aria-pressed; left out when undefined. */
   readonly pressed?: boolean;
   readonly testIds?: { readonly root?: string; readonly button?: string };
@@ -1586,7 +1573,7 @@ export interface SearchFieldProps {
 /** C-SE03 (with C-SE06 reveal, C-SE07 / C-SE38 waiting skeleton, C-SE08 / C-SE39 stalled line, C-SE40 error block,
  *  C-SE10 / C-SE41 no-results block, C-SE15 the route page) (SR-03): the results page frame and its states; its notice
  *  host (U8) is the page's own. States by `phase`:
- *   idle     before a search (no query): the empty state, titled webSearchEmpty; the app's searchHintLibrary
+ *   idle     before a search (no query): the empty state, titled with the app's searchRecentEmpty
  *            ("Search your library") is the field's hint.
  *   loading  the skeleton (C-SE38); after 4 s the stalled line (`stalled`: searchStalled "Couldn't search." + Retry).
  *   ready    the results list (C-W17), then the links row (C-W18).
@@ -1638,7 +1625,7 @@ export interface SearchResultsListProps {
 export interface ComponentPropsById {
   // ---- navigation shell: C-N01..C-N13 are in shell/api.ts ShellComponentPropsById (no import cycle)
   // ---- web-only
-  "C-W01": Pinnable; "C-W02": TooltipProps; "C-W03": MenuProps; "C-W04": { readonly shown: boolean };
+  "C-W01": Pinnable; "C-W02": Record<string, never>; "C-W03": MenuProps; "C-W04": { readonly shown: boolean };
   "C-W05": ReelsStageProps; "C-W07": Record<string, never>; "C-W08": ReelsStageProps;
   "C-W09": IconButtonProps; "C-W10": NoticeProps; "C-W11": IconButtonProps; "C-W12": ReelsRailProps;
   "C-W13": IconButtonProps; "C-W15": EdgeScrollerProps; "C-W16": ThumbScrubProps;

@@ -207,7 +207,8 @@ export interface SideListViewProps {
   readonly open: boolean;
   readonly minimized: boolean;
   readonly drawerOpen: boolean;
-  readonly onScrim: () => void;
+  /** Unused: the open panel pushes the page aside and has no scrim (owner 2026-11-16). Kept so callers still compile. */
+  readonly onScrim?: () => void;
   /** Re-press of the current item of ours (ShellFrameProps.onReselect). */
   readonly onReselect?: (id: ToastyNavId) => void;
   readonly navRef?: React.Ref<HTMLElement>;
@@ -263,7 +264,6 @@ export function SideListView(props: SideListViewProps): React.ReactElement {
           {entries.length > 0 ? list(entries) : null}
         </div>
       </nav>
-      <div className={"ts-side-scrim" + (drawerOpen ? " is-open" : "") + form} aria-hidden="true" onClick={props.onScrim} />
     </>
   );
 }
@@ -321,15 +321,16 @@ export function SideNav(props: SideNavProps): React.ReactElement {
   const closeDrawer = React.useCallback(() => onCloseDrawer(), [onCloseDrawer]);
   const drawerRef = React.useRef(drawerOpen);
   drawerRef.current = drawerOpen;
-  // From the open drawer the page REPLACES the drawer's own history entry, so each page costs one Back (review nav-1 B6;
-  // the drawer's close then finds a page entry and pops nothing).
+  // The drawer has no history entry of its own (owner 2026-11-16), so a row always pushes a page: one Back goes back one page.
+  // From the open drawer the panel closes and the page is pushed at once (no delay): the list keeps the place it last had at rest as the
+  // place it saves on leaving (VirtualList: restPlace), so the panel's closing re-layout is not saved as the reader's place.
   const go = React.useCallback((path: string) => {
     const b = baseHref();
     const target = b !== "/" && path.startsWith(b) ? "/" + path.slice(b.length) : path;
-    if (drawerRef.current) history.replace(target);
-    else history.push(target);
-  }, [history]);
-  const shown = docked && side === "open";
+    if (drawerRef.current) onCloseDrawer({ restoreFocus: false });
+    history.push(target);
+  }, [history, onCloseDrawer]);
+  const shown = docked ? side === "open" : drawerOpen; // the panel is out: docked and open, or opened from the menu button (it pushes the page aside in every form)
   const railShown = form === "rail" || (docked && side === "minimized");
 
   // Other plugins' entries (C-N11) chosen in the OPEN drawer behave as our rows (findings N1, N2): a plain click on a link of
@@ -417,7 +418,7 @@ export function SideNav(props: SideNavProps): React.ReactElement {
         onScrim={closeDrawer} onReselect={onReselect} navRef={root} ready={props.ready}
         drawerForm={!docked} onPluginClick={onPluginClick} />
       <RailView items={rail} currentOf={currentOf} go={go} onDone={onCloseDrawer} onReselect={onReselect}
-        shown={form !== "none"} on={railShown} docked={docked} railRef={railRef} />
+        shown={form !== "none"} on={railShown && !drawerOpen} docked={docked} railRef={railRef} />
     </>
   );
 }

@@ -55,6 +55,35 @@ const STYLE_ID = "toasty-shell-style";
 /** On <body> from the start of the page load on one of our screens until the shell is on (or failed): Stash's page area
  *  already leaves the room the side panel will take, so the screen's column does not jump when the panel mounts. */
 const RESERVE_CLASS = "toasty-reserve";
+/** On <body> once the shell is on AND our first screen is drawn with its stylesheet (or the address is Stash's own page, or 4 s passed):
+ *  until then the first-load look (src/ui/nav/ld-01.shell.css) holds Stash's bar, page area and our shell invisible. Sticky for the page load. */
+export const SHOWN_CLASS = "toasty-shown";
+const SHOWN_WAIT_MS = 4000;
+
+/** The shell is on: show the page once our screen is in it (see SHOWN_CLASS). Never throws. */
+function revealWhenDrawn(): void {
+  const b = body();
+  if (!b || b.classList.contains(SHOWN_CLASS)) return;
+  const t0 = Date.now();
+  const look = (): void => {
+    try {
+      if (state.failed || b.classList.contains(SHOWN_CLASS)) return;
+      const base = new URL(document.baseURI).pathname.replace(/\/?$/, "/");
+      const p = window.location.pathname;
+      const ours = !!matchRoute(p.startsWith(base) ? "/" + p.slice(base.length) : p);
+      const css = document.querySelector('link[data-toasty="screens-css"]') as HTMLLinkElement | null;
+      if (!ours || (document.querySelector("#root > .main .ts-root") && css && css.sheet) || Date.now() - t0 > SHOWN_WAIT_MS) {
+        b.classList.add(SHOWN_CLASS);
+        return;
+      }
+    } catch {
+      b.classList.add(SHOWN_CLASS);
+      return;
+    }
+    setTimeout(look, 16);
+  };
+  look();
+}
 
 const SHELL_CSS = [
   `body:not(.${ACTIVE_CLASS}) .${SHELL_CLASS}{display:none}`,
@@ -318,6 +347,7 @@ function setActive(on: boolean, keep: boolean): void {
     if (!b.classList.contains(ACTIVE_CLASS)) b.classList.add(ACTIVE_CLASS);
     if (!was) {
       notifyActive();
+      revealWhenDrawn();
       // The panel's measured width has taken over by now (or there is no panel to measure, the drawer form: 0): the kept room ends.
       setTimeout(() => clearReserve(body()), 400);
     }
@@ -611,14 +641,17 @@ export const SHELL_CSS_LINK_SELECTOR = `link[rel="stylesheet"][href*="/plugin/${
 export const SHELL_CSS_WAIT_MS = 15000;
 export function watchShellStylesheet(): void {
   try {
-    const link = document.querySelector(SHELL_CSS_LINK_SELECTOR) as HTMLLinkElement | null;
-    if (!link) {
+    const found = document.querySelector(SHELL_CSS_LINK_SELECTOR) as HTMLLinkElement | null;
+    if (!found) {
       // Stash did not add it as this code knows: nothing to judge; the marker property alone decides (look again once the
       // page has loaded, in case the stylesheet came by another way after the first commits).
       if (document.readyState !== "complete") window.addEventListener("load", reevaluateAll, { once: true });
       return;
     }
+    let link: HTMLLinkElement = found;
     link.addEventListener("load", reevaluateAll);
+    let retries = 0; // a stylesheet that failed to arrive is asked for again (0.3 s, 0.9 s, 2.7 s) before the plugin turns off
+    let waiting = false;
     const hasRules = (): boolean => {
       try {
         const s = link.sheet as CSSStyleSheet | null;
@@ -643,9 +676,9 @@ export function watchShellStylesheet(): void {
     };
     let done = false;
     let finishedLooks = 0; // the download ended and still no rules on two looks 500 ms apart (parsing can lag the download)
-    const t0 = Date.now();
+    let t0 = Date.now();
     const judge = (failedEvent: boolean): void => {
-      if (done) return;
+      if (done || waiting) return;
       if (hasRules()) {
         done = true;
         reevaluateAll(); // loaded (perhaps before this watch began): decide again
@@ -656,6 +689,32 @@ export function watchShellStylesheet(): void {
         return;
       }
       if (finished()) finishedLooks++;
+      if ((failedEvent || finishedLooks >= 2) && retries < 3) {
+        waiting = true;
+        const n = retries++;
+        setTimeout(() => {
+          waiting = false;
+          if (done || !link.isConnected) return;
+          try {
+            const next = document.createElement("link");
+            next.rel = "stylesheet";
+            const u = new URL(link.href);
+            u.searchParams.set("r", String(n + 1));
+            next.href = u.toString();
+            next.addEventListener("load", reevaluateAll);
+            next.addEventListener("error", () => judge(true));
+            link.after(next);
+            link = next;
+            finishedLooks = 0;
+            t0 = Date.now();
+            setTimeout(() => judge(false), 500);
+          } catch {
+            done = true;
+            if (!state.failed) markShellFailed();
+          }
+        }, 300 * 3 ** n);
+        return;
+      }
       if (failedEvent || finishedLooks >= 2 || Date.now() - t0 >= SHELL_CSS_WAIT_MS) {
         done = true;
         if (state.failed) return; // already off, and its line written

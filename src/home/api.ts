@@ -85,7 +85,7 @@ export type ItemOpenTarget =
   | { readonly kind: "stash_page"; readonly href: string }
   /** The plugin's watch page (src/watch/address.ts): a scene card or a marker card of ours. `poster`: the card's picture
    *  (passed in the location state so the poster shows at once), or null. */
-  | { readonly kind: "watch_page"; readonly href: string; readonly poster: string | null; readonly size?: { readonly width: number | null; readonly height: number | null } | null }
+  | { readonly kind: "watch_page"; readonly href: string; readonly poster: string | null }
   /** Stash's lightbox in place (PluginApi.hooks.useGalleryLightbox / useLightbox). */
   | { readonly kind: "lightbox"; readonly galleryId: string | null; readonly imageId: string | null }
   /** Only from the Feed (feed/api.ts openFeedPager). */

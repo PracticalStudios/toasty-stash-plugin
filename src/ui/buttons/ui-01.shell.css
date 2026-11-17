@@ -1,11 +1,11 @@
-/* family: buttons; blocks: ts-btn, ts-icon-btn, ts-tooltip
+/* family: buttons; blocks: ts-btn, ts-icon-btn
    Text button (C-Y45, C-Y20, C-Y26, C-F30, C-F44), icon button (C-H06, C-Y46, C-F06, C-F07, C-F16, C-F35, C-W11),
-   tooltip (C-W02). SHELL part: only what the navigation uses on every Stash page (the base text
-   button and icon button with their hover, pressed and disabled looks, and the tooltip); the rest is in ui-01.css. App: lib/ui/buttons/stash_button.dart, stash_icon_button.dart. */
+   SHELL part: only what the navigation uses on every Stash page (the base text
+   button and icon button with their hover, pressed and disabled looks); the rest is in ui-01.css. App: lib/ui/buttons/stash_button.dart, stash_icon_button.dart. */
 
-/* family: buttons; blocks: ts-btn, ts-icon-btn, ts-tooltip
+/* family: buttons; blocks: ts-btn, ts-icon-btn
    Text button (C-Y45, C-Y20, C-Y26, C-F30, C-F44), icon button (C-H06, C-Y46, C-F06, C-F07, C-F16, C-F35, C-W11),
-   tooltip (C-W02). App: lib/ui/buttons/stash_button.dart, stash_icon_button.dart. */
+   App: lib/ui/buttons/stash_button.dart, stash_icon_button.dart. */
 /* ---- text button ---- */
 .ts-btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--ts-space-2); min-height: var(--ts-button-h); min-width: var(--ts-button-h);
   padding: var(--ts-space-2) var(--ts-space-4); border: 1px solid transparent; border-radius: var(--ts-radius-md); background: var(--ts-fill); color: var(--ts-text);
@@ -35,18 +35,3 @@
 /* reduced motion: the app turns the press scale off (pressable.dart:181) */
 @media (prefers-reduced-motion: reduce) { .ts-btn:active, .ts-btn.is-pressed, .ts-icon-btn:active, .ts-icon-btn.is-pressed { transform: none; } }
 .ts-icon-btn:disabled, .ts-icon-btn.is-disabled { opacity: var(--ts-disabled-opacity); pointer-events: none; }
-/* ---- tooltip (C-W02): the name of an icon-only button, on hover or keyboard focus, never on touch ---- */
-.ts-tooltip-host { position: relative; }
-/* hidden = not laid out, so a tooltip near the window's edge can never widen the page */
-.ts-tooltip { display: none; position: absolute; z-index: var(--ts-z-tooltip); top: calc(100% + var(--ts-space-2)); left: 50%; transform: translateX(-50%); padding: var(--ts-space-1) var(--ts-space-2); border-radius: var(--ts-radius-sm);
-  background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); font: var(--ts-body-sm); width: max-content; max-width: min(20rem, calc(100vw - 16px)); overflow-wrap: anywhere; pointer-events: none;
-  translate: var(--ts-tip-dx, 0px) var(--ts-tip-dy, 0px); }
-.ts-tooltip--end { inset-inline-start: calc(100% + var(--ts-space-2)); inset-inline-end: auto; top: 50%; transform: translateY(-50%); }
-.ts-tooltip--start { inset-inline-start: auto; inset-inline-end: calc(100% + var(--ts-space-2)); top: 50%; transform: translateY(-50%); }
-.ts-tooltip--below-start { inset-inline-start: 0; inset-inline-end: auto; transform: none; }
-.ts-tooltip--below-end { inset-inline-start: auto; inset-inline-end: 0; transform: none; }
-.ts-tooltip--above { top: auto; bottom: calc(100% + var(--ts-space-2)); }
-.ts-tooltip-host:focus-visible > .ts-tooltip { display: block; }
-.ts-tooltip-host.is-hover > .ts-tooltip { display: block; }
-@media (hover: hover) { .ts-tooltip-host:hover > .ts-tooltip { display: block; animation: ts-tooltip-in var(--ts-dur-micro) var(--ts-dur-tooltip-delay) both; } }
-@keyframes ts-tooltip-in { from { opacity: 0; } to { opacity: 1; } }

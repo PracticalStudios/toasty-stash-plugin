@@ -16,13 +16,11 @@
 .ts-build__word { display: none; }
 .ts-build__pct { font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
 /* right-to-left: the two lines are flex rows in the page's direction; each piece of words takes its own direction from its first letter (an untranslated English sentence keeps its period at its end), the percent keeps the page's, so its dot sits on the lead's side */
-.ts-build__lead, .ts-build__word, .ts-build__cnt, .ts-build__keep, .ts-build .ts-tooltip, .ts-build .ts-btn { unicode-bidi: plaintext; }
+.ts-build__lead, .ts-build__word, .ts-build__cnt, .ts-build__keep, .ts-build .ts-btn { unicode-bidi: plaintext; }
 .ts-build__pct:not(:empty)::before { content: "\00B7"; margin-inline-end: 0.35em; }
 .ts-build__pct:empty, .ts-build__cnt:empty, .ts-build__keep:empty { display: none; }
 .ts-build__l2[hidden], .ts-build__keep[hidden], .ts-build__text[hidden] { display: none; }
 .ts-build .ts-btn { flex: none; white-space: nowrap; }
-.ts-build .ts-tooltip { text-align: start; white-space: normal; font-weight: 400; }
-.ts-build:focus-within > .ts-tooltip { display: block; }
 /* the forms (data-form, set by fitBuild): full shows everything; count drops line 2's sentence; line drops line 2; short is the word and the percent;
    button is the button alone (the text block has the hidden attribute); none is visually hidden, still role="status" with its name (not display: none) */
 .ts-build[data-form="count"] .ts-build__keep, .ts-build[data-form="line"] .ts-build__l2 { display: none; }

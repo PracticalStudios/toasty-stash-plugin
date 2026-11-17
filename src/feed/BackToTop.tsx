@@ -21,7 +21,6 @@ export function BackToTop(props: BackToTopProps & Pinnable): React.ReactElement 
         label={text("feedBackToTop")}
         variant="float"
         shown={props.shown}
-        tooltipPlacement="start"
         pin={props.pin}
         onPress={props.onPress}
       />

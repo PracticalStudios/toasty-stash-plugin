@@ -6,6 +6,9 @@
 .ts-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
 .ts-thumb--fit { background: var(--ts-surface); }
 .ts-thumb--fit > img { object-fit: contain; }
+/* the app's letterbox (MediaImage D51.4): where the whole picture leaves the frame empty, the empty sides are the colour of the surface under the card, the page; the hover preview clip is fitted whole the same way (CardPreviewLayer) */
+.ts-card .ts-thumb--fit { background: var(--ts-wall); }
+.ts-thumb--fit .ts-thumb__preview { object-fit: contain; }
 .ts-thumb--portrait { --ts-thumb-ratio: 2 / 3; }
 .ts-thumb--image { --ts-thumb-ratio: 4 / 3; }
 /* added: the two shapes props.ts lists that the prototype has no drawing of (no layout shift: the box is fixed by the ratio) */

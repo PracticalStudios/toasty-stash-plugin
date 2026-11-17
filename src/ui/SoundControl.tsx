@@ -11,7 +11,6 @@
 import * as React from "react";
 import type { SoundControlProps } from "./props";
 import { Pressable, classes } from "./Pressable";
-import { Tooltip } from "./Tooltip";
 import { Slider } from "./Slider";
 import { text, webText } from "./text";
 import {
@@ -21,7 +20,7 @@ import {
 import type { SoundChoice } from "./soundLevel";
 
 export function SoundControl(props: SoundControlProps): React.ReactElement {
-  const { layout, muted, level, audible, suppressOpen = false, buttonClassName, className, componentId, tooltip = false, pressed,
+  const { layout, muted, level, audible, suppressOpen = false, buttonClassName, className, componentId, pressed,
     testIds, pin, pinOpen = false, onToggleMute } = props;
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const [hovered, setHovered] = React.useState(false);
@@ -196,7 +195,7 @@ export function SoundControl(props: SoundControlProps): React.ReactElement {
       data-testid={testIds?.root}
       onPointerEnter={onPointerEnter} onPointerLeave={onPointerLeave} onFocusCapture={onFocusCapture} onBlurCapture={onBlurCapture}
       onPointerDownCapture={onPointerDownCapture} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
-      {tooltip ? <Tooltip text={label}>{button}</Tooltip> : button}
+      {button}
       <div className="ts-sound__drop"><div className="ts-sound__panel">
         <Slider label={webText("webWatchVolume")} value={heard} min={0} max={1} step={0.05} valueText={levelText(heard)}
           orientation={layout === "drop" ? "vertical" : "horizontal"} tabStop={!(capsule && suppressedNow)}

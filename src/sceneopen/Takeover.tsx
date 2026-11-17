@@ -90,7 +90,7 @@ export function Page<P extends StashSceneProps>(props: TakeoverProps<P>): React.
   const opener = watchOpenerOf(location.state);
   return (
     <div className="ts-sceneopen" data-testid="sceneopen-page">
-      <WatchScene sceneId={id} query={query} poster={opener.poster} openerSize={opener.size} seams={seams} />
+      <WatchScene sceneId={id} query={query} poster={opener.poster} seams={seams} />
     </div>
   );
 }

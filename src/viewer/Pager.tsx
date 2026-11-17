@@ -24,11 +24,8 @@
  * stage's keys after a pointer click (IV-F06).
  */
 import * as React from "react";
-import { tw } from "../core/stringsWeb";
-import type { WebStringKey } from "../core/stringsWeb";
 import { IconButton } from "../ui/IconButton";
 import { Toast } from "../ui/Toast";
-import type { Text } from "../ui/props";
 import { text, webText } from "../ui/text";
 import {
   VIEWER_CHROME_SELECTOR,
@@ -368,12 +365,6 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
 
   const edges = props.overlayOpen === true || props.zoomed === true || props.hideEdges === true ? "off" : (props.chromeShown ?? awake) ? "on" : "rest";
 
-  const hint = (action: WebStringKey, keyName: WebStringKey): Text =>
-    webText("webTooltipKey", { action: tw(action), key: tw(keyName) });
-  // the key that pages to the previous / next photo: Left / Right, swapped in right-to-left (keys.ts VIEWER_KEYS_MIRROR_IN_RTL)
-  const prevKey: WebStringKey = rtl ? "webKeyArrowRight" : "webKeyArrowLeft";
-  const nextKey: WebStringKey = rtl ? "webKeyArrowLeft" : "webKeyArrowRight";
-
   return (
     <div
       ref={rootRef}
@@ -408,16 +399,16 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
         className="ts-iv-pager__prev"
         icon={rtl ? "chevron-right" : "chevron-left"}
         variant="onMedia"
-        tooltipPlacement="end"
-        label={hint("webViewerPrevious", prevKey)}
+       
+        label={webText("webViewerPrevious")}
         onPress={() => void step(-1)}
       />
       <IconButton
         className="ts-iv-pager__next"
         icon={rtl ? "chevron-left" : "chevron-right"}
         variant="onMedia"
-        tooltipPlacement="start"
-        label={hint("webViewerNext", nextKey)}
+       
+        label={webText("webViewerNext")}
         onPress={() => void step(1)}
       />
       {props.children}

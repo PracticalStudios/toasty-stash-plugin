@@ -3,8 +3,8 @@
    - two columns: the video column + a 24 gap + the 360 Up next column (player_layout.dart:58 _wideVideoMaxShare, :83-98 and :529-640;
      player_tokens.dart:133-134 sidePanelWidth, surroundGap); the app's 72 % / 75 % shares are now FLOORS inside src/watch/layout.ts, which decides every
      video size (WINDOW-SPACE-DESIGN.md, W-01 to W-16: not CSS any more);
-   - stacked: the stage, the information, Up next under them; a video taller than wide is fitted up to 75 % of the window's height
-     (player_video_fit.dart:25 playerFitMaxShare, :31-42), centered on the black stage;
+   - stacked: the stage, the information, Up next under them; every video, whatever its shape, gets the same 16:9 box (owner 2026-11-16) and is fitted whole
+     inside it (object-fit: contain), centered on the black stage;
    - the title block 16 px under the video, the title in titleLarge weight 500, three lines then an ellipsis, the facts line muted
      under it with 4 px between (player_panels.dart:100-125), the performer / action row 4 px under the facts, 12 px above what follows
      (player_layout.dart:645-660), the least gap between performers and pills 16 (player_watch_row.dart:51).
@@ -16,14 +16,13 @@
 .ts-watch { padding: 0; }
 /* WINDOW-SPACE (.planning/plugin/ref/WINDOW-SPACE-DESIGN.md, W-01 to W-16): the sizes of the video box are NOT written here. ONE source of truth: the pure
    function computeWatchLayout (src/watch/layout.ts); the shell (Shell.tsx) sets these custom properties on `.ts-watch__page` before paint, from the window's
-   width and height, the top bar, the text size, the video's shape and the theater choice (the old 72dvh / 75dvh / 85dvh caps, the `56.25cqw` portrait rule and
+   width and height, the top bar, the text size and the theater choice (the old 72dvh / 75dvh / 85dvh caps, the `56.25cqw` portrait rule and
    the `data-fit` / `--ts-watch-aspect` pair are gone; the shares survive as floors inside the function, W-03):
      --ts-watch-stage-w / --ts-watch-stage-h   the stage's box (px; whole px, rounded down)
-     --ts-watch-side-cols                       W-06 n, the side form's number of Up next columns (0 in the other forms)
+     --ts-watch-side-cols                       W-06 n, the side form's number of Up next columns (0 in stacked and theater)
      --ts-watch-side-w                          W-06 n x 360 + (n - 1) x 12 (0 in the other forms)
-     --ts-watch-end-w                           W-07 the tall form's end column (0 in the other forms)
      --ts-watch-details-max                     W-08 / W-09 the widest the details and Up next are drawn under the stage (stacked, theater)
-   The root also carries data-form = side | tall | stacked | theater (data-layout stays "two" for side and theater, "tall", "stacked"). */
+   The root also carries data-form = side | stacked | theater (data-layout stays "two" for side and theater, "stacked"). */
 .ts-watch__page { --ts-watch-col: 360px; --ts-watch-gap: 24px; width: 100%; box-sizing: border-box; }
 .ts-watch__grid { display: grid; grid-template-columns: minmax(0, 1fr); box-sizing: border-box; }
 .ts-watch__main { min-width: 0; }
@@ -111,19 +110,7 @@
 .ts-watch__page[data-layout="two"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__info { padding-inline: 0; }
 .ts-watch__page[data-layout="two"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch-upnext { padding-inline: 0; padding-top: 0; }
 
-/* tall form (W-07, a vertical video from 792 px): the stage at the start side (the right side in right-to-left: grid columns mirror), the end column beside
-   it holds the details, then Up next. `.ts-watch__main` dissolves (display: contents) so its two children, the stage and the details, are grid items. Row 2 is
-   the flexible one: the stage spans both rows and its extra height goes to row 2, so Up next sits right under the details. Interim until piece B: Up next
-   draws all its cards in the end column in Home's grid columns (the stacked rule); the split into a continuation under both columns (W-10) is piece B's. */
-.ts-watch__page[data-layout="tall"] .ts-watch__grid {
-  grid-template-columns: var(--ts-watch-stage-w, minmax(0, 1fr)) minmax(0, 1fr); grid-template-rows: auto 1fr; align-items: start; column-gap: var(--ts-watch-gap);
-  padding: var(--ts-space-3) var(--ts-watch-gap) 0; }
-.ts-watch__page[data-layout="tall"] .ts-watch__main { display: contents; }
-.ts-watch__page[data-layout="tall"] .ts-watch-stage-wrap { grid-column: 1; grid-row: 1 / span 2; }
-.ts-watch__page[data-layout="tall"] .ts-watch__info { grid-column: 2; grid-row: 1; padding-inline: 0; }
-.ts-watch__page[data-layout="tall"] .ts-watch-upnext { grid-column: 2; grid-row: 2; padding-inline: 0; padding-top: 0; }
-/* W-10 in the tall form (piece B): the end column holds the whole rows that reach the stage's bottom; the rest continue under both columns (row 3) */
-.ts-watch__page[data-layout="tall"] .ts-watch__cont { grid-column: 1 / -1; grid-row: 3; }
+/* (There is no tall form: a vertical video gets the same forms as a 16:9 one, owner 2026-11-16.) */
 
 /* loading: the stage's shape, the title block's two lines, the performer row's circle and name, the Up next column */
 .ts-watch__skeleton-text { display: flex; flex-direction: column; }
@@ -145,12 +132,18 @@
 /* W-06 / W-10 (piece B): in the side form the list beside the video (and its cross-fade ghost) has n columns of the same 360 px card, filled row by row in the
    list's order (the side block is exactly n x 360 + (n - 1) x 12 wide, so each column is 360 px). The continuation keeps its own rule (below). */
 .ts-watch__page[data-form="side"] .ts-upnext__list:not(.ts-upnext__list--cont) { grid-template-columns: repeat(var(--ts-watch-side-cols, 1), minmax(0, 1fr)); }
-.ts-watch__page[data-layout="stacked"] .ts-upnext__list, .ts-watch__page[data-layout="tall"] .ts-upnext__list, .ts-watch__page[data-theater]:not([data-theater="false"]) .ts-upnext__list {
+.ts-watch__page[data-layout="stacked"] .ts-upnext__list, .ts-watch__page[data-theater]:not([data-theater="false"]) .ts-upnext__list {
   grid-template-columns: repeat(auto-fill, minmax(min(var(--ts-grid-min-card, 320px), 100%), 1fr)); }
 /* U-05: the continuation of the page's list (two-column form, not theater): under both columns, Home's grid columns (the theater / stacked rule). The host is the grid's
    third child, empty (and then not drawn) until the list has more entries than the side column holds; the side section has no bottom padding while it exists. */
 .ts-watch__cont { grid-column: 1 / -1; min-width: 0; margin-top: var(--ts-card-gap); padding-bottom: var(--ts-space-6); }
 .ts-watch__cont:empty { display: none; }
+/* No blank band under the details: in the side form the continuation starts in the left column right under the details (grid row 2, the row the side column also spans),
+   not under both columns after the side column ends (that left up to one card of empty room under the details). Row 1 is the stage and details alone (the side
+   column spans a flexible row, so it does not stretch row 1); the order of the cards is the same (side column first, then the continuation). */
+.ts-watch__page[data-form="side"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid { grid-template-rows: auto minmax(0, 1fr); }
+.ts-watch__page[data-form="side"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid > .ts-watch-upnext { grid-column: 2; grid-row: 1 / span 2; }
+.ts-watch__page[data-form="side"]:is(:not([data-theater]), [data-theater="false"]) .ts-watch__grid > .ts-watch__cont { grid-column: 1; grid-row: 2; align-self: start; }
 /* full screen: the continuation is not drawn and not reachable by Tab; its cards stay mounted (no remount on return) */
 .ts-watch:fullscreen .ts-watch__cont { display: none; }
 .ts-watch__grid:has(> .ts-watch__cont:not(:empty)) .ts-watch-upnext { padding-bottom: 0; }

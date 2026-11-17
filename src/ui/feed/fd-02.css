@@ -22,7 +22,9 @@
 .ts-feed-toolbar__strip { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-2); padding: 0 var(--ts-space-2) 0 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
 .ts-feed-toolbar__strip::-webkit-scrollbar { display: none; }
 .ts-feed-toolbar__strip > * { flex: none; }
-.ts-feed-toolbar__end { flex: none; display: flex; align-items: center; }
+/* a page column narrower than the four buttons (side panel open in a 420 px window leaves 180 px, 148 px inside the side padding): the group never
+   takes more than the row and its buttons wrap onto a second line (right-aligned), so the page never scrolls sideways; at normal widths it is one line as before */
+.ts-feed-toolbar__end { flex: none; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
 .ts-feed-toolbar__sort--labelled .ts-btn__label { white-space: nowrap; }
 @media (min-width: 600px) {
   .ts-feed-toolbar { --ts-feed-bar-pad: var(--ts-gutter-roomy); }

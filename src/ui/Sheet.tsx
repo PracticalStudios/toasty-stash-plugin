@@ -170,7 +170,7 @@ export function Sheet(props: SheetProps & SheetExtras): React.ReactElement | nul
             <div className="ts-sheet__title" id={titleId} ref={titleRef} role="heading" aria-level={2}>{heading}</div>
             {sub !== null ? <p className="ts-sheet__subtitle">{sub}</p> : null}
           </div>
-          <IconButton icon="close" label={appText("reelsClose")} tooltipPlacement="belowEnd" onPress={live ? userClose : undefined} pin={closePin} />
+          <IconButton icon="close" label={appText("reelsClose")} onPress={live ? userClose : undefined} pin={closePin} />
         </header>
         <div className={classes("ts-sheet__body", flush && "ts-sheet__body--flush")}>{children}</div>
         {footer ? <footer className={classes("ts-sheet__footer", footerSplit && "ts-sheet__footer--split")}>{footer}</footer> : null}

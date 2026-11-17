@@ -21,8 +21,6 @@ import { resolveText, text } from "../ui/text";
 import { stashHref } from "../home/itemOpen";
 import { useHistory } from "react-router-dom";
 import { WATCH_LIST, routerPathOf, watchHrefOfSceneHref } from "../watch/address";
-import { watchOpenState } from "../watch/shape";
-import type { WatchSize } from "../watch/shape";
 import { formatReelsTime } from "./progress";
 
 /** The three kinds of link the details carry (performers, the studio, tags). */
@@ -33,8 +31,6 @@ export interface ReelsDetailsExtras {
   /** A plain click on "Open in player" (app: reels_details_sheet.dart _actions calls onOpenPlayer). The assembly closes the
    *  panel or overlay and opens the full player at the current position. Absent: the link's address is followed. */
   readonly onOpenInPlayer?: () => void;
-  /** The scene's file size, handed to the watch page in the router state so it loads in the right form at once (W-12); absent: unknown. */
-  readonly openSize?: WatchSize | null;
   /** The address of a performer, studio or tag (Stash's own page). Absent: stashHref, the Feed's rule (src/feed/index.tsx). */
   readonly hrefOf?: (kind: DetailsLinkKind, id: string) => string;
   /** The screen's one OverlayHistory (overlay form): Back and Escape close the top one (rule B-BACK). Absent in the gallery. */
@@ -77,7 +73,6 @@ export function DetailsHeader(props: DetailsHeaderProps): React.ReactElement {
 export interface DetailsActionsProps {
   readonly liked: boolean;
   readonly openHref: string;
-  readonly openSize?: WatchSize | null;
   readonly onLike: (liked: boolean) => void;
   readonly onOpenInPlayer?: () => void;
   readonly pin?: PinnedState;
@@ -85,11 +80,11 @@ export interface DetailsActionsProps {
 
 /** C-R22: the Like pill ("Like" / "Liked", a heart) and the "Open in player" pill (reels_details_sheet.dart 153-183). */
 export function DetailsActions(props: DetailsActionsProps): React.ReactElement {
-  const { liked, openHref, openSize, onLike, onOpenInPlayer, pin } = props;
+  const { liked, openHref, onLike, onOpenInPlayer, pin } = props;
   // WATCH-01: the pill opens the plugin's watch page (the scene's address the host gives is turned into it; `t` stays).
   const history = useHistory();
   const watch = watchHrefOfSceneHref(openHref, WATCH_LIST.reels);
-  const press = watch !== null && history ? () => history.push(routerPathOf(watch), watchOpenState(null, openSize)) : onOpenInPlayer ? () => onOpenInPlayer() : undefined;
+  const press = watch !== null && history ? () => history.push(routerPathOf(watch)) : onOpenInPlayer ? () => onOpenInPlayer() : undefined;
   return (
     <div className="ts-rd-actions">
       <LikeButton look="pill" componentId="C-R22" liked={liked} onToggle={onLike} pin={pin} />
@@ -266,7 +261,6 @@ export interface DetailsContentProps {
   readonly markers: ReelsDetailsProps["markers"];
   readonly markersExpanded: boolean;
   readonly openInPlayerHref: string;
-  readonly openSize?: WatchSize | null;
   readonly onLike: (liked: boolean) => void;
   readonly onNavigate: (kind: DetailsLinkKind, id: string) => void;
   readonly onSeekToMarker: (seconds: number) => void;
@@ -287,7 +281,7 @@ export function DetailsContent(props: DetailsContentProps): React.ReactElement {
   };
   return (
     <React.Fragment>
-      <DetailsActions liked={p.liked} openHref={p.openInPlayerHref} openSize={p.openSize} onLike={p.onLike} onOpenInPlayer={p.onOpenInPlayer} pin={p.rowPin} />
+      <DetailsActions liked={p.liked} openHref={p.openInPlayerHref}onLike={p.onLike} onOpenInPlayer={p.onOpenInPlayer} pin={p.rowPin} />
       {p.rating100 !== null && p.rating100 > 0 ? (
         <DetailsSection label={labels.rating}>
           <DetailsRating rating100={p.rating100} />
@@ -327,7 +321,6 @@ function DetailsBody(props: ReelsDetailsProps & ReelsDetailsExtras & { readonly 
       markers={props.markers}
       markersExpanded={props.markersExpanded}
       openInPlayerHref={props.openInPlayerHref}
-      openSize={props.openSize}
       onLike={props.onLike}
       onNavigate={props.onNavigate}
       onSeekToMarker={props.onSeekToMarker}

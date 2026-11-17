@@ -109,7 +109,7 @@ export function StyleEditorView(props: StyleEditorViewProps): React.ReactElement
   const header = (
     <header className="ts-sheet__header">
       <div className="ts-sheet__titles"><h1 className="ts-sheet__title">{r(text("forYouEditStyleTitle"))}</h1></div>
-      <IconButton icon="close" label={text("reelsClose")} tooltipPlacement="belowEnd" pin={pins?.close} onPress={onClose} />
+      <IconButton icon="close" label={text("reelsClose")} pin={pins?.close} onPress={onClose} />
     </header>
   );
   const page = (body: React.ReactNode, footer?: React.ReactNode): React.ReactElement => (

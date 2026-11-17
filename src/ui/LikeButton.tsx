@@ -5,7 +5,6 @@
 import * as React from "react";
 import type { LikeButtonProps } from "./props";
 import { Pressable, classes } from "./Pressable";
-import { Tooltip } from "./Tooltip";
 import { resolveText, text } from "./text";
 
 export function LikeButton(props: LikeButtonProps): React.ReactElement {
@@ -45,10 +44,8 @@ export function LikeButton(props: LikeButtonProps): React.ReactElement {
     );
   }
   return (
-    <Tooltip text={text("feedLike")}>
       <Pressable className={cls} componentId={componentId} ariaLabel={text("feedLike")} ariaPressed={liked} pin={pin} onPress={onPress}>
         {glyphs}
       </Pressable>
-    </Tooltip>
   );
 }

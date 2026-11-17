@@ -33,8 +33,6 @@ function loadSuggest(): Promise<SuggestModule> {
 
 export interface SearchFieldProps {
   readonly placeholder: string;
-  /** The "/" hint's words (web text webSearchKeyHint). */
-  readonly hint: string;
   /** The clear button's spoken name. */
   readonly clearLabel: string;
   /** Narrow form with the field open across the strip. */
@@ -182,9 +180,7 @@ export function SearchField(props: SearchFieldProps): React.ReactElement {
         >
           <span className="ts-icon ts-icon--close" aria-hidden="true" />
         </button>
-      ) : (
-        <span className="ts-search__key" aria-hidden="true" title={props.hint}>/</span>
-      )}
+      ) : null}
       {Panel !== null ? (
         <Panel inputRef={inputRef} value={value} routeKey={props.path + props.locationKey} label={props.placeholder} handleRef={suggestHandle} onState={setSg}
           onSearch={(w) => { setValue(w); noteUserSearch(w); const p = latest.current; (p.onSearchPage && w === searchRouteOf(p.search).q ? p.replace : p.navigate)(searchHref({ q: w })); if (p.overlay) p.onLeave(); }}

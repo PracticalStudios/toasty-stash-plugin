@@ -69,19 +69,7 @@
 /* MF8: the sound hint folds first; it leaves the flow but keeps its box (so its width can still be measured to know when it fits again) */
 .ts-wc__row[data-fold~="hint"] .ts-wc-hint { position: absolute; visibility: hidden; pointer-events: none; }
 
-/* the row's ONE tooltip (src/watch/RowTip.tsx, design 2.11 / 2.12): the dark "cinema" surface in both looks (the dark look's raised surface and ink, as local
-   properties: tokens wanted), above the row, kept 8 px inside the stage by the piece (left is set by it), after the kit's tooltip delay. It wraps inside the
-   stage's width at 200 % text. The Next card: the picture 160 x 90, the title in two lines at most, the wording with its key in the muted ink. */
 .ts-wc { --ts-wc-win: #302A24; --ts-wc-win-ink: #F4EEE5; --ts-wc-win-muted: #B5AB9F; }
-.ts-wc__tip { position: absolute; left: 8px; bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 4px); z-index: var(--ts-z-tooltip); box-sizing: border-box;
-  width: max-content; max-width: calc(100% - 16px); padding: 4px 8px; border-radius: 6px; background: var(--ts-wc-win); color: var(--ts-wc-win-ink);
-  font: var(--ts-body-sm); overflow-wrap: anywhere; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
-  animation: ts-tooltip-in var(--ts-dur-micro) var(--ts-dur-tooltip-delay) both; }
-.ts-wc__tip--card { width: 172px; padding: 6px; }
-.ts-wc__tip-pic { display: block; width: 160px; height: 90px; border-radius: 4px; object-fit: cover; background: var(--ts-media-bg); }
-.ts-wc__tip-title { margin: 4px 2px 0; font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.ts-wc__tip-key { margin: 0 2px; color: var(--ts-wc-win-muted); }
-@media (prefers-reduced-motion: reduce) { .ts-wc__tip { animation: none; } }
 
 /* buttons: the kit's pressable; round, no border; 40 x 40 with a 24 px glyph */
 .ts-wc-btn { display: inline-grid; place-items: center; flex: none; width: var(--ts-wc-btn); height: var(--ts-wc-btn); padding: 0; margin: 0;

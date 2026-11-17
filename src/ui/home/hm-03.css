@@ -2,8 +2,11 @@
    substance; the lines after the copies are HM-03's additions. */
 /* ---- chip list (C-H15): the scrolling content under the bars (top gap 8 px) ---- */
 .ts-home-list { position: relative; min-width: 0; }
-.ts-home-list__pull { display: grid; place-items: center; width: var(--ts-buffering); height: var(--ts-buffering); margin: var(--ts-space-2) auto 0; border-radius: 50%; background: var(--ts-raised); box-shadow: var(--ts-shadow-window); }
-.ts-home-list__pull > .ts-spinner { gap: 0; }
+/* The refresh indicator takes NO layout room (owner 2026-11-16, as the app's pull indicator floats over the list): the slot is a
+   zero-height line at the top of the list and the circle is drawn over the content from it, so starting or ending a refresh never
+   moves the content. */
+.ts-home-list__pull { position: relative; z-index: 2; width: 100%; height: 0; margin: 0; pointer-events: none; }
+.ts-home-list__pull > .ts-spinner { gap: 0; position: absolute; top: var(--ts-space-2); left: 50%; transform: translateX(-50%); display: grid; place-items: center; width: var(--ts-buffering); height: var(--ts-buffering); border-radius: 50%; background: var(--ts-raised); box-shadow: var(--ts-shadow-window); }
 .ts-home-list__more { grid-column: 1 / -1; display: flex; justify-content: center; min-height: var(--ts-list-end-h); align-items: center; }
 .ts-home-list--empty { display: grid; min-height: var(--ts-measure-empty); place-items: center; }
 

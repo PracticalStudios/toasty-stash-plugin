@@ -17,23 +17,25 @@
 .ts-nav-item.is-hover { background-color: var(--ts-hover-layer); }
 .ts-nav-item:active, .ts-nav-item.is-pressed { background-color: var(--ts-press-layer); transform: scale(var(--ts-press-scale-row)); transition-duration: var(--ts-dur-press); }
 .ts-nav-item:focus-visible, .ts-nav-item.is-focus { outline-offset: -2px; }
-.ts-side { display: flex; flex-direction: column; position: fixed; z-index: 1041; top: 0; bottom: 0; left: 0; width: min(max(var(--ts-nav-side-w), var(--ts-nav-side-min)), 86%); background: var(--ts-wall); color: var(--ts-text); box-sizing: border-box;
+.ts-side { display: flex; flex-direction: column; position: fixed; z-index: var(--ts-z-nav); top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); bottom: 0; left: 0; width: min(max(var(--ts-nav-side-w), var(--ts-nav-side-min)), 86%); background: var(--ts-wall); color: var(--ts-text); box-sizing: border-box;
   transform: translateX(-105%); visibility: hidden; }
 /* Motion M-047 / M-046: the app's panel window (stash_windows.dart:261-269 _push): 280 ms (durSheet token), in on easeSheet, out on
    easeOut flipped (the token --ts-ease-out: the leave starts slow and ends fast); the scrim fades 280 ms on Curves.ease (the keyword
    `ease`; Flutter's ModalRoute.barrierCurve, not checked against the SDK: it is not on this PC). */
-.ts-side.is-open { transform: none; visibility: visible; box-shadow: var(--ts-shadow-window); }
-/* the drawer repeats the start of the strip, so the menu button stays under the pointer */
-.ts-side__top { flex: none; display: flex; align-items: center; gap: var(--ts-space-1); min-height: max(var(--ts-header-h), var(--ts-nav-top-min)); padding: 0 var(--ts-space-3); }
+/* THE OPEN PANEL PUSHES THE PAGE ASIDE IN EVERY FORM (owner 2026-11-16: "sidebar should never overlay on top, it pushes what's shown to the side"):
+   it stands under the strip like the docked one, SideNav measures it into --toasty-side-w, and Stash's page area narrows by it. No scrim. */
+.ts-side.is-open { transform: none; visibility: visible; box-shadow: none; }
+/* the strip (menu button, logo) stays above the panel in every form, so the panel does not repeat it */
+.ts-side__top { display: none; flex: none; align-items: center; gap: var(--ts-space-1); min-height: max(var(--ts-header-h), var(--ts-nav-top-min)); padding: 0 var(--ts-space-3); }
 .ts-side__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ts-space-1) var(--ts-space-3) var(--ts-space-4); scrollbar-width: thin; scrollbar-color: var(--ts-fill-strong) transparent; }
 .ts-side__group { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .ts-side__rule { height: 1px; margin: var(--ts-space-3) 0; border: 0; background: var(--ts-outline); }
-.ts-side-scrim { position: fixed; inset: 0; z-index: 1040; background: var(--ts-scrim); opacity: 0; pointer-events: none; }
 /* The drawer's motion exists only while the SideNav marks a toggle by the user (body[data-toasty-side]); a form change from a resize, a text-size change or a load is instant (Firefox ran a live transition there). */
 body[data-toasty-side] .ts-side { transition: transform var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
 body[data-toasty-side] .ts-side.is-open { transition: transform var(--ts-dur-sheet) var(--ts-ease-sheet), visibility 0s; }
-body[data-toasty-side] .ts-side-scrim { transition: opacity var(--ts-dur-sheet) ease; }
-.ts-side-scrim.is-open { opacity: 1; pointer-events: auto; }
+/* Stash's page area (and the elements that follow the panel's edge) move with the panel on one duration and curve, at every width. */
+body.toasty-active[data-toasty-side] :is(#root > .main, .sidebar-pane .sidebar, .troubleshooting-mode-button) { transition: margin-left var(--ts-dur-sheet) var(--ts-ease-out), left var(--ts-dur-sheet) var(--ts-ease-out); }
+body.toasty-active[data-toasty-side="opening"] :is(#root > .main, .sidebar-pane .sidebar, .troubleshooting-mode-button) { transition-timing-function: var(--ts-ease-sheet); }
 /* The widths of the two docked states (prototype components/nav.css --ts-side-open-w / --ts-side-rail-w). */
 .ts-side, .ts-rail { --ts-side-open-w: min(max(var(--ts-nav-side-w), var(--ts-nav-side-min)), 28vw, var(--toasty-nav-cap, 100vw)); --ts-side-rail-w: max(var(--ts-nav-rail-w), var(--ts-nav-rail-min)); }
 /* The docked panel: the "wide" width form (src/shell/Drawer.tsx navFormFor: from 1312 px AND room for Stash's content beside it). The
@@ -51,9 +53,6 @@ body[data-toasty-side] .ts-side-scrim { transition: opacity var(--ts-dur-sheet) 
   body[data-toasty-side] .ts-side:not(.is-drawer-form) { transition: transform var(--ts-dur-sheet) var(--ts-ease-out), visibility 0s var(--ts-dur-sheet); }
   body[data-toasty-side] .ts-side.is-open:not(.is-drawer-form) { transition: transform var(--ts-dur-sheet) var(--ts-ease-sheet), visibility 0s; }
   body[data-toasty-side] .ts-side__scroll { transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet); }
-  body.toasty-active[data-toasty-side] :is(#root > .main, .sidebar-pane .sidebar, .troubleshooting-mode-button) { transition: margin-left var(--ts-dur-sheet) var(--ts-ease-out), left var(--ts-dur-sheet) var(--ts-ease-out); }
-  body.toasty-active[data-toasty-side="opening"] :is(#root > .main, .sidebar-pane .sidebar, .troubleshooting-mode-button) { transition-timing-function: var(--ts-ease-sheet); }
-  .ts-side-scrim:not(.is-drawer-form) { display: none; }
 }
 /* The minimized rail (C-N04, scope correction 2; prototype components/nav.css 74-79, 91-107): its own element beside the page, under the
    strip to the window's bottom, on the panel's ground: four entries, icon over label. Shown (.is-shown) in the "rail" form (792 px and up,
@@ -73,6 +72,16 @@ body[data-toasty-side] .ts-rail.is-docked.is-on { transition: background-color 0
 .ts-nav-item--rail[aria-current="page"], .ts-nav-item--rail.is-current { font-weight: var(--ts-weight-semibold); }
 /* Stash's page gives up only the room the docked list takes (mount.ts sets margin-left from --toasty-side-w; Stash's .main is width 100%, which would push it sideways). */
 body.toasty-active #root > .main { width: auto; }
+/* Stash's page never gets wider than the room the panel leaves it (no sideways scroll of the window with the panel open, including on Stash's own pages):
+   Bootstrap's columns may shrink below their content (a flex item's automatic minimum is its content), the pagination bar wraps, and what still does not fit is clipped
+   at the page area's edge (clip, not hidden: it makes no scroll container, so sticky headers keep working). */
+body.toasty-active #root > .main :is(.row > .col, .row > [class*="col-"]) { min-width: 0; }
+body.toasty-active #root > .main :is(.pagination-footer, .pagination) { flex-wrap: wrap; justify-content: center; max-width: 100%; }
+/* What has a fixed or minimum width in Stash's list pages shrinks to the room instead of being cut: the performer card's picture (min-width 11.25rem, which a card
+   in the 180 px column cannot hold, so the card cropped the picture's right 18 px), a card, a thumbnail and the search field (its own size attribute, 183 px). */
+body.toasty-active #root > .main :is(.grid-card, .grid-card :is(.thumbnail-section, .performer-card-image, .scene-card-preview, .tag-card-image, .gallery-card-image, .image-card-preview, img, video)) { min-width: 0; max-width: 100%; }
+body.toasty-active #root > .main :is(.clearable-input-group, .clearable-input-group .form-control) { min-width: 0; max-width: 100%; }
+body.toasty-active #root > .main { overflow-x: clip; }
 /* The marker only this stylesheet sets: the mount turns the shell on only while it is in effect, so a stylesheet that did not
    load leaves Stash's own bar (src/shell/mount.ts shellCssOk; review nav-1 B1). */
 /* color: our shell draws no text of its own, but its computed color (and so its border, outline and caret colors, which are currentcolor) would
@@ -100,4 +109,4 @@ body.toasty-active .sidebar-pane:not(.hide-sidebar) .sidebar:not(.detail-body *)
 body.toasty-active .troubleshooting-mode-button { left: calc(var(--toasty-side-w, 0px) + 1rem); }
 body.toasty-active :is(.item-list-container .filtered-list-toolbar.has-selection, .sticky.detail-header, #tasks-panel .tasks-panel-queue) { top: var(--toasty-s); }
 body.toasty-active :is(.detail-body .filtered-list-toolbar.has-selection, .detail-body .sidebar-pane, .detail-body .sidebar) { top: calc(var(--toasty-s) + 50px); }
-body.toasty-active:has(.Lightbox) :is(.ts-strip, .ts-side, .ts-side-scrim, .ts-rail, .ts-rail__list) { visibility: hidden; }
+body.toasty-active:has(.Lightbox) :is(.ts-strip, .ts-side, .ts-rail, .ts-rail__list) { visibility: hidden; }

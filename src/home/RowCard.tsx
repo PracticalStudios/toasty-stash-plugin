@@ -68,6 +68,17 @@ function count(n: unknown): number | null {
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 }
 
+/** "N images" for a gallery's line (BrowseStrings.browseImagesCount). */
+function countOf(n: unknown): string | null {
+  const c = count(n);
+  return c === null ? null : resolveText(text("browseImagesCount", { count: c }));
+}
+
+/** Stash's generated default picture (`default=true`) is no picture: the card draws the name placeholder (D102.3, isDefaultStudioImage). */
+function realPicture(url: string | null | undefined): string | null {
+  return typeof url === "string" && url !== "" && !url.includes("default=true") ? url : null;
+}
+
 /** BrowseStrings.sortValue: the value a card shows at the end of its line for the row's sort key, or null (title, name,
  *  path, random, or no value). Never a rating. Sort keys that need a file-size or resolution wording are not drawn. */
 export function sortValueOf(item: BrowseItem, sortKey: string | null | undefined): string | null {
@@ -144,9 +155,12 @@ export function rowViewOf(item: BrowseItem, sortKey: string | null | undefined):
     }
     case "gallery": {
       const c = item.card;
+      // The app's portrait gallery card (browse_card.dart:224-278): no performer names or circle, no sort value, no count badge;
+      // the line under the title is "N images" (BrowseStrings.cardLead); the studio name is drawn on the cover.
       return {
         ...empty, title: titleOf(c.title, c.files), cover: c.paths.cover ? c.paths.cover : null, shape: "portrait",
-        studio: c.studio ? c.studio.name : null, studioId: c.studio ? c.studio.id : null, count: c.image_count, performers: c.performers, value: null, // the app hides the sort value on a portrait gallery card (BrowseItemCard)
+        studio: c.studio ? c.studio.name : null, studioId: c.studio ? c.studio.id : null, count: null, performers: [], value: null,
+        lead: countOf(c.image_count),
       };
     }
     case "image": {
@@ -158,11 +172,11 @@ export function rowViewOf(item: BrowseItem, sortKey: string | null | undefined):
       };
     }
     case "performer":
-      return { ...empty, title: item.card.name, cover: item.card.image_path, shape: "wide", value, lead: leadOf(item) };
+      return { ...empty, title: item.card.name, cover: realPicture(item.card.image_path), shape: "wide", value, lead: leadOf(item) };
     case "studio": case "tag":
-      return { ...empty, title: item.card.name, cover: item.card.image_path, shape: "wide", fit: true, value, lead: leadOf(item) };
+      return { ...empty, title: item.card.name, cover: realPicture(item.card.image_path), shape: "wide", fit: true, value, lead: leadOf(item) };
     case "group":
-      return { ...empty, title: item.card.name, cover: item.card.front_image_path, shape: "wide", value, lead: leadOf(item) };
+      return { ...empty, title: item.card.name, cover: realPicture(item.card.front_image_path), shape: "wide", value, lead: leadOf(item) };
     case "marker": {
       const m = item.card;
       return {
@@ -226,10 +240,14 @@ export function RowCard(props: HomeCardProps & RowCardExtras): React.ReactElemen
     <PreviewHover previewUrl={v.preview} fallbackUrl={null} enabled={previewEnabled && v.preview !== null}>
       <Pressable className="ts-card__media" href={href} onPress={onPress} onMenu={onMenu} disabled={disabled}
         pin={pin === "focus" ? "focus" : undefined} ariaLabel={ariaLabel}>
-        <Picture src={v.cover} alt="" shape={v.shape} fit={v.fit ? "contain" : "cover"} />
+        {/* The app fits the whole picture inside the frame, whatever its ratio (MediaImage bestFit, D28.5), the empty sides in the
+            page colour; only a portrait gallery cover fills its frame (media_card.dart:318). */}
+        <Picture src={v.cover} alt="" shape={v.shape} fit={v.fit || v.shape !== "portrait" ? "contain" : "cover"}
+          placeholder={v.cover === null ? "still" : "breathing"} />
+        {v.cover === null && v.title !== "" ? <span className="ts-thumb__name" aria-hidden="true">{v.title}</span> : null}
         {overlays}
       </Pressable>
-      {v.studio !== null && item.kind !== "gallery" ? <StudioLink id={v.studioId} name={v.studio} className="ts-thumb__studio" /> : null}
+      {v.studio !== null ? <StudioLink id={v.studioId} name={v.studio} className="ts-thumb__studio" /> : null}
     </PreviewHover>
   );
 

@@ -17,7 +17,7 @@
  * the For you quick window (C-H42, from the For you chip's right click, the Menu key or a press on the chosen chip) and the
  * learning-paused line. The quiet retry is the page-wide one of screenServices.ts.
  *
- * The Refresh button (C-W11) and the Reshuffle chip (random-sorted rows only) are the desktop forms of the app's pull to refresh
+ * Pressing Home again while Home is shown (event `toasty:home-again`) and the Reshuffle chip (random-sorted rows only) are the desktop forms of the app's pull to refresh
  * (home_chip_list.dart _refresh) and Reshuffle chip (home_chip_bar.dart 318-328).
  *
  * Not built (later pieces; their props stay unset or no-op): hover-preview tuning. "Save to": on hold.
@@ -33,7 +33,6 @@ import { HOME_PAGE_SIZE } from "./constants";
 import { createHomeController } from "./controller";
 import type { HomeListBase, HomeListStateFull } from "./lists";
 import { DEFAULT_SORT_OF_KIND, HOME_FOR_YOU_CHIP, isRandomSort } from "./rows";
-import { IconButton } from "../ui/IconButton";
 import { gridColumnsFor, layoutForYou, shelfBandFor } from "./shelfLayout";
 import type { ForYouShelfBand } from "./api";
 import { itemHref, itemOpenTarget, stashHref } from "./itemOpen";
@@ -66,6 +65,7 @@ import type { ScreenServices } from "../shell/screenServices";
 import { ScreenToast } from "../shell/ScreenToast";
 import { ScreenFrame } from "../shell/ScreenFrame";
 import { scrollPageToTop } from "../feed/BackToTop";
+import { listsToTop } from "../ui/VirtualList";
 import { USE_PLUGIN_VIEWER } from "../viewer/flag";
 import type { ViewerOrigin } from "../viewer/open";
 import { openGalleryInViewer, pressedCard, rectOf, reportListRestored } from "./viewerOpen";
@@ -327,6 +327,25 @@ export default function Home(): React.ReactElement {
   }, []);
   React.useEffect(() => () => { if (stopTop.current !== null) stopTop.current(); }, []);
 
+  // Home pressed again while Home is shown (the shell's Home item, the rail's Home item or the logo dispatch `toasty:home-again`):
+  // Home refreshes as the removed Refresh button did (rows, then the selected list; one run at a time; the same failure toast)
+  // and the page goes to its top at once, through the list's own handle (listsToTop: the list's engine drops its held place, takes the
+  // first item as its anchor, writes the scroll to 0 itself and keeps the top through the layout change of a closing panel; a wheel, key,
+  // touch or scrollbar drag after the press is the reader's and wins). No loop of Home's own fights the list. A second press while a
+  // refresh runs is one refresh still (runRefresh).
+  React.useEffect(() => {
+    // The panel has no history entry (it closes with no pop), so no browser scroll restore comes after the write and nothing asks again.
+    const again = (): void => {
+      if (stopTop.current !== null) { stopTop.current(); stopTop.current = null; }
+      if (!listsToTop()) window.scrollTo(0, 0);
+      runRefresh(() => h.controller.refresh());
+    };
+    window.addEventListener("toasty:home-again", again);
+    return () => {
+      window.removeEventListener("toasty:home-again", again);
+    };
+  }, [h, runRefresh]);
+
   // Screen open: the library copy is started or updated when due (B-BACKGROUND).
   React.useEffect(() => {
     s.index.refresh("page_open");
@@ -414,7 +433,7 @@ export default function Home(): React.ReactElement {
       // The watch page: the card's picture goes along in the location state (the poster shows at once); `list` is added when the target has none.
       const href = target.href.includes("list=") ? target.href
         : target.href + (target.href.includes("?") ? "&" : "?") + "list=" + encodeURIComponent(watchList);
-      router.push(routerPath(href), watchOpenState(target.poster, target.size));
+      router.push(routerPath(href), watchOpenState(target.poster));
       return;
     }
     navigate(target.href);
@@ -540,10 +559,6 @@ export default function Home(): React.ReactElement {
   const reshuffle = chosenChip !== null && chosenChip.kind === "row" && list !== null
     && isRandomSort(chosenChip.row.query.find.sort ?? DEFAULT_SORT_OF_KIND[chosenChip.row.query.kind])
     ? () => runRefresh(() => list.refresh()) : undefined;
-  const refreshButton = (
-    <IconButton componentId="C-W11" icon="refresh" label={text("browseMenuRefresh")} refreshing={refreshing}
-      onPress={() => runRefresh(() => h.controller.refresh())} />
-  );
 
   return (
     <ScreenFrame screen="home" className="ts-home">
@@ -551,7 +566,7 @@ export default function Home(): React.ReactElement {
       <ChipBar chips={st.chips} labelOf={chipLabel} selectedId={chosen} state={chipState} customizeDisabled={false}
         joiningIds={EMPTY_IDS} onSelect={(id) => h.controller.selectChip(id)} onReselect={toTop}
         onForYouMenu={(chip) => setQuick(quickWindowOpenedAt(chip))} onCustomize={() => setEditorOpen(true)}
-        onRetry={() => void h.controller.load()} refreshNode={refreshButton} onReshuffle={reshuffle} />
+        onRetry={() => void h.controller.load()} onReshuffle={reshuffle} />
       </div>
       {chosen === HOME_FOR_YOU_CHIP ? <ForYouLearningPausedLine settings={s.forYouSettings} toasts={s.toasts} /> : null}
       {notPersonalized || lineHeld ? <QuietLine componentId="C-H08" text={text("homeForYouNotPersonalized")} collapsing={lineHeld} /> : null}

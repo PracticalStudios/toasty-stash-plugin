@@ -26,34 +26,24 @@ export function PagerChrome(props: { readonly title: string; readonly sub: strin
   /** Nothing has played yet (follow mode): the close control stays up, the rest follows the controls. */ readonly unplayed?: boolean;
   /** J3: the on-video action row (Actions.tsx: O-count, Chapters, Details, More, Like, all in the app's one bare form). */ readonly actions?: React.ReactNode }): React.ReactElement {
   const { title, sub, nav } = props;
-  // The rail stays on the physical right in both directions (feedplay.css), but the tooltip placements are logical: "start" is the
-  // right in right-to-left. So the two rail tooltips point at the physical left: "start" in left-to-right, "end" in right-to-left.
-  const railRef = React.useRef<HTMLDivElement | null>(null);
-  const [rtl, setRtl] = React.useState(false);
-  React.useLayoutEffect(() => {
-    const el = railRef.current;
-    const now = el !== null && typeof getComputedStyle === "function" && getComputedStyle(el).direction === "rtl";
-    if (now !== rtl) setRtl(now);
-  });
-  const railTip = rtl ? "end" : "start";
   return (
     <div className={"ts-feedplay__chrome" + (props.follow === true ? " is-follow" + (props.unplayed === true ? " is-unplayed" : "") : " is-always")} data-testid="feedplay-chrome">
       <div className="ts-feedplay__head">
         <span className="ts-feedplay__slot" data-testid="feedplay-close">
-          <IconButton icon="close" label={text("scenePlayerClose")} variant="onMediaSoft" tooltipPlacement="below" onPress={nav.onClose} />
+          <IconButton icon="close" label={text("scenePlayerClose")} variant="onMediaSoft" onPress={nav.onClose} />
         </span>
         <div className="ts-feedplay__titles">
           <h1 className="ts-feedplay__title" data-testid="feedplay-title">{title}</h1>
           {sub !== "" ? <div className="ts-feedplay__sub" data-testid="feedplay-sub"><StudioSubLine sub={sub} studio={props.studio} /></div> : null}
         </div>
       </div>
-      <div className="ts-feedplay__rail" data-testid="feedplay-rail" ref={railRef}>
+      <div className="ts-feedplay__rail" data-testid="feedplay-rail">
         {/* On the opened video there is nothing before it: the button is not shown (no dead arrow), its place is kept so the like and Next do not move when it appears (F5). */}
         <span className={"ts-feedplay__slot" + (nav.hasPrevious ? "" : " is-away")} data-testid="feedplay-previous" aria-hidden={nav.hasPrevious ? undefined : true}>
-          <IconButton icon="expand-less" label={text("playerPrevious")} variant="onMediaSoft" tooltipPlacement={railTip} disabled={!nav.hasPrevious} onPress={nav.onPrevious} />
+          <IconButton icon="expand-less" label={text("playerPrevious")} variant="onMediaSoft" disabled={!nav.hasPrevious} onPress={nav.onPrevious} />
         </span>
         <span className={"ts-feedplay__slot" + (nav.waitingNext === true ? " is-busy" : "")} data-testid="feedplay-next">
-          <IconButton icon="expand-more" label={text("playerNext")} variant="onMediaSoft" tooltipPlacement={railTip} disabled={!nav.hasNext && nav.waitingNext !== true} onPress={nav.onNext} />
+          <IconButton icon="expand-more" label={text("playerNext")} variant="onMediaSoft" disabled={!nav.hasNext && nav.waitingNext !== true} onPress={nav.onNext} />
           {nav.waitingNext === true ? <BufferingIndicator shown inline /> : null}
         </span>
       </div>

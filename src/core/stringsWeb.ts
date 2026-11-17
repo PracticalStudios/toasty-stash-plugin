@@ -55,8 +55,7 @@ export const WEB_MESSAGES = {
   // Replaces the app's connectionServerTooOld on the web ("the server" is the phone app's view).
   "webNoticeStashTooOld": "Stash {found} is too old. Update Stash to {minimum} or newer.",
 
-  // --- Sound hint (C-W04) and Refresh button (C-W11; the name is the app's browseMenuRefresh) ---
-  "webSoundHint": "Click to play with sound",
+  // --- The watch and Reels sound and volume words ---
   // The watch page's volume slider (the app has no volume slider; desktop form of G-WATCH-010).
   "webWatchVolume": "Volume",
   // The watch player's row: the theater button (design 2.11: "Theater (T)"; the key suffix is the pointer group's).
@@ -71,34 +70,17 @@ export const WEB_MESSAGES = {
   // The gear window's Quality list (the sources Stash's server offers; the row's title is the app's playerSettingsQuality, the labels are the server's own and never translated).
   "webQualityFailed": "Failed",
   "webQualityNotYet": "Not available yet",
-  // The theater button while theater is on (design 5: the glyph and the tooltip flip).
+  // The theater button while theater is on (design 5: the glyph flips).
   "webWatchDefaultView": "Default view",
-  "webRefreshing": "Refreshing…",
 
   // --- Reels (C-W12, C-W13, C-W15, desktop hint of C-R11 to C-R13). Previous and Next are the app's playerPrevious and playerNext. ---
   "webRailLabel": "Reel controls",
-  // The Sort by button's name and tooltip for a sort that has no direction (Random, For you): "Sort by: Random" (the app says "Sort by: Random, Random").
+  // The Sort by button's name for a sort that has no direction (Random, For you): "Sort by: Random" (the app says "Sort by: Random, Random").
   "webSortA11yNoOrder": "Sort by: {sort}",
   "webRailFill": "Fill the screen",
   "webRailFit": "Fit to screen",
-  "webReelsVideoHint": "Click to pause or play. Double-click the middle to like, the sides to skip back or forward. Hold the mouse button down for 2× speed.",
   "webScrollLeft": "Scroll left",
   "webScrollRight": "Scroll right",
-
-  // --- Keys in tooltips (C-W02) ---
-  "webTooltipKey": "{action} ({key})",
-  "webKeyArrowDown": "Arrow Down",
-  "webKeyArrowUp": "Arrow Up",
-  "webKeyArrowLeft": "Arrow Left",
-  "webKeyArrowRight": "Arrow Right",
-  "webKeySpace": "Space",
-  "webKeyShiftPeriod": "Shift + Period",
-  "webKeyI": "I",
-  "webKeyEscape": "Esc",
-  "webKeyF": "F",
-  "webKeyM": "M",
-  "webKeyL": "L",
-  "webKeySlash": "/",
 
   // --- The image viewer's Previous and Next edge buttons (IV-07; the prototype's labels; the app swipes, it has no such buttons). ---
   "webViewerPrevious": "Previous image",
@@ -108,10 +90,8 @@ export const WEB_MESSAGES = {
   // Scenes ... Tags) take their labels from Stash's own language strings at run time: no key of ours copies them
   // (message ids in ref/STRINGS-WEB.md). ---
   // The menu button (scope item 17: the side list is open or minimized; minimized leaves nothing on the page). Its name is
-  // "Menu"; the tooltip names the action: open while minimized, close while open (also the backdrop of the narrow form).
+  // "Menu" in both states (also the backdrop of the narrow form).
   "webNavMenuButton": "Menu",
-  "webNavMenuOpen": "Open menu",
-  "webNavCloseMenu": "Close menu",
   // Home, Reels and Feed in the side list: the app's own names (its keys navHome, navReels, navFeed), repeated here
   // because the navigation loads on every Stash page and must not pull in the app's whole strings table.
   "webNavHome": "Home",
@@ -127,10 +107,8 @@ export const WEB_MESSAGES = {
   // --- Search: the field in the top strip, the results page, the row of links to Stash's list pages (the kind is Stash's
   // own label for it). The field's hint is the app's searchHintLibrary. ---
   "webSearchSeeAllInStash": "Search {kind} in Stash",
-  "webSearchEmpty": "Type in the search field at the top to find videos in your library.",
   "webSearchNoResults": "No videos match “{query}”. Try different words.",
-  "webSearchKeyHint": "Press / to search",
-  "webSearchLibrary": "Search your library",
+  "webSearchLibrary": "Search",
 
   // --- Texts for plugin/toasty-stash.yml: the two switches (C-W07) and the name and description of every plugin task, as
   // Stash shows them on Settings > Tasks and in Settings > Plugins. The .yml cannot call tw(): the skeleton's author
@@ -155,10 +133,6 @@ export const WEB_MESSAGES = {
   "webPluginTaskDeleteDesc": "Deletes all Toasty Stash data (likes, hidden cards, Never show lists, what For you learned, Feed and Reels settings and everything else it saved) and can't be undone. Your Stash library and Toasty Stash's settings in Stash's Settings > Plugins stay. If Toasty Stash is changing its library copy at that moment, nothing is deleted; click this task again in a few minutes. Stash's Settings > Logs page says which happened.",
 
   // --- Desktop wordings that replace app texts about touch (see the replacement table) ---
-  "webSceneCardPlayHint": "Plays the video. Click the title to open its page.",
-  "webGalleryCardOpenHint": "Opens its images. Click the title to open its page.",
-  "webImageCardOpenHint": "Opens the image. Click the title to open its page.",
-  "webTheaterOpenHint": "Opens the theater. Click the title to open its page.",
   "webReelsFilterChipA11y": "{kind}: {name}. Click to edit.",
 
   // --- The first-load line (Home, Feed, Reels): the library copy is being built. Counts are grouped. Two texts by build
@@ -191,8 +165,6 @@ export const WEB_MESSAGES = {
   "webBuildCountGalleries": "{totalCount, plural, =1{{done} of 1 gallery.} other{{done} of {total} galleries.}}",
   "webBuildSoFarVideos": "{doneCount, plural, =1{1 video so far.} other{{done} videos so far.}}",
   "webBuildSoFarGalleries": "{doneCount, plural, =1{1 gallery so far.} other{{done} galleries so far.}}",
-  "webBuildKeepBrowsing": "You can keep browsing.",
-  "webBuildReadySentence": "Refresh to personalize For you.",
   "webBuildLogsHint": "Stash's Settings > Logs page may say why.",
   "webBuildShortQueued": "Waiting",
   "webBuildShortBuilding": "Building",
@@ -201,10 +173,6 @@ export const WEB_MESSAGES = {
   "webBuildShortStopped": "Build stopped",
   "webBuildTryAgain": "Try again",
   "webBuildTryAgainNamed": "{lead}. Try again",
-  "webBuildTipQueued": "The build is in Stash's job list and starts when the jobs before it finish. You can keep browsing. Until the build finishes, For you is not fully personalized.",
-  "webBuildTipBuilding": "Toasty Stash reads your library once so For you can rank it. You can keep browsing. Until it finishes, For you is not fully personalized.",
-  "webBuildTipReady": "For you uses your whole library from the next refresh.",
-  "webBuildTipFailedTail": "Stash's Settings > Logs page may say why. Try again starts the build as a Stash task.",
 
   // --- The Feed's toolbar, states and info sheet: texts the app has no key for (it types them or leaves the control unnamed) ---
   "webFeedFilterWithCount": "{filtersCount, plural, =1{Filter feed, 1 filter applied} other{Filter feed, {filters} filters applied}}",
@@ -355,7 +323,6 @@ export const WEB_MESSAGES = {
   "webGallerySortZa": "Z–A", // gallerySortZa
   "webGalleryOpenPostsIn": "Gallery posts open in", // settingsFeedGalleryOpenLabel
   // Plugin-only words (no app key): the gallery's Refresh button, its link to Stash, and the close button.
-  "webGalleryRefresh": "Refresh",
   "webGalleryOpenInStash": "Open in Stash",
   "webGalleryClose": "Close",
 } as const;
@@ -371,7 +338,6 @@ export type WebLogPartKey = Extract<WebStringKey, `webLogPart${string}`>;
 export interface WebStringParams {
   "webSortA11yNoOrder": { "sort": string };
   "webNoticeStashTooOld": { "found": string; "minimum": string };
-  "webTooltipKey": { "action": string; "key": string };
   "webWatchFlashVolume": { "percent": string };
   "webWatchFlashSpeed": { "rate": string };
   "webPageTitle": { "screen": string };

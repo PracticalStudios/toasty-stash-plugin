@@ -12,7 +12,6 @@
 // Failures: nothing is caught here; the mount's SafeBoundary catches a throw and gives Stash's own bar back.
 import * as React from "react";
 import { Pressable, classes } from "../ui/Pressable";
-import { Tooltip } from "../ui/Tooltip";
 import { resolveText, webText } from "../ui/text";
 import type { Text } from "../ui/props";
 import type { RouteName, StashNavItem, TopStripProps } from "./api";
@@ -70,22 +69,16 @@ export type TopStripViewProps = TopStripProps & TopStripExtras;
 
 /** The field's static form (the gallery's strip, which has no router): disabled, as drawn by the prototype. The connected strip
  *  draws the live field (SearchField.tsx, SR-02). */
-export function StaticSearchField(props: { readonly placeholder: string; readonly hint: string }): React.ReactElement {
+export function StaticSearchField(props: { readonly placeholder: string }): React.ReactElement {
   return (
     <label className="ts-search__field" data-component="C-SE01">
       <input className="ts-search__input" data-component="C-SE18" type="search" disabled placeholder={props.placeholder} aria-label={props.placeholder} autoComplete="off" />
-      <span className="ts-search__key" aria-hidden="true" title={props.hint}>/</span>
     </label>
   );
 }
 
 function iconSpan(name: string): React.ReactElement {
   return <span className={"ts-icon ts-icon--" + name} aria-hidden="true" />;
-}
-
-/** A tooltip bubble whose words are a string Stash gave (the kit's Tooltip takes only a Text of ours). */
-function Bubble(props: { readonly text: string; readonly placement: "below-start" | "below-end" }): React.ReactElement {
-  return <span className={"ts-tooltip ts-tooltip--" + props.placement} role="tooltip" data-component="C-W02">{props.text}</span>;
 }
 
 /** Decides the form by room. Returns the strip's ref; `narrow` and `searching` are state. */
@@ -127,16 +120,29 @@ export function useStripFit(onForm?: (f: TopStripProps["form"]) => void, initial
     const probe = parseFloat(getComputedStyle(el, "::after").width); // the sheet's 12.5rem in px; NaN or 0 when the sheet is not applied
     if (probe > 0 && probe < Infinity) lastR.current = probe;
     const R = was.withRoom ? lastR.current : 0;
+    const floor = R > 0 ? Math.min(R, parseFloat(getComputedStyle(el, "::before").width) || 0) : 0; // the least the indicator's words need (the sheet's 7.5rem)
     if (was.wantRoom && !was.withRoom && lastR.current > 0) setProbed(true); // the room begins, once; the next fit measures it
-    const base = end.scrollWidth + 2 * gap + FIELD_MIN_EM * em + pad;
+    // CONTENT widths, never the grid's columns: the side columns are stretched (1fr) whenever the middle column is at its 640 px cap, and a stretched column
+    // is as wide as the window leaves it, rounded to whole pixels. With the columns at max-content the two groups are exactly as wide as what is in them
+    // (the slot adds 0 px), whatever the window is, so the answer cannot flip with the width's rounding.
+    el.style.gridTemplateColumns = "max-content minmax(0, 1fr) max-content";
+    const sw = start.getBoundingClientRect().width;
+    const ew = end.getBoundingClientRect().width;
+    const base = ew + 2 * gap + FIELD_MIN_EM * em + pad;
     const room = (w: number): number => el.clientWidth - w - base;
-    const isNarrow = room(start.scrollWidth) < 0;
-    const isCompact = !isNarrow && R > 0 && room(start.scrollWidth) < R;
-    if (isCompact) {
-      el.classList.add("is-compact");
-      el.style.setProperty("--ts-room", Math.min(R, room(start.scrollWidth)) + "px");
+    const isNarrowWide = room(sw) < 0;
+    let isNarrow = isNarrowWide;
+    let isCompact = false;
+    let roomNow = 0;
+    if (!isNarrowWide && R > 0 && room(sw) < R) {
+      el.classList.add("is-compact"); // the logo's word goes; what is left is the room
+      roomNow = room(start.getBoundingClientRect().width);
       el.classList.remove("is-compact");
+      if (roomNow < floor) isNarrow = true; // never less room than the shortest words need: the narrow form puts them in the middle
+      else isCompact = true;
     }
+    el.style.removeProperty("grid-template-columns");
+    if (isCompact) el.style.setProperty("--ts-room", Math.min(R, roomNow) + "px");
     el.classList.toggle("has-build-room", was.withRoom);
     el.classList.toggle("is-narrow", was.narrow);
     el.classList.toggle("is-compact", was.compact);
@@ -149,26 +155,38 @@ export function useStripFit(onForm?: (f: TopStripProps["form"]) => void, initial
       if (isNarrow && !was.searching && focusInField) setSearchingState(true); // U3: the field had the focus: the narrow form opens it, focus and text kept
     }
   }, []);
+  // The fit reads what is IN the two groups, so it also watches their children (the logo's mark arriving, a plugin's button, the New button), not only the
+  // groups' boxes: a group's box does not move when its column is stretched. Observing an element twice does nothing.
+  const watcher = React.useRef<ResizeObserver | null>(null);
+  const watch = React.useCallback(() => {
+    const el = ref.current, ro = watcher.current;
+    if (!el || !ro) return;
+    ro.observe(el);
+    el.querySelectorAll(".ts-strip__start, .ts-strip__end").forEach((g) => {
+      ro.observe(g);
+      Array.from(g.children).forEach((c) => { if (!c.classList.contains("ts-strip__status")) ro.observe(c); });
+    });
+  }, []);
   React.useLayoutEffect(() => {
     fit();
+    watch();
   });
   React.useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const targets = [el, el.querySelector(".ts-strip__start"), el.querySelector(".ts-strip__end")].filter((x): x is Element => !!x);
-    let ro: ResizeObserver | null = null;
     if (typeof ResizeObserver !== "undefined") {
-      ro = new ResizeObserver(fit);
-      targets.forEach((t) => ro?.observe(t));
+      watcher.current = new ResizeObserver(fit);
+      watch();
     }
     window.addEventListener("resize", fit);
     const fonts = (document as Document & { fonts?: { ready?: Promise<unknown> } }).fonts;
     void fonts?.ready?.then(fit);
     return () => {
-      ro?.disconnect();
+      watcher.current?.disconnect();
+      watcher.current = null;
       window.removeEventListener("resize", fit);
     };
-  }, [fit]);
+  }, [fit, watch]);
   React.useEffect(() => {
     onForm?.(narrow ? "narrow" : "full");
   }, [narrow]);
@@ -253,24 +271,21 @@ export function TopStrip(props: TopStripViewProps): React.ReactElement {
   return (
     <header ref={ref} className={classes("ts-root", "ts-strip", narrow ? "is-narrow" : "", compact ? "is-compact" : "", hasRoom ? "has-build-room" : "", folded && !narrow ? "is-folded" : "", open ? "is-searching" : "")} data-component="C-N06" data-toasty-strip="">
       <div className="ts-strip__start">
-        <Tooltip text={menu.expanded ? webText("webNavCloseMenu") : webText("webNavMenuOpen")} placement="belowStart">
-          <Pressable className="ts-icon-btn" onPress={onMenu} ariaLabel={menuName} attrs={{ "aria-expanded": String(menu.expanded), "aria-controls": menu.controls }}>
-            {iconSpan("menu")}
-          </Pressable>
-        </Tooltip>
+        <Pressable className="ts-icon-btn" onPress={onMenu} ariaLabel={menuName} attrs={{ "aria-expanded": String(menu.expanded), "aria-controls": menu.controls }}>
+          {iconSpan("menu")}
+        </Pressable>
         <Logo href={home.href} onPress={() => (home.current ? home.onReselect() : navigate(home.href))} label={labels.home} />
       </div>
       <div className="ts-strip__middle">
         {narrow ? slot : null}
-        <button ref={findRef} className="ts-icon-btn ts-tooltip-host ts-strip__find" type="button" aria-label={labels.search} aria-expanded={open} onClick={() => { const a = document.activeElement; before.current = a === findRef.current ? null : a; setSearching(true); }}>
+        <button ref={findRef} className="ts-icon-btn ts-strip__find" type="button" aria-label={labels.search} aria-expanded={open} onClick={() => { const a = document.activeElement; before.current = a === findRef.current ? null : a; setSearching(true); }}>
           {iconSpan("search")}
-          <Bubble text={labels.search} placement="below-end" />
         </button>
-        <div className="ts-search" role="search" data-search="" onBlur={folded ? (e) => { if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) { byBlur.current = true; setSearching(false); } } : undefined}>
+        <div className={"ts-search" + (open && folded && !narrow ? " is-unfold" : "")} role="search" data-search="" onBlur={folded ? (e) => { if (open && !e.currentTarget.contains(e.relatedTarget as Node | null)) { byBlur.current = true; setSearching(false); } } : undefined}>
           <button className="ts-icon-btn ts-search__back" type="button" aria-label={labels.closeSearch} onClick={() => setSearching(false)}>
             {iconSpan("arrow-back")}
           </button>
-          {search({ overlay: open, onLeave: () => setSearching(false) }) ?? <StaticSearchField placeholder={labels.placeholder} hint={resolveText(webText("webSearchKeyHint"))} />}
+          {search({ overlay: open, onLeave: () => setSearching(false) }) ?? <StaticSearchField placeholder={labels.placeholder} />}
         </div>
       </div>
       <div className="ts-strip__end">
@@ -373,10 +388,9 @@ export function TopStripConnected(props: TopStripConnectedProps): React.ReactEle
     clearText: intl.formatMessage({ id: "actions.clear" }),
   };
   const onSearchPage = props.route?.name === "search" || /(^|\/)plugins\/toasty\/search\/?$/.test(props.pathname);
-  const hint = resolveText(webText("webSearchKeyHint"));
   // SR-02: the live field (a caller's own `search` still wins).
   const liveSearch: TopStripProps["search"] = (mode) => (
-    <SearchField placeholder={labels.placeholder} hint={hint} clearLabel={labels.clearText ?? labels.placeholder} overlay={mode.overlay} onLeave={mode.onLeave}
+    <SearchField placeholder={labels.placeholder} clearLabel={labels.clearText ?? labels.placeholder} overlay={mode.overlay} onLeave={mode.onLeave}
       navigate={navigate} replace={replaceTo} onSearchPage={onSearchPage} search={location.search} locationKey={location.key ?? ""}
       stashPage={props.stashPage === true} path={props.pathname} />
   );

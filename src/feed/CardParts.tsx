@@ -7,7 +7,6 @@ import { Avatar } from "../ui/Performer";
 import { Pressable, classes } from "../ui/Pressable";
 import { LikeButton } from "../ui/LikeButton";
 import { IconButton } from "../ui/IconButton";
-import { Tooltip } from "../ui/Tooltip";
 import { text, resolveText } from "../ui/text";
 import type { CardHeaderProps, MehButtonProps, PinnedState } from "../ui/props";
 
@@ -96,12 +95,10 @@ export function NotForMeButton(props: MehButtonProps & { readonly forcePop?: boo
   const label = on ? text("feedUndoMeh") : text("feedMeh");
   const cls = classes("ts-icon-btn ts-meh", (turnedOn && on) || forcePop === true ? "is-popping" : "", pinClassOf(pin));
   return (
-    <Tooltip text={label}>
       <Pressable className={cls} componentId="C-F26" ariaLabel={label} ariaPressed={on} onPress={onPress}>
         <span className="ts-icon ts-icon--face-neutral ts-meh__off" aria-hidden="true" />
         <span className="ts-icon ts-icon--face-dissatisfied ts-meh__on" aria-hidden="true" />
       </Pressable>
-    </Tooltip>
   );
 }
 

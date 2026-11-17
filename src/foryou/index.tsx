@@ -167,25 +167,32 @@ function openerElement(o: Opener, ids: ReadonlyArray<string>): HTMLElement | nul
 }
 
 /** After a page has arrived: gives focus to `pick()` (its h1, or the control that opened the sub-page) unless the user is already inside
- *  the page; tries on every frame for about two seconds (the controls load first). Returns the cleanup. */
+ *  the page, has focused anything else, or has pressed or typed anywhere; tries on every frame for about two seconds (the controls load first). Returns the cleanup. */
 function focusOnArrival(pick: () => HTMLElement | null, fallbackToH1: boolean): () => void {
   let frame = 0;
   let n = 0;
+  let touched = false; // the user pressed or typed somewhere: the page never takes focus after that
+  const onUser = (): void => { touched = true; };
+  document.addEventListener("pointerdown", onUser, true);
+  document.addEventListener("keydown", onUser, true);
+  const stop = (): void => { document.removeEventListener("pointerdown", onUser, true); document.removeEventListener("keydown", onUser, true); };
   const step = (): void => {
     const frameEl = document.querySelector(".ts-foryou");
     const a = document.activeElement;
-    if (frameEl !== null && a instanceof HTMLElement && a !== document.body && frameEl.contains(a)) return; // the user is already in the page
+    // the user is already in the page, or has put the focus somewhere else (the top bar's search field): never take it
+    if (touched || (a instanceof HTMLElement && a !== document.body && a !== document.documentElement)) { stop(); return; }
     let el = pick();
     if (el === null && (fallbackToH1 || n >= 30)) el = frameEl !== null ? frameEl.querySelector<HTMLElement>("h1") : null;
     if (el !== null) {
       if (!el.hasAttribute("tabindex") && el.tagName === "H1") el.setAttribute("tabindex", "-1");
       el.focus({ preventScroll: true });
-      if (document.activeElement === el) return;
+      if (document.activeElement === el) { stop(); return; }
     }
     if (++n < 120) frame = window.requestAnimationFrame(step);
+    else stop();
   };
   frame = window.requestAnimationFrame(step);
-  return () => window.cancelAnimationFrame(frame);
+  return () => { window.cancelAnimationFrame(frame); stop(); };
 }
 
 // ---- no backend ------------------------------------------------------------------------------------------------------------------
@@ -238,7 +245,7 @@ function ControlsHeader(props: { readonly onBack: () => void }): React.ReactElem
   return (
     <div className="ts-fy-frame ts-foryou__bar">
       <header className="ts-fy-head">
-        <IconButton icon="arrow-back" label={text("reelsFilterBack")} tooltipPlacement="belowStart" onPress={props.onBack} />
+        <IconButton icon="arrow-back" label={text("reelsFilterBack")} onPress={props.onBack} />
         <h1 className="ts-fy-head__title">{r(text("forYouSettingsTitle"))}</h1>
       </header>
     </div>
@@ -304,7 +311,7 @@ export default function ForYou(): React.ReactElement {
     return () => document.removeEventListener("keydown", onKey);
   }, [kind, leave]);
 
-  const closeButton = <IconButton icon="close" label={text("reelsClose")} tooltipPlacement="belowEnd" onPress={kind === "controls" ? leaveControls : leave} />;
+  const closeButton = <IconButton icon="close" label={text("reelsClose")} onPress={kind === "controls" ? leaveControls : leave} />;
   const downTitle = r(text(kind === "never" ? "forYouNeverShow" : kind === "editor" ? "forYouEditStyleTitle" : "forYouSettingsTitle"));
   const body = down ? (
     <>
@@ -365,7 +372,7 @@ function NeverPage(props: { readonly s: ScreenServices; readonly overlays: Overl
     <>
       <TitleBar title={r(text("forYouNeverShow"))}>
         <NeverShowAddButton onPress={() => setSearching(true)} />
-        <IconButton icon="close" label={text("reelsClose")} tooltipPlacement="belowEnd" onPress={props.onClose} />
+        <IconButton icon="close" label={text("reelsClose")} onPress={props.onClose} />
       </TitleBar>
       <NeverShowPage feedback={s.feedback} toasts={s.toasts} form="page" />
       <NeverShowSearch open={searching} search={search} feedback={s.feedback} toasts={s.toasts} overlays={overlays} onDismiss={() => setSearching(false)} />

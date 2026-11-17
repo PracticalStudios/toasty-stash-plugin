@@ -9,8 +9,6 @@
 .ts-search__input::-webkit-search-cancel-button { display: none; }
 .ts-search__clear { flex: none; width: var(--ts-button-h-sm); height: var(--ts-button-h-sm); border-radius: 50%; visibility: hidden; }
 .ts-search.is-typed .ts-search__clear { visibility: visible; }
-.ts-search__key { flex: none; margin-inline-end: var(--ts-space-3); padding: 1px var(--ts-space-2); border: 1px solid var(--ts-outline); border-radius: var(--ts-radius-sm); color: var(--ts-text-tertiary); font: var(--ts-label-md); }
-.ts-search.is-typed .ts-search__key, .ts-search.is-focused .ts-search__key, .ts-search__field:focus-within .ts-search__key { display: none; }
 @media (hover: hover) { .ts-search__field:hover { background-color: var(--ts-fill-strong); } }
 .ts-search__field.is-hover { background-color: var(--ts-fill-strong); }
 /* focus: the keyboard needs a visible mark on a desktop page (the app's pill has none); the fill stays */

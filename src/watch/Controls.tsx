@@ -13,7 +13,7 @@
 // Pointer rules (clicks.ts): a click on the video plays / pauses AT ONCE with the flash (Reels' ReelsFlash, reused as it is); a double click
 // undoes that, cancels the flash and toggles full screen (`toggleFullscreen`; `onRequestFullscreen` is an override a page may pass); a press held
 // 0.5 s is 2x while held (the release is not a click); the wheel is the browser's (the page scrolls); the right click is the browser's.
-// One tooltip for the whole row (RowTip.tsx) says each button's wording and key; the text flash (TextFlash.tsx) says volume, mute, captions and
+// The row has no hover bubbles (owner 2026-11-16); the text flash (TextFlash.tsx) says volume, mute, captions and
 // autoplay. The gear is disabled until its window is built (P7). Keys: keys.ts (the pure map), run here. A HELD key acts once (the app's
 // player_screen_keys.dart:47) except the seek keys (one request per HOLD_SEEK_MS) and the volume arrows. FULL SCREEN (P6): the stage goes full screen;
 // this layer then shows the top bar, the bigger row (watch-controls.css `:fullscreen`), hides at once (D179), takes the wheel as volume, draws the toasts.
@@ -21,7 +21,7 @@ import * as React from "react";
 import type { SoundState, SoundStateView } from "../player/api";
 import { Pressable } from "../ui/Pressable";
 import { SoundControl } from "../ui/SoundControl";
-import { heardLevel, skipToggleAfterUnlock } from "../ui/soundLevel";
+import { skipToggleAfterUnlock } from "../ui/soundLevel";
 import { resolveText, text, webText } from "../ui/text";
 import type { Text } from "../ui/props";
 import { ReelsFlash } from "../reels/Flash";
@@ -36,8 +36,6 @@ import { useWatchControlsVisibility } from "./controlsVisibility";
 import { WATCH_CLICK_FRESH, WATCH_HOLD_MS, WATCH_HOLD_RATE, watchClickPlan, watchHoldMoved } from "./clicks";
 import type { WatchClickMemory } from "./clicks";
 import { WatchTextFlash, useWatchTextFlash } from "./TextFlash";
-import { WatchRowTip } from "./RowTip";
-import type { WatchRowTipContent } from "./RowTip";
 import { WatchSeekBar } from "./SeekBar";
 import { watchChapterNameAt, watchChapters } from "./chapters";
 import { WatchLayoutContext } from "./Shell";
@@ -110,8 +108,6 @@ export interface WatchUpNextControl {
   readonly onPrevious: () => void;
   /** A skip forward that reaches the end with autoplay on ends the scene now and plays the next one (player_screen_upnext.dart:41-49). */
   readonly onSkipEnds: () => void;
-  /** The first Up next scene's picture and title, for Next's tooltip card (design 2.12). Absent: Next has the plain tooltip. */
-  readonly nextCard?: { readonly title: string; readonly pictureUrl: string | null };
 }
 
 /** The autoplay switch (player_stage_autoplay.dart): a 36 x 20 track with a 16 px play / pause thumb; a tap flips it at once. Its hint
@@ -125,7 +121,7 @@ function AutoplaySwitch(props: { readonly on: boolean; readonly onToggle: () => 
   );
 }
 
-/** A row button. Its tooltip is the row's one tooltip (RowTip.tsx), chosen by the button's test id: no kit tooltip inside it. */
+/** A row button (no hover bubble; its label is its accessible name). */
 function Btn(props: { readonly icon: string; readonly label: Text; readonly circle?: "transport" | "play";
   readonly disabled?: boolean; readonly toggled?: boolean; readonly expanded?: boolean; readonly testId: string; readonly onPress?: () => void }): React.ReactElement {
   // W2-10: a swapped glyph (play / pause, captions on / off, full screen / exit) fades and scales in over durMicro, as the app's AnimatedSwitcher.
@@ -181,7 +177,6 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   const [hasPlayed, setHasPlayed] = React.useState(false);
   const { flash: textFlash, flashText } = useWatchTextFlash();
   const [fast, setFast] = React.useState(false);              // the 2x hold is running (the badge shows)
-  const [tip, setTip] = React.useState<{ readonly id: string; readonly el: HTMLElement } | null>(null);
   const quiet = React.useRef(false);                          // true while a KEY acts: keys do not show the controls (design 2.8)
   const intentRef = React.useRef<{ readonly willPlay: boolean; readonly at: number } | null>(null);
   const clickMem = React.useRef<WatchClickMemory>(WATCH_CLICK_FRESH);
@@ -808,71 +803,6 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     return files.length > 0 ? files : [{ language: props.captionLanguage ?? "", type: "" }];
   };
 
-  // ---- the row's one tooltip (design 2.11, 2.12): the wording, then the key; Next's is a card. The pointer or keyboard focus on a row button
-  // picks it (by the button's test id); it hides on a press, when the pointer leaves, and when the controls hide. ----
-  const heard = heardLevel({ muted: soundView.muted, volume: soundView.volume }, soundView.unlocked && !soundView.blocked);
-  const tipOf = (id: string): WatchRowTipContent | null => {
-    const withKey = (label: Text, key: string | null): string => resolveText(key === null ? label : webText("webTooltipKey", { action: resolveText(label), key }));
-    switch (id) {
-      case "watch-previous": return { label: withKey(text("playerPrevious"), "Shift+P") };
-      case "watch-play": return { label: withKey(ended ? text("playerPlayAgain") : running ? text("playerPause") : text("playerPlay"), "K") };
-      case "watch-next": {
-        const label = withKey(text("playerNext"), "Shift+N");
-        return upNext !== undefined && upNext.hasNext && upNext.nextCard !== undefined ? { label, card: upNext.nextCard } : { label };
-      }
-      case "watch-mute": return { label: withKey(heard === 0 ? text("reelsUnmute") : text("reelsMute"), "M") };
-      case "watch-time": return { label: withKey(text("playerTimeToggleHint"), null) };
-      case "watch-autoplay": return { label: withKey(text(upNext !== undefined && upNext.autoplay ? "playerAutoplayOn" : "playerAutoplayOff"), null) };
-      case "watch-captions": return { label: withKey(text("playerCaptions"), "C") };
-      case "watch-settings": return { label: withKey(text("playerSettings"), null) };
-      case "watch-upnext": return { label: withKey(text("playerUpNext"), "N") };
-      case "watch-theater": return { label: withKey(props.theater !== undefined && props.theater.on ? webText("webWatchDefaultView") : webText("webWatchTheater"), "T") };
-      case "watch-fullscreen": return { label: withKey(isFull ? text("playerExitFullscreen") : text("playerFullscreen"), "F") };
-      default: return null;
-    }
-  };
-  React.useEffect(() => {
-    const row = rowRef.current;
-    if (row === null) return undefined;
-    const idOf = (t: EventTarget | null): { readonly id: string; readonly el: HTMLElement } | null => {
-      if (!(t instanceof Element)) return null;
-      const el = t.closest<HTMLElement>("[data-testid]");
-      if (el === null || !row.contains(el) || el === row) return null;
-      const id = el.getAttribute("data-testid") ?? "";
-      return /^watch-(previous|play|next|mute|time|autoplay|captions|settings|upnext|theater|fullscreen)$/.test(id) ? { id, el } : null;
-    };
-    const onOver = (e: Event): void => { const x = idOf(e.target); if (x !== null) setTip((p) => (p !== null && p.el === x.el ? p : x)); };
-    const onOut = (e: PointerEvent): void => {
-      const x = idOf(e.target);
-      if (x === null) return;
-      const to = e.relatedTarget instanceof Node ? e.relatedTarget : null;
-      if (to !== null && x.el.contains(to)) return;
-      setTip((p) => (p !== null && p.el === x.el ? null : p));
-    };
-    const onFocusIn = (e: FocusEvent): void => {
-      const x = idOf(e.target);
-      let visible = false;
-      try { visible = x !== null && x.el.matches(":focus-visible"); } catch { /* no :focus-visible */ }
-      if (x !== null && visible) setTip(x);
-    };
-    const onFocusOut = (): void => setTip(null);
-    const onDown = (): void => setTip(null);
-    row.addEventListener("pointerover", onOver);
-    row.addEventListener("pointerout", onOut);
-    row.addEventListener("pointerdown", onDown);
-    row.addEventListener("focusin", onFocusIn);
-    row.addEventListener("focusout", onFocusOut);
-    return () => {
-      row.removeEventListener("pointerover", onOver);
-      row.removeEventListener("pointerout", onOut);
-      row.removeEventListener("pointerdown", onDown);
-      row.removeEventListener("focusin", onFocusIn);
-      row.removeEventListener("focusout", onFocusOut);
-    };
-  }, []);
-  // the label goes with the controls (hidden, or a drag started); a button that left the row (a fold) takes it too
-  const tipLive = tip !== null && shown && scrubSec === null && tip.el.isConnected && !gearOpen;
-
   return (
     <div ref={rootRef} className={"ts-watch-controls-slot ts-wc" + (shown ? " is-shown" : " is-hidden") + (scrubSec !== null ? " is-scrubbing" : "")
       + (!shown ? " is-idle" : "") + (instant ? " is-instant" : "") + (isFull ? " is-full" : "")} data-component="C-WATCH-CONTROLS" data-testid="watch-controls" data-shown={shown ? "true" : "false"}
@@ -898,7 +828,6 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
       <div className={"ts-reel-speed" + (fast ? " is-shown" : "")} role="status" data-component="C-R09" data-testid="watch-hold-badge">
         {fast ? resolveText(text("reelsSpeedLabel")) : ""}
       </div>
-      <WatchRowTip anchor={tipLive && tip !== null ? tip.el : null} content={tipLive && tip !== null ? tipOf(tip.id) : null} layer={rootRef.current} />
       <div className="ts-wc__panel">
         <div ref={rowRef} className="ts-wc__row" data-testid="watch-row-controls" data-fold={foldedList === "" ? undefined : foldedList}>
           {/* Previous is always enabled (restart or the scene before); Next only when Up next has a first scene (player_stage_controls.dart:90-127). */}
@@ -909,7 +838,6 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
           {inPager ? null : <Btn icon="w-skip-next" label={text("playerNext")} circle="transport" disabled={upNext === undefined || !upNext.hasNext} testId="watch-next" onPress={goNext} />}
           <div className="ts-wc-volume" data-testid="watch-volume" onMouseEnter={() => setSliderOpen(true)} onMouseLeave={() => setSliderOpen(false)}
             onFocus={() => setSliderOpen(true)} onBlur={() => setSliderOpen(false)}>
-            {soundView.blocked ? <span className="ts-wc-hint" role="status">{resolveText(webText("webSoundHint"))}</span> : null}
             {/* The shared sound control (src/ui/SoundControl.tsx, layout "inline"): the button, three icons, the slider 0..100 % (0 mutes), the wheel. */}
             <SoundControl layout="inline" testIds={{ button: "watch-mute" }} buttonClassName="ts-wc-btn ts-wc-btn--plain"
               pressed={soundView.muted} muted={soundView.muted} level={soundView.volume} audible={soundView.unlocked && !soundView.blocked}

@@ -6,8 +6,8 @@
  *           is kept for the page session, sessionStorage "toasty-side-min").
  *   "rail"  the rail is always there; the menu button opens the full panel as a drawer over the page and the rail.
  *   "none"  no rail; the menu button opens the drawer.
- *   The drawer has a scrim; Back (the history helper, SH5), Escape, the scrim and a choice close it; focus moves in, stays
- *   in, returns to the opener.
+ *   The drawer pushes the page aside (no scrim) and has NO history entry (owner 2026-11-16): it is part of the page like the docked
+ *   panel, so Back goes back a page. Escape, the menu button and a choice close it; focus moves in, stays in, returns to the opener.
  *
  * What SH-04 (the menu button, the top strip) uses, and nothing else of this file:
  *   SIDE_PANEL_ID                 the id of the side panel: the button's aria-controls.
@@ -18,7 +18,7 @@
  * No text here (boot bundle). A failure is not caught: the mount's safety net does that.
  */
 import * as React from "react";
-import type { OverlayHandle, OverlayHistory, SideListState } from "./api";
+import type { OverlayHistory, SideListState } from "./api";
 import { createBrowserHistoryPort, createOverlayHistory } from "../core/history";
 
 export const SIDE_PANEL_ID = "toasty-side";
@@ -139,7 +139,6 @@ export interface SidePanelDeps {
   /** The width form; absent: "wide" when isWide(), else "none" (no rail). */
   readonly form?: () => NavForm;
   readonly storage: Pick<Storage, "getItem" | "setItem"> | null;
-  readonly history: OverlayHistory;
 }
 
 function focusEl(el: HTMLElement | null | undefined): void {
@@ -161,7 +160,6 @@ export function createSidePanel(deps: SidePanelDeps): SidePanel {
   let form = formNow();
   let wide = form === "wide";
   let drawerOpen = false;
-  let handle: OverlayHandle | null = null;
   let opener: HTMLElement | null = null;
   const listeners = new Set<() => void>();
   // Escape is live from the same step that opens the drawer (before it can take focus), not from a later effect.
@@ -175,12 +173,9 @@ export function createSidePanel(deps: SidePanelDeps): SidePanel {
     if (!drawerOpen) return;
     drawerOpen = false;
     offKey();
-    const h = handle;
-    handle = null;
     const back = opener;
     opener = null;
     notify();
-    h?.close(); // our own close: pops the history entry without calling onClose again
     if (opts?.restoreFocus !== false) focusEl(back);
   }
   function openDrawer(from: HTMLElement | null): void {
@@ -194,17 +189,6 @@ export function createSidePanel(deps: SidePanelDeps): SidePanel {
     };
     document.addEventListener("keydown", onEsc, true);
     offKey = () => document.removeEventListener("keydown", onEsc, true);
-    handle = deps.history.push(
-      () => {
-        // Back (or Escape through the history layer) closed it: the entry is already gone.
-        drawerOpen = false;
-        offKey();
-        handle = null;
-        opener = null;
-        notify();
-      },
-      { returnFocus: from },
-    );
     notify();
   }
   const recheck = (): void => {
@@ -283,7 +267,6 @@ export function sidePanel(): SidePanel {
         };
       },
       storage,
-      history: shellOverlayHistory(),
     });
   }
   return shared;

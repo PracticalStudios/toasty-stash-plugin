@@ -13,9 +13,8 @@ import type { PinnedState, ReelsChromeProps, ReelsNoticesProps } from "../ui/pro
 import { SoundControl } from "../ui/SoundControl";
 import { Icon } from "../ui/Icon";
 import { LikeButton } from "../ui/LikeButton";
-import { Tooltip } from "../ui/Tooltip";
 import { Pressable, classes } from "../ui/Pressable";
-import { resolveText, text, webText } from "../ui/text";
+import { resolveText, text } from "../ui/text";
 import { RAIL_INFO_BUTTON_ID } from "./Rail";
 import { reelsSortA11yText } from "./SortWindow";
 
@@ -69,7 +68,6 @@ export function ReelsChrome(props: ReelsChromeFrameProps): React.ReactElement {
             <SoundControl layout="drop" componentId="C-R06" buttonClassName="ts-icon-btn ts-icon-btn--on-media" muted={muted}
               level={level} audible={soundAudible} suppressOpen={soundBlocked} pin={pinOf("mute")} pinOpen={pinOf("mute") === "hover"}
               onToggleMute={() => onToggleMute()} onLevel={(c, phase) => onSetSound?.(c, phase)} onPointerDone={onSoundPointerDone} />
-            {soundBlocked ? <span className="ts-reel-hint" data-component="C-W04">{resolveText(webText("webSoundHint"))}</span> : null}
           </div>
         </div>
         {pager ? (closeSlot ? <div className="ts-reel-top__end">{closeSlot}</div> : null) : (
@@ -102,12 +100,10 @@ export function ReelsChrome(props: ReelsChromeFrameProps): React.ReactElement {
       {phoneActions !== undefined ? (
         <div className={classes("ts-reel-phone-act", "ts-reel-fade", faded && "is-faded")} {...inertAttrs}>
           {/* The kit's icon button cannot carry aria-expanded: same classes and tooltip, drawn here (as Rail.tsx does for the column). */}
-          <Tooltip placement="above" text={text("reelsInfo")}>
             <Pressable className="ts-icon-btn ts-icon-btn--on-media" ariaLabel={text("reelsInfo")} ariaPressed={phoneActions.infoOpen} disabled={phoneActions.disabled}
               attrs={{ id: RAIL_INFO_BUTTON_ID, "aria-haspopup": "dialog" }} onPress={() => phoneActions.onInfo()}>
               <span className="ts-icon ts-icon--info" aria-hidden="true" />
             </Pressable>
-          </Tooltip>
           <LikeButton componentId="C-R17" look="onMedia" liked={phoneActions.liked} onToggle={phoneActions.onLike} />
         </div>
       ) : null}

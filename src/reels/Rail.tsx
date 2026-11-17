@@ -9,7 +9,6 @@ import * as React from "react";
 import type { PinnedState, ReelsRailProps } from "../ui/props";
 import { IconButton } from "../ui/IconButton";
 import { Pressable, classes } from "../ui/Pressable";
-import { Tooltip } from "../ui/Tooltip";
 import { SoundControl } from "../ui/SoundControl";
 import { resolveText, text, webText } from "../ui/text";
 import type { Text } from "../ui/props";
@@ -68,13 +67,11 @@ function ListDisc(props: { readonly item: RailListButton; readonly icon: "sort" 
   const anchor = React.useRef<HTMLSpanElement>(null);
   return (
     <span className="ts-reel-pill-host">
-      <Tooltip placement="start" text={item.label}>
         <Pressable className="ts-icon-btn ts-icon-btn--tonal" ariaLabel={item.label} attrs={{ id, "aria-haspopup": "dialog", "aria-expanded": String(item.open) }}
           onPress={() => { if (anchor.current !== null) item.onOpen(anchor.current); }}>
           <span className={"ts-icon ts-icon--" + icon} aria-hidden="true" />
           {dot ? <span className="ts-reel-rail__dot" aria-hidden="true" /> : null}
         </Pressable>
-      </Tooltip>
       <span ref={anchor} className="ts-reel-winanchor" aria-hidden="true" />
     </span>
   );
@@ -95,13 +92,13 @@ export function Rail(props: RailProps): React.ReactElement {
         </div>
       ) : null}
       <div className="ts-reel-rail__group ts-reel-rail__group--mid">
-        <IconButton componentId="C-W09" icon="expand-less" label={text("playerPrevious")} variant="tonal" tooltipPlacement="start"
+        <IconButton componentId="C-W09" icon="expand-less" label={text("playerPrevious")} variant="tonal"
           disabled={previousDisabled} pin={pinOf("previous")} onPress={() => onPrevious()} />
-        <IconButton componentId="C-W09" icon="expand-more" label={text("playerNext")} variant="tonal" tooltipPlacement="start"
+        <IconButton componentId="C-W09" icon="expand-more" label={text("playerNext")} variant="tonal"
           disabled={nextDisabled} pin={pinOf("next")} onPress={() => onNext()} />
       </div>
       <div className="ts-reel-rail__group ts-reel-rail__group--bot">
-        <IconButton componentId="C-W13" icon="open-full" variant="tonal" tooltipPlacement="start" toggled={fill} disabled={noReel}
+        <IconButton componentId="C-W13" icon="open-full" variant="tonal" toggled={fill} disabled={noReel}
           label={webText("webRailFill")} /* V7: one name in both states (the app's setting is "Fill the screen", on or off); the pressed disc says it is on */
           pin={pinOf("fill")} onPress={() => onFillFit()} />
         {sound !== undefined ? (
@@ -111,28 +108,23 @@ export function Rail(props: RailProps): React.ReactElement {
             <SoundControl layout="column" componentId="C-R06" buttonClassName="ts-icon-btn" muted={sound.muted} level={sound.level} audible={sound.audible}
               suppressOpen={sound.hint} pin={sound.pin} pinOpen={sound.pinOpen} onToggleMute={() => sound.onToggleMute()}
               onLevel={(c, phase) => sound.onLevel(c, phase)} onPointerDone={sound.onPointerDone} />
-            {sound.hint ? <span className="ts-reel-hint" data-component="C-W04">{resolveText(webText("webSoundHint"))}</span> : null}
           </div>
         ) : null}
         {like !== undefined ? (
-          <Tooltip placement="start" text={text("feedLike")}>
             <Pressable className={classes("ts-icon-btn", "ts-icon-btn--tonal", "ts-like", popping && liked && "is-popping")} componentId="C-R17" ariaLabel={text("feedLike")}
               ariaPressed={liked} disabled={noReel} onPress={() => { setPopping(!liked); like.onToggle(!liked); }}>
               <span className="ts-icon ts-icon--heart-outline ts-like__off" aria-hidden="true" />
               <span className="ts-icon ts-icon--heart ts-like__on" aria-hidden="true" />
             </Pressable>
-          </Tooltip>
         ) : null}
         {info !== undefined ? (
           /* The kit's icon button cannot carry aria-expanded or aria-controls: same classes and tooltip, drawn here. */
-          <Tooltip placement="start" text={text("reelsInfo")}>
             <Pressable className="ts-icon-btn ts-icon-btn--tonal" ariaLabel={text("reelsInfo")}
               ariaPressed={info.open} disabled={noReel}
               attrs={{ id: RAIL_INFO_BUTTON_ID, "aria-expanded": String(info.open), "aria-controls": info.controls }}
               onPress={() => info.onToggle()}>
               <span className="ts-icon ts-icon--info" aria-hidden="true" />
             </Pressable>
-          </Tooltip>
         ) : null}
       </div>
     </div>

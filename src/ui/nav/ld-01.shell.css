@@ -1,0 +1,17 @@
+/* LD-01: ONE loading look for the first load, in the app's spinner (ui/states/spinner.dart: a muted ring with an accent arc turning
+   linearly, 800 ms), at the place and size of Stash's own LoadingIndicator (a 42 px ring, 28 px under Stash's 48.75 px top band, centered).
+   1. Stash's own indicator ("Loading plugins", and every page's own) is restyled in place: the same box, our colors.
+   2. From the moment Stash's page is drawn until our shell shows our first screen (body.toasty-shown, set by src/shell/mount.ts), Stash's
+      bar, Stash's page area and our shell are invisible and the same ring stands where Stash's was: the ground, then the ring, then our
+      screen in one cut. Nothing here applies once the plugin is off (body.toasty-theme-off). If the shell never reports in, the page is
+      released by the animation below after 10 s (Stash's own page, as without the plugin). */
+@keyframes ts-ld-turn { to { transform: rotate(360deg); } }
+@keyframes ts-ld-ring { 0%, 1.4% { opacity: 0; } 1.5%, 99.9% { opacity: 1; } 100% { opacity: 0; visibility: hidden; } }
+@keyframes ts-ld-release { to { opacity: 1; pointer-events: auto; } }
+body:not(.toasty-theme-off) .LoadingIndicator .spinner-border { border-color: var(--ts-fill-strong); border-top-color: var(--ts-accent); animation: ts-ld-turn var(--ts-dur-spinner, 800ms) linear infinite; }
+body:not(.toasty-theme-off) .LoadingIndicator-message { color: var(--ts-text-muted); }
+body:not(.toasty-theme-off):not(.toasty-shown):has(#root > nav.navbar) :is(#root > nav.navbar, #root > .main, .toasty-shell) { opacity: 0; pointer-events: none; animation: ts-ld-release 0s linear 10s forwards; }
+@media (prefers-reduced-motion: reduce) { body:not(.toasty-theme-off) .LoadingIndicator .spinner-border { animation: none; } }
+body:not(.toasty-theme-off):not(.toasty-shown):has(#root > nav.navbar):not(:has(#root > .LoadingIndicator))::before { content: ""; position: fixed; z-index: 1; top: 76.75px; left: 50%; width: 42px; height: 42px; margin-left: -21px; box-sizing: border-box;
+  border: 3.5px solid var(--ts-fill-strong); border-top-color: var(--ts-accent); border-radius: 50%; pointer-events: none; animation: ts-ld-turn var(--ts-dur-spinner, 800ms) linear infinite, ts-ld-ring 10s linear both; }
+@media (prefers-reduced-motion: reduce) { body:not(.toasty-theme-off):not(.toasty-shown):has(#root > nav.navbar):not(:has(#root > .LoadingIndicator))::before { animation: ts-ld-ring 10s linear both; } }

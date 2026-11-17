@@ -18,7 +18,7 @@ import { buildProgressOf, firstLoadLineOf } from "../core/firstLoadLine";
 import type { FirstLoadLine } from "../core/firstLoadLine";
 import { tw, webBuildReasonSentence } from "../core/stringsWeb";
 import { Button } from "../ui/Button";
-import { webText } from "../ui/text";
+import { resolveText, text, webText } from "../ui/text";
 import "../ui/registerAppText";
 import { ensureScreensStylesheet, screenServices } from "./screenServices";
 
@@ -54,7 +54,6 @@ export interface BuildTexts {
   /** Line 2: the count, and the sentence (each whole or absent). */
   readonly cnt: string;
   readonly keep: string;
-  readonly tip: string;
   /** What the bar shows: "none" (not drawn), "rail" (no fill), "known" (fill at `fraction`), "unknown" (travelling segment), "full". */
   readonly bar: "none" | "rail" | "known" | "unknown" | "full";
   readonly fraction: number;
@@ -63,16 +62,13 @@ export interface BuildTexts {
 
 /** The words and the bar of one state; null for hidden. `shownFraction` is the largest fraction seen in this build. Pure. */
 export function buildTextsOf(line: FirstLoadLine, status: Parameters<typeof buildProgressOf>[0], shownFraction: number): BuildTexts | null {
-  const keepBrowsing = tw("webBuildKeepBrowsing");
   switch (line.state) {
     case "hidden": return null;
     case "queued":
-      return { kind: "queued", lead: tw("webBuildLeadQueued"), short: tw("webBuildShortQueued"), pct: "", cnt: "", keep: keepBrowsing,
-        tip: tw("webBuildTipQueued"), bar: "rail", fraction: 0, retry: false };
+      return { kind: "queued", lead: tw("webBuildLeadQueued"), short: tw("webBuildShortQueued"), pct: "", cnt: "", keep: "", bar: "rail", fraction: 0, retry: false };
     case "building": {
       const p = buildProgressOf(status);
-      const common = { kind: "building" as const, lead: tw("webBuildLeadBuilding"), short: tw("webBuildShortBuilding"), keep: keepBrowsing,
-        tip: tw("webBuildTipBuilding"), retry: false };
+      const common = { kind: "building" as const, lead: tw("webBuildLeadBuilding"), short: tw("webBuildShortBuilding"), keep: "", retry: false };
       if (p.kind === "known") {
         const fraction = Math.max(shownFraction, p.fraction);
         // the exact integer percent from buildProgressOf; a larger fraction kept from earlier in this build is floored with a margin for float error
@@ -86,19 +82,16 @@ export function buildTextsOf(line: FirstLoadLine, status: Parameters<typeof buil
       return { ...common, pct: "", cnt, bar: "unknown", fraction: 0 };
     }
     case "ready":
-      return { kind: "ready", lead: tw("webBuildLeadReady"), short: tw("webBuildShortReady"), pct: "", cnt: "", keep: tw("webBuildReadySentence"),
-        tip: tw("webBuildTipReady"), bar: "full", fraction: 1, retry: false };
+      return { kind: "ready", lead: tw("webBuildLeadReady"), short: tw("webBuildShortReady"), pct: "", cnt: "", keep: resolveText(text("homeFirstLoadReady")), bar: "full", fraction: 1, retry: false };
     case "notBuilt": {
       const r = line.reason;
       if (r.kind === "stopped") {
-        return { kind: "stopped", lead: tw("webBuildLeadStopped"), short: tw("webBuildShortStopped"), pct: "", cnt: "", keep: "",
-          tip: tw("webBuildTipFailedTail"), bar: "none", fraction: 0, retry: true };
+        return { kind: "stopped", lead: tw("webBuildLeadStopped"), short: tw("webBuildShortStopped"), pct: "", cnt: "", keep: "", bar: "none", fraction: 0, retry: true };
       }
       const reason = r.kind === "failed" ? webBuildReasonSentence(r.code) : null;
-      // Line 2 is the reason, or the Logs hint. The tooltip's tail already holds the Logs hint: said once, so the generic
-      // failure's tooltip is the tail alone and a known reason's is the reason and then the tail.
+      // Line 2 is the reason, or the Logs hint.
       return { kind: "failed", lead: tw("webBuildLeadFailed"), short: tw("webBuildShortFailed"), pct: "", cnt: "",
-        keep: reason ?? tw("webBuildLogsHint"), tip: reason === null ? tw("webBuildTipFailedTail") : reason + " " + tw("webBuildTipFailedTail"),
+        keep: reason ?? tw("webBuildLogsHint"),
         bar: "none", fraction: 0, retry: true };
     }
   }
@@ -280,7 +273,7 @@ function BuildStatusInner(props: BuildStatusProps & { pf: { index: LibraryIndex;
   const strip = slot.closest<HTMLElement>(".ts-strip");
   const leaving = phase === "leaving";
   const text = (
-    <div ref={statusRef} className={"ts-build ts-tooltip-host" + (leaving ? " is-leaving" : "")} role="status" tabIndex={0} aria-label={nameOf(texts)}
+    <div ref={statusRef} className={"ts-build" + (leaving ? " is-leaving" : "")} role="status" tabIndex={0} aria-label={nameOf(texts)}
       data-component="C-N12" data-state={texts.kind}
       onPointerEnter={() => setEngaged(true)} onPointerLeave={() => setEngaged(false)} onFocus={() => setEngaged(true)} onBlur={onFocusOut}>
       <span className="ts-build__text">
@@ -298,7 +291,6 @@ function BuildStatusInner(props: BuildStatusProps & { pf: { index: LibraryIndex;
         <Button className="ts-build__try" variant="tonal" size="sm" text={webText("webBuildTryAgain")}
           onPress={() => index.refresh("pull")} />
       ) : null}
-      <span className="ts-tooltip ts-tooltip--below-end" role="tooltip">{texts.tip}</span>
     </div>
   );
   const bar = texts.bar === "none" || strip === null ? null : (

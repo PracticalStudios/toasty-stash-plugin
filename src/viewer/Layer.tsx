@@ -569,7 +569,6 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
         <Pressable
           className="ts-iv19__close"
           labelText={resolveText(text("imageClose"))}
-          title={resolveText(text("imageClose"))}
           onPress={onCloseButton}
           attrs={{ "data-iv-chrome": "", "data-iv19-close": "" }}
         >

@@ -44,7 +44,7 @@
 .ts-person-line__name { flex: 0 1 auto; min-width: calc(var(--ts-avatar-xs) + var(--ts-space-2) + 2ch); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ts-text-muted); text-decoration: none; display: inline-flex; align-items: center; gap: var(--ts-space-2); border-radius: var(--ts-radius-sm); }
 /* the name is a button (the link of the prototype, drawn as a button: no href, so it stays a press target) */
 button.ts-person-line__name { background: none; border: 0; padding: 0; font: inherit; text-align: start; cursor: pointer; }
-.ts-person-line__name > span { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
+.ts-person-line__name > span:not(.ts-avatar) { min-width: 2ch; overflow: hidden; text-overflow: ellipsis; }
 .ts-person-line__date { flex: 0 0 auto; max-width: calc(100% - var(--ts-avatar-xs) - var(--ts-space-2) * 2); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (hover: hover) { .ts-person-line__name:hover { color: var(--ts-text); text-decoration: underline; } }
 .ts-person-line__name.is-hover { color: var(--ts-text); text-decoration: underline; }

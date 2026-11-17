@@ -110,17 +110,19 @@ function useNotReadyTurnsOff(ready: boolean): void {
   }, [ready]);
 }
 
-/** The logo pressed on Home: the page rides to its top (the app's Home logo tap, home_root_screen.dart:382 -> _toTop, animateTo 0 over
- *  durPush on easeSheet: M-034). The helper comes on demand (its chunk is the screens', not the start-up files'); instant under reduced
- *  motion (the helper's own rule) and when it cannot load. */
+/** Home pressed while Home is shown (the logo, the Home row of the panel, the Home item of the rail; mouse or Enter; no navigation, no
+ *  history entry): Home is asked to refresh and go to its top (owner 2026-11-16: "pressing 'home' when the user is already in home
+ *  refreshes it"). Home listens for this event; the shell does not scroll for it. */
+export const HOME_AGAIN_EVENT = "toasty:home-again";
 function homeAgain(): void {
-  import("../feed/scrollMotion").then((m) => { m.animateScroll(null, "y", 0, "--ts-dur-push", "--ts-ease-sheet"); }, () => window.scrollTo({ top: 0 }));
+  window.dispatchEvent(new CustomEvent(HOME_AGAIN_EVENT));
 }
 
 /** A side-list row of the screen already shown, pressed again: straight to the top, no animation (the app's tab re-tap, D73:
  *  home_chip_list.dart _jumpToTop "A Home re-tap: straight to the top, no animation"). */
-function reselectTop(): void {
-  window.scrollTo({ top: 0 });
+function reselectTop(id?: string): void {
+  if (id === "home") homeAgain();
+  else window.scrollTo({ top: 0 });
 }
 
 /** ShellFrameProps.currentId: Home, Reels or Feed on our routes, else the Stash item whose page is shown (exact match), else

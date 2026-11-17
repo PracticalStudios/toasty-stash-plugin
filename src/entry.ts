@@ -35,11 +35,26 @@ function loadScreensCss(): Promise<void> {
   return screensCss;
 }
 
+// A file of ours that Stash serves can fail to arrive for a moment (a navigation in the middle of a request, a busy server). The import is tried again a few
+// times with a growing pause (0.3 s, 0.9 s, 2.7 s), each time under a new query so a remembered failure is not reused; the last failure is the caller's, as before.
+// A module that arrived and then threw in its own code throws again (the browser keeps its error), so that failure still ends in the caller's safe path.
+function importWithRetry(url: string, tries = 3): Promise<any> {
+  const attempt = (n: number): Promise<any> => {
+    let u = url;
+    if (n > 0) { const x = new URL(url); x.searchParams.set("r", String(n)); u = x.toString(); }
+    return import(/* @vite-ignore */ u).catch((e) => {
+      if (n >= tries) throw e;
+      return new Promise((go) => setTimeout(go, 300 * 3 ** n)).then(() => attempt(n + 1));
+    });
+  };
+  return attempt(0);
+}
+
 function Lazy(props: { name: string }): React.ReactElement | null {
   const [C, setC] = React.useState<React.ComponentType<any> | null>(null);
   React.useEffect(() => {
     let alive = true;
-    Promise.all([import(/* @vite-ignore */ screenUrl(document.baseURI, props.name, manifest.build)), loadScreensCss()]).then(
+    Promise.all([importWithRetry(screenUrl(document.baseURI, props.name, manifest.build)), loadScreensCss()]).then(
       ([m]) => alive && setC(() => m.default),
       (e) => console.error("[toasty] screen failed to load:", props.name, e)
     );
@@ -93,7 +108,7 @@ function sceneOff(why: string, e?: unknown, quiet?: boolean): void {
 }
 function loadSceneStub(): void {
   if (sceneLoad) return;
-  sceneLoad = import(/* @vite-ignore */ appUrl(document.baseURI, "sceneopen/stub.js", manifest.build)).then(
+  sceneLoad = importWithRetry(appUrl(document.baseURI, "sceneopen/stub.js", manifest.build)).then(
     (m) => {
       if (sceneDead) return;
       if (typeof m.Stub === "function" && typeof m.markFailed === "function") sceneMod = m;
@@ -130,6 +145,26 @@ if (mark._ts) {
   console.warn("[toasty] dup routes");
 } else try {
   mark._ts = 1;
+  // The first-load veil (same rules as ld-01.shell.css: only with Stash's bar, until body.toasty-shown, never under toasty-theme-off, released after 10 s)
+  // stands the moment this script runs, so it does not wait for the stylesheet to arrive. The ground colour is the dark theme's wall until the sheet's tokens apply.
+  try {
+    const g = "body:not(.toasty-theme-off):not(.toasty-shown):has(#root>nav.navbar)";
+    const v = document.createElement("style");
+    v.setAttribute("data-toasty", "veil");
+    v.textContent = g + "{background:var(--ts-wall,#171614)}" + g + " :is(#root>nav.navbar,#root>.main,.toasty-shell){opacity:0;pointer-events:none;animation:ts-ld-release 0s linear 10s forwards}@keyframes ts-ld-release{to{opacity:1;pointer-events:auto}}";
+    document.head.appendChild(v);
+  } catch {
+    /* the sheet's own rules still apply */
+  }
+  // A cold load at Home ("/") or one of our screens: the screens stylesheet is asked for now, in parallel with the shell's files, not after
+  // the screen's module has run (the shell holds the page until it is in: mount.ts revealWhenDrawn).
+  try {
+    const base = new URL(document.baseURI).pathname.replace(/\/?$/, "/");
+    const p = location.pathname.startsWith(base) ? "/" + location.pathname.slice(base.length) : location.pathname;
+    if (p === "/" || p.startsWith("/plugins/toasty/")) loadScreensCss().catch(() => {});
+  } catch {
+    /* the screen asks for it itself */
+  }
   for (const s of manifest.screens) {
     for (const route of s.routes) {
       PluginApi.register.route(route, routeComponent(route, s.name));
@@ -146,10 +181,13 @@ if (mark._ts) {
   }
   if (manifest.boot) {
     // The shell (boot.js) failing to load or to start leaves the takeover without its frame: Stash's own page and player then.
-    import(/* @vite-ignore */ appUrl(document.baseURI, "boot.js", manifest.build)).then(
+    importWithRetry(appUrl(document.baseURI, "boot.js", manifest.build)).then(
       (m) => typeof m.default === "function" && m.default(),
       (e) => {
         console.error("[toasty] boot failed; Stash is unaffected", e);
+        // The plugin gave up: Stash's own page shows at once (the veil and the theme match nothing under this class, as when the
+        // stylesheet fails: mount.ts markShellFailed), not after the veil's 10 s release.
+        try { document.body.classList.add("toasty-theme-off"); } catch { /* the veil's own release still comes */ }
         if (manifest.takeover) sceneOff("the shell could not be loaded", e, true); // quiet: the boot line above is its one line (the shell is the takeover's frame)
       }
     );

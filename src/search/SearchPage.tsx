@@ -103,10 +103,10 @@ function footerOf(st: SearchState): ListEndProps["state"] {
 /** A link of Stash's (or our) page: a real anchor; a plain click moves inside the single-page app, a middle or Ctrl click is
  *  the browser's (a new tab). */
 function PageLink(props: { readonly href: string; readonly className?: string; readonly onGo: (href: string) => void;
-  readonly title?: string; readonly ariaLabel?: string; readonly children: React.ReactNode }): React.ReactElement {
+  readonly ariaLabel?: string; readonly children: React.ReactNode }): React.ReactElement {
   const { href, onGo } = props;
   return (
-    <a className={props.className} href={href} title={props.title} aria-label={props.ariaLabel}
+    <a className={props.className} href={href} aria-label={props.ariaLabel}
       onClick={(e) => { if (!isPlainClick(e)) return; e.preventDefault(); onGo(href); }}>
       {props.children}
     </a>
@@ -125,7 +125,7 @@ function LinksRow(props: { readonly q: string; readonly onGo: (href: string) => 
           return (
             <li key={kind} className="ts-search-links__item">
               <PageLink className="ts-search-links__link" href={stashListHref(kind, props.q)} onGo={props.onGo}
-                title={sentence} ariaLabel={sentence}>
+                ariaLabel={sentence}>
                 {label}
               </PageLink>
             </li>
@@ -232,7 +232,7 @@ export default function Search(): React.ReactElement {
     if (target.kind === "watch_page") {
       const href = target.href.includes("list=") ? target.href
         : target.href + (target.href.includes("?") ? "&" : "?") + "list=" + encodeURIComponent(watchList);
-      router.push(routerPathOf(href, document.baseURI), watchOpenState(target.poster, target.size));
+      router.push(routerPathOf(href, document.baseURI), watchOpenState(target.poster));
       return;
     }
     if ("href" in target) go(target.href);
@@ -321,7 +321,7 @@ export default function Search(): React.ReactElement {
     region = (
       <div key={view.kind} className="ts-search-page__block">
         <StateBlock componentId="C-SE15" kind="empty" icon="search"
-          title={view.kind === "tooShort" ? text("searchMinChars", { count: SEARCH_MIN_CHARS }) : webText("webSearchEmpty")} />
+          title={view.kind === "tooShort" ? text("searchMinChars", { count: SEARCH_MIN_CHARS }) : text("searchRecentEmpty")} />
       </div>
     );
   }

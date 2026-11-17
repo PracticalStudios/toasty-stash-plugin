@@ -5,7 +5,7 @@
 // (_StudioText, _SpecsText, _PlayingStrip) and feed_media_controls.dart (FeedMediaButton).
 import * as React from "react";
 import { IconButton } from "../ui/IconButton";
-import { resolveText, text, webText } from "../ui/text";
+import { resolveText, text } from "../ui/text";
 import { formatDurationLong } from "./infoFormat";
 import { StudioLink } from "../home/StudioLink";
 import type { SceneMediaProps } from "../ui/props";
@@ -73,13 +73,12 @@ export function PlayingStrip(props: { readonly progress: NonNullable<SceneMediaP
 }
 
 /** C-F23: the mute toggle. Pressed (aria-pressed true) means muted; the label names the action (Unmute / Mute).
- *  `blockedHint`: the C-W04 hint beside it while the browser still blocks sound. */
+ *  `blockedHint`: no longer drawn (the muted look is the signal); kept so callers need no change. */
 export function MuteToggle(props: { readonly muted: boolean; readonly blockedHint: boolean; readonly onToggle: () => void;
   readonly pin?: "hover" | "focus" }): React.ReactElement {
-  const { muted, blockedHint, onToggle, pin } = props;
+  const { muted, onToggle, pin } = props;
   return (
     <>
-      {blockedHint && muted ? <span className="ts-feed-media__hint" data-component="C-W04">{resolveText(webText("webSoundHint"))}</span> : null}
       <IconButton componentId="C-F23" className="ts-feed-media__mute" icon={muted ? "volume-off" : "volume-up"} variant="onMediaSoft"
         label={muted ? text("feedUnmute") : text("feedMute")} toggled={muted} pin={pin} onPress={() => onToggle()} />
     </>

@@ -12,10 +12,9 @@ import { PreviewHover } from "../ui/PreviewHover";
 import { IconButton } from "../ui/IconButton";
 import { Fold } from "../ui/Fold";
 import { Avatar } from "../ui/Performer";
-import { Icon } from "../ui/Icon";
 import { StateBlock } from "../ui/StateBlock";
 import { VirtualList } from "../ui/VirtualList";
-import { text } from "../ui/text";
+import { resolveText, text } from "../ui/text";
 import { Spinner } from "../ui/Spinner";
 import { formatTime } from "../engine/math";
 import { feedNeverFoldKey } from "../feed/actions";
@@ -64,7 +63,8 @@ function viewOf(item: BrowseItem): CardView {
       specs: null,
       progress: null,
       count: c.image_count,
-      performers: c.performers,
+      // The app's portrait gallery card has no performer names or circle; its line is "N images" (browse_card.dart:224-278)
+      performers: [],
       date: c.date,
     };
   }
@@ -137,11 +137,17 @@ export function HomeCard(props: HomeCardProps & HomeCardExtras): React.ReactElem
       {v.progress !== null ? (
         <span className="ts-thumb__progress" aria-hidden="true" style={{ ["--ts-progress" as string]: String(v.progress) } as React.CSSProperties} />
       ) : null}
-      {v.count !== null ? <span className="ts-thumb__badge"><Icon name="photo-library" />{v.count}</span> : null}
     </React.Fragment>
   );
 
-  const picture = <Picture src={v.cover} alt="" shape={shape} />;
+  // The app fits the whole picture inside the frame, whatever its ratio (MediaImage bestFit, D28.5); only a portrait gallery
+  // cover fills its frame. A card with no picture draws its name on the grey placeholder (D102.3).
+  const picture = (
+    <React.Fragment>
+      <Picture src={v.cover} alt="" shape={shape} fit={shape === "portrait" ? "cover" : "contain"} placeholder={v.cover === null ? "still" : "breathing"} />
+      {v.cover === null && v.title !== "" ? <span className="ts-thumb__name" aria-hidden="true">{v.title}</span> : null}
+    </React.Fragment>
+  );
   // The scope holds the picture's link and, beside it (never inside it), the studio's link (StudioLink): a click on the name opens
   // the studio page only, and the hover preview goes on while the pointer is on it.
   const media = (
@@ -175,6 +181,8 @@ export function HomeCard(props: HomeCardProps & HomeCardExtras): React.ReactElem
               <span>{names}</span>
               {extra > 0 ? <span className="ts-card__extra">{"+" + extra}</span> : null}
             </p>
+          ) : v.count !== null && item.kind === "gallery" ? (
+            <p className="ts-card__line"><span>{resolveText(text("browseImagesCount", { count: v.count }))}</span></p>
           ) : null}
         </Pressable>
         <span className="ts-card__more">
