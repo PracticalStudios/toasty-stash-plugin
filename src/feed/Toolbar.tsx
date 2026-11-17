@@ -117,15 +117,15 @@ export function FeedToolbar(props: FeedToolbarProps): React.ReactElement {
       <header className={toolbarClass} data-component="C-F03">
         <div className="ts-feed-toolbar__inner">
         <div className="ts-feed-toolbar__strip">
-          <ModeControl mode={props.mode} disabled={props.disabled} onMode={props.onMode} />
-          {props.sortForm === "labelled" ? <SortControl sort={props.sort} form="labelled" disabled={props.disabled} onSort={props.onSort} /> : null}
+          <ModeControl mode={props.mode} onMode={props.onMode} />
+          {props.sortForm === "labelled" ? <SortControl sort={props.sort} form="labelled" onSort={props.onSort} /> : null}
         </div>
         <div className="ts-feed-toolbar__end">
           <IconButton componentId="C-W11" className="ts-feed-toolbar__refresh" icon="refresh" label={text("browseMenuRefresh")}
             refreshing={props.refreshing} disabled={props.disabled} onPress={() => { if (!props.refreshing) props.onRefresh(); }} />
-          {props.sortForm === "icon" ? <SortControl sort={props.sort} form="icon" disabled={props.disabled} onSort={props.onSort} /> : null}
-          <FilterControl badge={props.badge} disabled={props.disabled} onFilter={props.onFilter} />
-          <SettingsControl disabled={props.disabled} onSettings={props.onSettings} />
+          {props.sortForm === "icon" ? <SortControl sort={props.sort} form="icon" onSort={props.onSort} /> : null}
+          <FilterControl badge={props.badge} onFilter={props.onFilter} />
+          <SettingsControl onSettings={props.onSettings} />
         </div>
         </div>
       </header>

@@ -379,6 +379,9 @@ export type ReelsIntent =
   | { readonly type: "ReelsScenesLoaded"; readonly requestId: number; readonly sceneIds: ReadonlyArray<string> }
   | { readonly type: "ReelsScenesFailed"; readonly requestId: number }
   | { readonly type: "ReelsRetryLoad" }
+  /** The wait after the last sort / filter change is over (the runtime's timer): the list reloads only when its sort, filter or picks
+   *  differ from what the list on screen was loaded with. */
+  | { readonly type: "ReelsReloadDue" }
   // ---- screen lifecycle and pager
   /** The app's skip and savePlayHistory fields are gone (constants: REELS_SKIP_AMOUNTS, APP_DEFAULTS.savePlayHistory). */
   | { readonly type: "ReelsScreenEntered"; readonly serverTrackActivity: boolean;
@@ -496,6 +499,9 @@ export type ReelsEffect =
    *  reelsSortIsForYou(request.sort), ForYouService.next("reels") / nextScoped("reels", scope) (RL-03; a full load
    *  restarts the list). Answer: ReelsScenesLoaded / ReelsScenesFailed with the same requestId. */
   | { readonly type: "ReelsFetchScenes"; readonly request: ReelsPageRequest }
+  /** A sort / filter / picks change asks for a list reload: the runtime waits REELS_RELOAD_SETTLE_MS after the last such effect, then
+   *  sends ReelsReloadDue (a burst of changes reloads once, and not at all when it ends where it began). */
+  | { readonly type: "ReelsReloadSoon" }
   /** RS7. */
   | { readonly type: "ReelsPersistPrefs"; readonly prefs: ReelsPrefs }
   | { readonly type: "ReelsPreloadPages"; readonly epoch: number; readonly steps: ReadonlyArray<ReelsPrepareStep> }

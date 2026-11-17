@@ -20,6 +20,7 @@ export function keepFocusClear(root: HTMLElement, bottom: () => number, skip: (e
   const onFocusIn = (e: FocusEvent): void => {
     const el = e.target;
     if (!(el instanceof HTMLElement) || skip(el)) return; // `skip`: the bar itself and anything else that is not under it
+    if (el.closest("[aria-modal='true']") !== null) return; // a sheet or window over the page is fixed to the window: focus in it never moves the page behind
     try { if (!el.matches(":focus-visible")) return; } catch { return; }
     if (now() - lastUserScroll < QUIET_MS) return;
     const limit = bottom() + margin;

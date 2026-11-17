@@ -32,6 +32,8 @@ export interface ReelsChromeFrameProps extends ReelsChromeProps {
   readonly pin?: { readonly control: "mute" | "sort" | "filter"; readonly state: PinnedState };
   /** The phone form's two discs at the bottom end of the phone column (design 3 decision 7b): Scene info and Like, in the app's media pill look.
    *  The desktop form has no chrome layer: its buttons stand in the column (Rail.tsx). */
+  /** Full screen (owner 2026-11-17): the phone form's third disc, first of the row. Absent: no disc (a browser without full screen). */
+  readonly fullscreen?: { readonly on: boolean; readonly onToggle: () => void };
   readonly phoneActions?: {
     readonly disabled: boolean;
     readonly liked: boolean;
@@ -49,7 +51,7 @@ export type ReelsNoticesFrameProps = ReelsNoticesProps & { readonly still?: bool
 export function ReelsChrome(props: ReelsChromeFrameProps): React.ReactElement {
   const { visible, muted, soundBlocked, sortName, sortDirection, filterLabel, filterDot, pager,
     onToggleMute, onOpenSort, onOpenFilter, info, scrub, closeSlot, pin, idle = false, level = 1, soundAudible = true,
-    onSetSound, onSoundPointerDone, phoneActions } = props;
+    onSetSound, onSoundPointerDone, phoneActions, fullscreen } = props;
   const faded = !visible || idle;
   const sortAnchor = React.useRef<HTMLSpanElement>(null);
   const filterAnchor = React.useRef<HTMLSpanElement>(null);
@@ -99,6 +101,12 @@ export function ReelsChrome(props: ReelsChromeFrameProps): React.ReactElement {
       </div>
       {phoneActions !== undefined ? (
         <div className={classes("ts-reel-phone-act", "ts-reel-fade", faded && "is-faded")} {...inertAttrs}>
+          {fullscreen !== undefined ? (
+            <Pressable className="ts-icon-btn ts-icon-btn--on-media" ariaLabel={fullscreen.on ? text("playerExitFullscreen") : text("playerFullscreen")}
+              attrs={{ id: "ts-reel-phone-fullscreen", "data-testid": "reels-fullscreen" }} onPress={() => fullscreen.onToggle()}>
+              <span className={"ts-icon ts-icon--" + (fullscreen.on ? "w-fullscreen-exit" : "w-fullscreen")} aria-hidden="true" />
+            </Pressable>
+          ) : null}
           {/* The kit's icon button cannot carry aria-expanded: same classes and tooltip, drawn here (as Rail.tsx does for the column). */}
             <Pressable className="ts-icon-btn ts-icon-btn--on-media" ariaLabel={text("reelsInfo")} ariaPressed={phoneActions.infoOpen} disabled={phoneActions.disabled}
               attrs={{ id: RAIL_INFO_BUTTON_ID, "aria-haspopup": "dialog" }} onPress={() => phoneActions.onInfo()}>

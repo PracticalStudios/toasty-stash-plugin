@@ -1,8 +1,8 @@
 /**
  * SH-02 SideNav.tsx: the side list (C-N02 rows, C-N03 Stash's sections) docked in the "wide" form, and the same element as
  * the drawer otherwise (C-N05). Home, Reels, Feed (ours), a divider, Stash's sections, a divider, Stash's entries.
- * The minimized rail (C-N04, scope correction 2): its own element (nav.ts-rail), four fixed entries: Home, Reels, Feed and
- * the first of Stash's sections the user has not hidden (from the same data as the list); shown in the "rail" form and
+ * The minimized rail (C-N04, scope correction 2): its own element (nav.ts-rail), three fixed entries: Home, Reels and Feed
+ * (Stash's sections show only in the open panel); shown in the "rail" form and
  * in the "wide" form while minimized (Drawer.tsx navFormFor).
  * Called by the frame (SH-INT) inside provideShellChrome's component; the menu button and the logo (SH-04) are given
  * as `header` (the drawer repeats them at its top). Sets --toasty-side-w on <body>: the width the navigation takes from
@@ -268,12 +268,10 @@ export function SideListView(props: SideListViewProps): React.ReactElement {
   );
 }
 
-/** The rail's four entries (C-N04, scope correction 2): Home, Reels, Feed, and the first of Stash's sections in the list
- *  (the list already has Stash's order and Stash's "menu items" setting applied); three when the user hid every section. */
+/** The rail's three entries (C-N04, scope correction 2, owner 2026-11-17): Home, Reels and Feed. Stash's sections (Scenes,
+ *  Studios, Performers and the rest) show only in the open panel, all alike; the rail has no fourth entry. */
 export function railItems(items: ReadonlyArray<NavItem>): ReadonlyArray<NavItem> {
-  const ours = items.filter((i) => i.kind === "toasty");
-  const first = items.find((i) => i.kind === "stash" && i.group === "section");
-  return first ? [...ours, first] : ours;
+  return items.filter((i) => i.kind === "toasty");
 }
 
 export interface RailViewProps {

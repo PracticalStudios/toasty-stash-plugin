@@ -50,12 +50,100 @@ function importWithRetry(url: string, tries = 3): Promise<any> {
   return attempt(0);
 }
 
+// The Feed and Reels code is fetched once, on idle time, after one of our own screens has painted its first content (armed at start on "/" and
+// /plugins/toasty/*, and from Lazy; it fetches only once our screen is shown, so never on a Stash page that is not ours; never in the start-up bundle). A module preload fetches the file and what it imports without running it, under the
+// same address the router imports, so the first visit reuses it. A failed preload is silent: the real import has its own retry.
+let screensPrefetched = false;
+function prefetchScreens(): void {
+  if (screensPrefetched) return;
+  screensPrefetched = true;
+  // The route is read at the moment of each fetch step: toasty-shown is sticky and also set on Stash's own pages, so it cannot say "ours".
+  const ours = (): boolean => {
+    try {
+      const base = new URL(document.baseURI).pathname.replace(/\/?$/, "/");
+      const q = location.pathname.startsWith(base) ? "/" + location.pathname.slice(base.length) : location.pathname;
+      return q === "/" || q.startsWith("/plugins/toasty/");
+    } catch {
+      return false;
+    }
+  };
+  let done = false;
+  let shownAt = 0;
+  let mo: MutationObserver | null = null;
+  // The reader left our screens before anything was fetched: everything pending ends, and a later visit to one of our screens arms it again (Lazy).
+  const cancel = (): void => {
+    if (done) return;
+    done = true;
+    if (mo) mo.disconnect();
+    screensPrefetched = false;
+  };
+  const run = (): void => {
+    if (!ours()) { screensPrefetched = false; return; }
+    try {
+      for (const name of ["feed", "reels"]) {
+        if (!manifest.screens.some((s) => s.name === name)) continue;
+        const link = document.createElement("link");
+        link.rel = "modulepreload";
+        link.href = screenUrl(document.baseURI, name, manifest.build);
+        link.setAttribute("data-toasty", "prefetch");
+        link.onload = () => link.remove();
+        link.onerror = () => link.remove();
+        document.head.appendChild(link);
+      }
+    } catch {
+      /* the screens load on their first visit as before */
+    }
+  };
+  const idle = (): void => {
+    const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    if (typeof ric === "function") ric.call(window, run, { timeout: 4000 });
+    else setTimeout(run, 2000);
+  };
+  const afterPaint = (): void => {
+    try {
+      requestAnimationFrame(() => requestAnimationFrame(idle)); // after the content's paint
+    } catch {
+      setTimeout(idle, 500);
+    }
+  };
+  // Starts only once the screen's first real content is on the page (a list cell, a Home card, a ready reel), so it never competes with the first paint.
+  // It watches only while our screen is shown (body.toasty-shown) and gives the content 15 s; an empty screen (no cell ever) then gets the prefetch 5 s
+  // after it was shown. On a Stash page that is not ours the shown class never comes and nothing is fetched.
+  const content = 'body.toasty-shown :is(.ts-vlist__cell, .ts-card__media, [data-component="C-R02"][data-ready="true"])';
+  const go = (): void => {
+    if (done) return;
+    if (!ours()) { cancel(); return; }
+    done = true;
+    if (mo) mo.disconnect();
+    afterPaint();
+  };
+  const check = (): void => {
+    if (done) return;
+    try {
+      if (!ours()) { cancel(); return; }
+      if (!document.body || !document.body.classList.contains("toasty-shown")) return;
+      if (document.querySelector(content)) { go(); return; }
+      if (!shownAt) { shownAt = Date.now(); setTimeout(() => { if (!done) go(); }, 5000); }
+    } catch {
+      /* no prefetch; the screens load on their first visit */
+    }
+  };
+  try {
+    mo = new MutationObserver(check);
+    mo.observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "data-ready"] });
+    setTimeout(() => { if (!done && mo && !shownAt) mo.disconnect(); }, 15000);
+    check();
+  } catch {
+    setTimeout(() => { if (document.body && document.body.classList.contains("toasty-shown")) go(); else cancel(); }, 6000);
+  }
+}
+
 function Lazy(props: { name: string }): React.ReactElement | null {
   const [C, setC] = React.useState<React.ComponentType<any> | null>(null);
   React.useEffect(() => {
     let alive = true;
     Promise.all([importWithRetry(screenUrl(document.baseURI, props.name, manifest.build)), loadScreensCss()]).then(
-      ([m]) => alive && setC(() => m.default),
+      ([m]) => { if (alive) { setC(() => m.default); prefetchScreens(); } },
       (e) => console.error("[toasty] screen failed to load:", props.name, e)
     );
     return () => {
@@ -161,7 +249,10 @@ if (mark._ts) {
   try {
     const base = new URL(document.baseURI).pathname.replace(/\/?$/, "/");
     const p = location.pathname.startsWith(base) ? "/" + location.pathname.slice(base.length) : location.pathname;
-    if (p === "/" || p.startsWith("/plugins/toasty/")) loadScreensCss().catch(() => {});
+    if (p === "/" || p.startsWith("/plugins/toasty/")) {
+      loadScreensCss().catch(() => {});
+      prefetchScreens(); // Home at "/" imports home.js itself (frontPage.ts), not through Lazy: armed here too; it waits for our screen's content
+    }
   } catch {
     /* the screen asks for it itself */
   }

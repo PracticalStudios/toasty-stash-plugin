@@ -74,6 +74,9 @@ export interface ImageViewerControllerOptions extends ViewerSources {
   readonly defer?: (fn: () => void) => void;
   /** Where a listener's error is reported (the core's Logger); default: nowhere. */
   readonly log?: Pick<Logger, "error">;
+  /** After the pager settles on another image, its detail is read only when no further settle comes within this many ms
+   *  (a burst of next / previous presses reads only the image it lands on). Default 0: read at once. */
+  readonly detailSettleMs?: number;
   /** Random seed source for `resort` to "random". */
   readonly nextSeed?: NextSeed;
 }
@@ -242,7 +245,7 @@ export class ImageViewerController {
     this.indexValue = i;
     this.images.focus(i);
     this.notify();
-    void this.loadDetail();
+    void this.loadDetail(this.opts.detailSettleMs ?? 0);
   }
 
   /** The same images in `next` order, from the first one (rule IV-009 / IV-012). */
@@ -271,7 +274,7 @@ export class ImageViewerController {
     void this.loadDetail();
   }
 
-  private async loadDetail(): Promise<void> {
+  private async loadDetail(waitMs: number = 0): Promise<void> {
     if (this.detailHeld) return;
     const c = this.images.itemAt(this.index);
     if (c === null || this.detailId === c.id) return;
@@ -283,6 +286,20 @@ export class ImageViewerController {
     this.detailAbort?.abort();
     const abort = new AbortController();
     this.detailAbort = abort;
+    if (waitMs > 0) {
+      // The image shows at once; its detail waits until the presses stop (a newer settle bumps the epoch and drops this one).
+      await new Promise<void>((resolve) => {
+        const t = this.opts.scheduler.setTimeout(resolve, waitMs);
+        abort.signal.addEventListener("abort", () => { this.opts.scheduler.clearTimeout(t); resolve(); });
+      });
+      if (this.disposedValue || epoch !== this.detailEpoch) return;
+      if (this.detailHeld) {
+        // the grid came up during the wait: no read now; letting go of the hold reads this photo
+        this.detailId = null;
+        this.detailLoadingValue = false;
+        return;
+      }
+    }
     const reads = this.sources.reads;
     let r: Result<{ readonly image: ImageDetailView | null; readonly fromMemory: boolean }>;
     try {

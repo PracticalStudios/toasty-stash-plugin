@@ -363,6 +363,10 @@ export interface AnchoredWindowProps {
    *  without a scroll or a resize (a choice made inside the window changes the layout). A scroll still follows the anchor vertically, a
    *  resize places it afresh, every clamp still applies, and the next open places it beside its anchor as usual. */
   readonly holdPosition?: boolean;
+  /** Optional (default off, no change for any other window): the anchor lives in a layer drawn over the shell's top strip (the image
+   *  viewer's grid bar), so the strip is not a limit: an anchor under the strip's height still counts as on the page, and the window
+   *  may come up to 8 px from the top edge. Without it such a window dismisses itself the moment it has faded in. */
+  readonly overStrip?: boolean;
   readonly onDismiss: () => void;
   readonly children: React.ReactNode;
 }

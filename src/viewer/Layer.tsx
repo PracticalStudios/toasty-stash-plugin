@@ -84,6 +84,9 @@ function viewerSources(): ViewerSources {
   return sources;
 }
 
+/** A photo's details are read this long (ms) after the pager settled on it, so a burst of next / previous presses reads only the last. */
+const DETAIL_SETTLE_MS = 300;
+
 function makeController(list: ImageListRef): ImageViewerController {
   const s = screenServices();
   const v = viewerSources();
@@ -96,6 +99,7 @@ function makeController(list: ImageListRef): ImageViewerController {
     likes: s.likes,
     gallery: v.gallery,
     log: s.platform.log,
+    detailSettleMs: DETAIL_SETTLE_MS,
   });
 }
 
@@ -202,7 +206,11 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
   const serverBack = useServerBack();
   const [gridRange, setGridRange] = React.useState<{ readonly from: number; readonly to: number } | null>(null);
   const zoom = useZoomPort();
-  const [ui, dispatch] = React.useReducer(viewerUiReducer, startsInGrid, (grid: boolean) => ({ ...initialViewerUi(), mode: grid ? "grid" as const : "single" as const }));
+  // A reload on a gallery photo (an adopted address, not the grid): the photo the address names is shown, and Escape / X go back to the grid
+  // of its gallery, as they do for a photo chosen from the grid.
+  const [ui, dispatch] = React.useReducer(viewerUiReducer, startsInGrid, (grid: boolean) => ({
+    ...initialViewerUi(), mode: grid ? "grid" as const : "single" as const, fromGrid: !grid && gridAvailable && session.entry === "adopted",
+  }));
   const gridMode = ui.mode === "grid" && gridAvailable;
   useQuietRetries(controller, services.platform.scheduler, serverBack, gridMode ? gridRange : null);
   // this visit's Options choices (IV-137, IV-138); the Feed's saved ones stand behind them; a choice is saved through the Feed when one stands behind the grid
@@ -221,6 +229,11 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
   const closing = session.phase === "closing";
   const closingRef = React.useRef(closing);
   closingRef.current = closing;
+  /** The host's close is asked once per session: a press while the session is closing asks nothing. */
+  const closeViewer = (): void => {
+    if (closingRef.current) return;
+    props.close();
+  };
 
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const pagerRef = React.useRef<ViewerPagerHandle | null>(null);
@@ -357,8 +370,24 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
   /** The grid turned to a page: the address names that page's first photo (when its card is known), so a reload reopens on that page. */
   const onGridPage = (_page: number, first: number): void => {
     const id = controller.images.peekAt(first)?.id;
-    if (id !== undefined) props.setGrid?.(true, { index: first, imageId: id });
+    if (id !== undefined) {
+      gridWriteWaiting.current = null;
+      props.setGrid?.(true, { index: first, imageId: id });
+    } else {
+      gridWriteWaiting.current = first; // written by the effect below the moment that card is in memory (a reload then reopens on this page)
+    }
   };
+  /** A page turn whose first card was not in memory: the first photo of the page waiting for its address (null: none). */
+  const gridWriteWaiting = React.useRef<number | null>(null);
+  React.useEffect(() => {
+    const first = gridWriteWaiting.current;
+    if (first === null) return;
+    if (ui.mode !== "grid") { gridWriteWaiting.current = null; return; }
+    const id = controller.images.peekAt(first)?.id;
+    if (id === undefined) return;
+    gridWriteWaiting.current = null;
+    props.setGrid?.(true, { index: first, imageId: id });
+  });
   const onGridSize = (n: number): void => {
     setVisitSize(n);
     ctx?.save?.("gridSize", n);
@@ -370,7 +399,7 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
   /** The X of a photo opened from the grid goes back to the grid; every other X closes the viewer. */
   const onCloseButton = (): void => {
     if (uiRef.current.mode === "single" && uiRef.current.fromGrid) toGrid();
-    else props.close();
+    else closeViewer();
   };
 
   // ---- keys the pager hands up: the overlay, the close, and the zoom actions (one place) ----
@@ -388,7 +417,7 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
         if (step === "hideOverlay") hideOverlay();
         else if (step === "resetZoom") zoom.reset();
         else if (step === "toGrid") toGrid();
-        else props.close();
+        else closeViewer();
         return;
       }
       default:
@@ -410,7 +439,7 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
       const nested = t !== null && t.closest ? t.closest(".ts-window, .ts-dialog, .ts-sheet, .ts-menu, [role='dialog']") : null;
       if (nested !== null && nested !== rootRef.current) return;
       e.preventDefault();
-      props.close();
+      closeViewer();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -481,7 +510,7 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
       gridRef.current?.go((e.key === "ArrowRight") !== rtl ? 1 : -1);
     } else if (e.key === "Escape" && ready) {
       e.preventDefault();
-      props.close();
+      closeViewer();
     }
   };
 
@@ -500,7 +529,7 @@ export default function ViewerLayer(props: ViewerLayerProps): React.ReactElement
         seed={seedForGrid}
         initialPage={gridEntry.page}
         onOpen={openFromGrid}
-        onClose={() => props.close()}
+        onClose={() => closeViewer()}
         onPage={onGridPage}
         onSize={onGridSize}
         onFullRes={onGridFullRes}

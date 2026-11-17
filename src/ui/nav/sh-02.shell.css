@@ -55,7 +55,7 @@ body.toasty-active[data-toasty-side="opening"] :is(#root > .main, .sidebar-pane 
   body[data-toasty-side] .ts-side__scroll { transition: opacity var(--ts-dur-fade) var(--ts-ease-sheet); }
 }
 /* The minimized rail (C-N04, scope correction 2; prototype components/nav.css 74-79, 91-107): its own element beside the page, under the
-   strip to the window's bottom, on the panel's ground: four entries, icon over label. Shown (.is-shown) in the "rail" form (792 px and up,
+   strip to the window's bottom, on the panel's ground: three entries, icon over label. Shown (.is-shown) in the "rail" form (792 px and up,
    always there; the drawer covers it) and in the "wide" form, where it waits over the open panel, invisible and not clickable, until the
    panel is minimized (.is-on). In the "none" form (under 792 px, or text too large for it) it is not there. */
 .ts-rail { display: none; }

@@ -78,6 +78,7 @@
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import type { SceneCardFields } from "../core/contract";
+import { stampAtMount, useWatchBurst } from "./burst";
 import type { BrowseItem } from "../home/api";
 import { RowCard, DroppedRowCard } from "../home/RowCard";
 import { QuietLine } from "../ui/QuietLine";
@@ -190,12 +191,42 @@ function SkeletonCards(): React.ReactElement {
   );
 }
 
+/** A click on the card that was just picked, this soon (ms) after the last click on it, picks nothing more. */
+const UPNEXT_REPICK_QUIET_MS = 600;
+
 /** The list's body: skeleton cards, the cards, the failed line, or the app's empty line. */
 export function UpNextList(props: UpNextListProps): React.ReactElement {
-  const { feed, hrefOf, onPick, onOpenPerformer } = props;
+  const { feed, hrefOf, onOpenPerformer } = props;
+  // A repeated click on the card just picked (within UPNEXT_REPICK_QUIET_MS of the last click on it) picks nothing more: one pick per burst.
+  // The stamp lives in the visit (burst.ts): the watch page remounts on every scene change (key={sceneId}), and the card under the pointer is then another
+  // card, so a pick made by an earlier mount within the window also counts as the same burst.
+  const owner = React.useRef<object>({});
+  const burst = useWatchBurst();
+  React.useEffect(() => { // the list that mounts for the scene a pick moved to is still part of that burst
+    if (burst.pick !== null) {
+      const t = typeof performance !== "undefined" ? performance.now() : Date.now();
+      const at = stampAtMount(burst.pick.at, t);
+      if (at !== null) burst.pick = { ...burst.pick, at };
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const onPick = (c: SceneCardFields): void => {
+    const t = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const prev = burst.pick;
+    if (prev !== null && t - prev.at >= 0 && t - prev.at < UPNEXT_REPICK_QUIET_MS && (prev.id === String(c.id) || prev.owner !== owner.current)) {
+      burst.pick = { ...prev, at: t }; // an ignored click keeps the burst open and keeps the card and list that started it
+      return;
+    }
+    burst.pick = { id: String(c.id), at: t, owner: owner.current };
+    props.onPick(c);
+  };
   const st = useUpNextState(feed);
   const total = st.items.length + st.gap;
   const hasCards = total > 0;
+  React.useEffect(() => { // a burst stays open until the new scene's list has cards, then for the quiet time from that moment
+    if (!hasCards || burst.pick === null) return;
+    const t = typeof performance !== "undefined" ? performance.now() : Date.now();
+    if (t - burst.pick.at >= 0 && t - burst.pick.at < 10000) burst.pick = { ...burst.pick, at: t };
+  }, [hasCards]); // eslint-disable-line react-hooks/exhaustive-deps
   const hostEl = React.useContext(WatchUpNextHostContext);
   const splitOn = props.split === true && hostEl !== null;
   // W-10 (piece B): K counts whole ROWS of `cols` cards (side form: W-06 n; Shell.tsx watchUpNextColsOf)

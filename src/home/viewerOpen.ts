@@ -29,7 +29,7 @@ export interface OpenGalleryRequest {
   readonly imageId: string | null;
   /** The card's rectangle, or null (the plain flight). */
   readonly origin: ViewerOrigin | null;
-  /** Grid mode (a Feed post). The viewer's grid is not built yet: the session shows the single photo. */
+  /** Grid mode (a Feed post). The viewer opens in its grid (IV-15) for a gallery's photos; any other list shows the single photo. */
   readonly grid: boolean;
   readonly title: string | null;
   /** Called once, when the viewer accepted the open. */

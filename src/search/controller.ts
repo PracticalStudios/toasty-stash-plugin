@@ -19,6 +19,9 @@ import { fail, isConnectivityError, toastyError } from "../core/errors";
 import type { SearchController, SearchEntity, SearchEntityKind, SearchPage, SearchReadKind, SearchSource, SearchState } from "./api";
 import { SEARCH_ENTITY_KINDS, SEARCH_MIN_CHARS, SEARCH_PAGE_SIZE, SEARCH_STALL_MS, searchHref, searchTopPick } from "./state";
 
+/** An Enter on the same words this soon after the last one (ms) starts no new search. */
+export const SEARCH_REPEAT_MS = 1000;
+
 export const SEARCH_IDLE_STATE: SearchState = {
   query: "", phase: "idle", items: [], total: null, loadingMore: false, stalled: false, exhausted: false, failure: null,
   moreFailure: null, top: null, failedKinds: [], tooShort: false,
@@ -56,6 +59,19 @@ export function createSearchController(deps: {
   let entity: SearchEntity | null = null;
   let nextPage = 2;
   let reloading = false;
+
+  /** The words of the last search that was started and the window in which a repeat of them starts nothing. */
+  let repeatQ: string | null = null;
+  let repeatTimer: number | null = null;
+  function clearRepeat(): void {
+    if (repeatTimer !== null) { platform.scheduler.clearTimeout(repeatTimer); repeatTimer = null; }
+    repeatQ = null;
+  }
+  function armRepeat(q: string): void {
+    if (repeatTimer !== null) platform.scheduler.clearTimeout(repeatTimer);
+    repeatQ = q;
+    repeatTimer = platform.scheduler.setTimeout(() => { repeatTimer = null; }, SEARCH_REPEAT_MS);
+  }
 
   function patch(p: Partial<SearchState>): void {
     st = { ...st, ...p };
@@ -295,6 +311,14 @@ export function createSearchController(deps: {
       // The same words again keep the results that are there or on their way (search_controller.dart:285).
       // A NEW arrival (`fresh`: Enter, a link) is a new search and reads again; only a return (Back / Forward) keeps.
       if (opts?.fresh !== true && q === st.query && st.phase !== "error" && st.failedKinds.length === 0) return Promise.resolve();
+      // Enter on the same words refreshes, but a quick repeat does not: while those words' search runs, or within
+      // SEARCH_REPEAT_MS of the last Enter on them, a repeat starts nothing (each press keeps the window open).
+      if (opts?.fresh === true && q === repeatQ && st.phase !== "error" && (repeatTimer !== null || (st.phase === "loading" && q === st.query))) {
+        armRepeat(q);
+        return Promise.resolve();
+      }
+      if (opts?.fresh === true) armRepeat(q);
+      else clearRepeat();
       return run(q);
     },
     loadMore,
@@ -302,6 +326,7 @@ export function createSearchController(deps: {
     pause(): void {
       if (disposed) return;
       stopRun();
+      clearRepeat();
       if (off !== null) { off(); off = null; }
       // A read that was aborted can never finish: its words are not "kept" (a return reads them again); a shown list stays for Back.
       if (st.phase === "loading") patch({ ...SEARCH_IDLE_STATE });
@@ -310,6 +335,7 @@ export function createSearchController(deps: {
     dispose(): void {
       if (disposed) return;
       stopRun();
+      clearRepeat();
       disposed = true;
       if (off !== null) { off(); off = null; }
       listeners.clear();

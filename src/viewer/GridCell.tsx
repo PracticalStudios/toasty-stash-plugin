@@ -120,7 +120,7 @@ export function GridCell(props: GridCellProps): React.ReactElement {
           const r = el !== null ? el.getBoundingClientRect() : { left, top, width, height };
           onOpen(picture.id, { left: r.left, top: r.top, width: r.width, height: r.height });
         }}
-        attrs={{ "data-iv15-cell": picture.id, ...(inert ? { tabindex: "-1" } : {}) }}
+        attrs={{ "data-iv15-cell": picture.id, ...(inert ? { tabIndex: "-1" } : {}) }}
       >
         {hasThumb ? <CellImage key={picture.thumbUrl as string} url={picture.thumbUrl as string} role="thumb" retry onShown={() => setThumbShown(true)} /> : null}
         {showFull ? <CellImage key={picture.fullUrl as string} url={picture.fullUrl as string} role="full" retry={false} onShown={() => undefined} /> : null}

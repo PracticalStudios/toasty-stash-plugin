@@ -714,6 +714,14 @@ export default function Feed(): React.ReactElement {
   // saved-filter picks; the controller holds what the list shows. Apply and Clear filters grow `appliedSerial`: then the
   // controller is told (the app calls setFilters each time, feed_sheets.dart:246-266).
   const [panel, panelDispatch] = React.useReducer(panelReducer, undefined, () => initialPanelState(c.view().filters, c.view().settings.filterMode));
+  const filterPress = React.useRef<(() => void) | null>(null);
+  const filterPhase = view.phase;
+  React.useEffect(() => {
+    if (filterPhase === "idle" || filterPhase === "starting" || filterPress.current === null) return;
+    const open = filterPress.current;
+    filterPress.current = null;
+    open();
+  }, [filterPhase]);
   const lastSerial = React.useRef(panel.appliedSerial);
   React.useEffect(() => {
     if (panel.appliedSerial === lastSerial.current) return;
@@ -1240,7 +1248,11 @@ export default function Feed(): React.ReactElement {
           paused={paused}
           onMode={(m: FeedFilterMode) => c.setMode(m)}
           onSort={() => { setSortAnchor(document.querySelector<HTMLElement>('.ts-feed-toolbar [data-component="C-F05"]')); setSortOpen(true); }}
-          onFilter={() => panelDispatch({ type: "open", applied: c.view().filters, mode: c.view().settings.filterMode })}
+          onFilter={() => {
+            const open = (): void => panelDispatch({ type: "open", applied: c.view().filters, mode: c.view().settings.filterMode });
+            // A press before the saved state is read (the phase is idle or starting) is kept: the window opens on the read mode and filters.
+            if (phase === "idle" || phase === "starting") filterPress.current = open; else open();
+          }}
           onSettings={() => {
             setGridDraft(null);
             setSettingsAnchor(document.querySelector<HTMLElement>('.ts-feed-toolbar [data-component="C-F07"]'));

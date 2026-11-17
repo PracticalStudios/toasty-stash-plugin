@@ -48,6 +48,8 @@ import type { Result } from "../core/api";
 
 // ---- constants (app files and lines in the comments) ----------------------------------------------------------------
 
+/** A burst of chip / sort changes reloads once, this long after the last press (longer than a quick repeat press). */
+export const FEED_SETTLE_MS = 300;
 /** feed_background_build.dart:74 feedFirstChunkWait: the Feed waits at most one chunk for the library copy. */
 export const FEED_READY_WAIT_MS = 1000;
 /** feed_controller_actions.dart:84: a control change reloads after 200 ms. */
@@ -182,6 +184,13 @@ class FeedControllerImpl implements FeedController {
   private stateLoaded = false;
   private visible = true;
   private readonly whenLoaded: Array<() => void> = [];
+  private pendingSettings: Record<string, unknown> | null = null;
+  /** A list read has started at least once: before that, a settings change (an early press replayed at load) has no built list to differ from. */
+  private listStarted = false;
+  /** The first list read waits here while presses are still settling (a burst picks the list once): resolved when the settle ends, a reset or dispose. */
+  private settleWaiters: Array<() => void> = [];
+  /** A press made before the first list read (not in the error state) is settling: that read waits for it. */
+  private firstReadHeld = false;
   private loadedWaiters: Array<() => void> = [];
   private reloadWaiters: Array<() => void> = [];
 
@@ -194,6 +203,10 @@ class FeedControllerImpl implements FeedController {
   private ownWrite = 0;
 
   private loadTimer: number | null = null;
+  /** A burst of chip / sort changes waits here (FEED_SETTLE_MS after the last press); `listSettings` are the settings
+   *  the list on screen was built from, so a burst that ends on them reloads nothing. */
+  private settleTimer: number | null = null;
+  private listSettings: FeedSettings | null = null;
   private hydrateTimer: number | null = null;
   private saveTimer: number | null = null;
   private readonly unsubs: Unsubscribe[] = [];
@@ -458,8 +471,19 @@ class FeedControllerImpl implements FeedController {
       void this.hydrate(this.gen, true);
       this.startPrefetch();
     } else {
+      // The first read starts with the settings the presses have settled on, never with a pick of a burst that is still going on.
+      if (this.firstReadHeld && this.settleTimer !== null) {
+        await new Promise<void>((res) => this.settleWaiters.push(res));
+        if (!this.live(run)) return;
+      }
       await this.loadPage();
     }
+  }
+
+  private flushSettleWaiters(): void {
+    const w = this.settleWaiters;
+    this.settleWaiters = [];
+    for (const r of w) r();
   }
 
   /** Session start (feed_controller_unverified.dart:42-70, FS-055): profile rows, precomputed lifts and coverage from
@@ -620,6 +644,7 @@ class FeedControllerImpl implements FeedController {
     const ranked = feedSortRanked(sort);
     if (ranked && this.inputs === null) return;
     this.loading = true;
+    this.listStarted = true;
     const token = ++this.loadToken;
     const gen = this.gen;
     const page = this.page;
@@ -847,9 +872,13 @@ class FeedControllerImpl implements FeedController {
   /** Every control change (FS-041): page work of the old generation dropped, folds cleared, pipeline reset, prefetch and
    *  harvest dropped, instant cache cleared, shown history emptied, list emptied, reload after 200 ms. False when a
    *  failed start keeps its own Reload. */
-  private reset(): boolean {
+  private reset(loadDelayMs: number = FEED_RESET_RELOAD_MS): boolean {
     if (this.state.phase === "error" && this.inputs === null) return false;
     this.gen++;
+    if (this.settleTimer !== null) this.deps.platform.scheduler.clearTimeout(this.settleTimer);
+    this.settleTimer = null;
+    this.flushSettleWaiters();
+    this.listSettings = null;
     this.deps.folds.surfaceReset("feed");
     this.pipeline.reset(this.constraints());
     this.prefetch = null;
@@ -875,7 +904,7 @@ class FeedControllerImpl implements FeedController {
       void this.loadPage().finally(() => {
         for (const w of waiters) w();
       });
-    }, FEED_RESET_RELOAD_MS);
+    }, loadDelayMs);
     return true;
   }
 
@@ -900,7 +929,20 @@ class FeedControllerImpl implements FeedController {
    *  every change clears the instant cache and re-blends. Before the state is read it waits (FS-068). */
   applySettings(partial: Readonly<Record<string, unknown>>): void {
     if (!this.stateLoaded && this.state.phase !== "error") {
-      this.whenLoaded.push(() => this.applySettings(partial));
+      // One pending action, not one per press: later presses overwrite the same keys of it (a press on another knob adds that knob only).
+      this.pendingSettings = { ...(this.pendingSettings ?? {}), ...partial };
+      if (this.whenLoaded.length === 0) {
+        this.whenLoaded.push(() => {
+          const p = this.pendingSettings;
+          this.pendingSettings = null;
+          if (p !== null) this.applySettings(p);
+        });
+      }
+      // The pick shows at once (the chip or sort the reader pressed), and it wins: the read state replaces the shown settings
+      // only for a moment, then the queued pick runs on it (onLoaded). Nothing is saved or reloaded before the state is read.
+      try {
+        this.emit({ settings: this.state.settings.merge({ ...partial }, feedKnobsCodec) });
+      } catch { /* a pick that cannot be shown yet is still applied when the state is read */ }
       return;
     }
     const s = this.algo();
@@ -912,7 +954,21 @@ class FeedControllerImpl implements FeedController {
     this.emit({ settings: after });
     this.instant.clear();
     this.reblend();
-    if (feedSettingsReload(before, after)) this.reset();
+    if (this.listStarted) this.listSettings ??= before;
+    else if (this.state.phase !== "error") this.firstReadHeld = true;
+    // The chip or sort shown changes at once; the reload waits until the presses stop, and is skipped when the last
+    // press leaves the settings the list was built from.
+    const sch = this.deps.platform.scheduler;
+    if (this.settleTimer !== null) sch.clearTimeout(this.settleTimer);
+    this.settleTimer = sch.setTimeout(() => {
+      this.settleTimer = null;
+      this.firstReadHeld = false;
+      this.flushSettleWaiters();
+      const built = this.listSettings;
+      this.listSettings = null;
+      if (this.disposed || built === null) return;
+      if (feedSettingsReload(built, this.stateLoaded ? this.algo().settings : after)) this.reset(0);
+    }, FEED_SETTLE_MS);
   }
 
   /** feed_controller_actions.dart:259-273: saved, no reload. The interface also takes the volume (see hand-back). */
@@ -1259,8 +1315,10 @@ class FeedControllerImpl implements FeedController {
     this.disposed = true;
     this.run++;
     const sch = this.deps.platform.scheduler;
-    for (const t of [this.loadTimer, this.hydrateTimer, this.saveTimer]) if (t !== null) sch.clearTimeout(t);
-    this.loadTimer = this.hydrateTimer = this.saveTimer = null;
+    for (const t of [this.loadTimer, this.settleTimer, this.hydrateTimer, this.saveTimer]) if (t !== null) sch.clearTimeout(t);
+    this.settleTimer = null;
+    this.flushSettleWaiters();
+    this.loadTimer =this.hydrateTimer = this.saveTimer = null;
     for (const u of this.unsubs.splice(0)) {
       try {
         u();

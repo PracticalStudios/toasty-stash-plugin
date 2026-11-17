@@ -232,6 +232,12 @@ export const Pager = React.forwardRef<ReelsPagerHandle, PagerProps>(function Pag
       if (a === null) return;
       if (a === "toStage") {
         e.preventDefault();
+        // In full screen (a browser that hands us Escape) the key leaves it at once, also from a control (a window just closed puts focus on its button): no press spent on focus
+        const fs = typeof document !== "undefined" ? document.fullscreenElement : null;
+        if (e.key === "Escape" && fs && rootRef.current !== null && fs.contains(rootRef.current)) {
+          p.onAction("back", "key");
+          return;
+        }
         focusStage();
         return;
       }

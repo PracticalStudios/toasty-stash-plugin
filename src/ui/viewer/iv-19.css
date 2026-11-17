@@ -9,6 +9,10 @@
   opacity: 0; transform: scale(0.96); transform-origin: center center;
   transition: opacity var(--iv19-ms, 400ms) var(--ts-ease-sheet), transform var(--iv19-ms, 400ms) var(--ts-ease-sheet); }
 .ts-iv19:focus, .ts-iv19:focus-visible { outline: none; }
+/* The clear click-barrier of a window (--ts-z-scrim) would sit UNDER this layer (--ts-z-sheet), so a click outside the Options window
+   reached the grid (closed the viewer, or opened the photo under the pointer). While the layer is up the barrier sits just under the
+   windows (--ts-z-window; the barrier comes first in its portal, so the window stays on top). */
+body:has(.ts-iv19) .ts-window-barrier { z-index: var(--ts-z-window); }
 .ts-iv19[data-in="true"] { opacity: 1; transform: none; }
 /* the card pop: the layer starts as the card's rectangle and grows; a close that stays on the opened photo shrinks back into it */
 .ts-iv19[data-fly="card"] { transition-timing-function: cubic-bezier(0.2, 0.6, 0.1, 1); }

@@ -31,14 +31,18 @@ export interface GridOptionsProps {
 export function GridOptions(props: GridOptionsProps): React.ReactElement | null {
   const { open, anchor, overlays, size, fullRes, onSize, onFullRes, onDismiss } = props;
   const label = text("feedGridSizeLabel");
+  // The window's end edge meets the button's end edge. AnchoredWindow mirrors its placement only with fitFrame (which the viewer must not
+  // use: it holds the box inside the page's .ts-screen, under this layer), so in right-to-left the mirrored side is asked for here.
+  const rtl = typeof document !== "undefined" && (document.documentElement.getAttribute("dir") === "rtl" || getComputedStyle(document.documentElement).direction === "rtl");
   return (
     <AnchoredWindow
       open={open && anchor !== null}
       anchor={anchor}
-      align="end"
+      align={rtl ? "start" : "end"}
       variant="compact"
       title={text("imageGridOptions")}
       holdPosition
+      overStrip
       overlays={overlays}
       onDismiss={onDismiss}
     >

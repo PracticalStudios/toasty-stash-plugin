@@ -80,6 +80,7 @@ import type { ReelsSavedChange } from "./filter/Saved";
 import { reelsPlaybackSlot } from "./filter/Playback";
 import { ReelsDetails, REELS_DETAILS_PANEL_ID } from "./Details";
 import { reelsIsDeskForm, reelsPanelPushes } from "./stageFit";
+import { useReelsFullscreen } from "./fullscreen";
 import type { ReelsFilterSlots } from "../ui/props";
 
 // =====================================================================================================================
@@ -145,6 +146,7 @@ function reelsSession(): ReelsSession {
   const controller = createReelsController({
     now: () => platform.clock.nowMs(),
     nextSeed: (limit) => platform.random.nextInt(Math.max(1, limit)),
+    settleReloads: true,
   });
   const scenes = createReelsSceneDetails({
     stash: s.stash, log: platform.log,
@@ -441,14 +443,27 @@ export default function Reels(): React.ReactElement {
   // where a held key (one reel per slide, Pager.tsx) and the wheel (one per 450 ms, landing.ts) were already limited. A button now moves at most one reel per slide
   // (PAGER_SLIDE_MS, the held key's limit); the first click is never delayed.
   const lastButtonMoveAt = React.useRef(-Infinity);
+  // Full screen (owner 2026-11-17): the screen's frame goes full screen (the stage, its column and its overlays; not the plugin's strip or side panel).
+  // The host div has no box (display: contents); its parent is the frame. F stays Fill / Fit (an existing key); the button and the browser's Escape are the way.
+  const hostRef = React.useRef<HTMLDivElement>(null);
+  const fullscreen = useReelsFullscreen(() => hostRef.current !== null ? hostRef.current.parentElement : null);
+  const { exit: exitFullscreen, isOn: fullscreenIsOn } = fullscreen;
+  const detailsOpenRef = React.useRef(false); // set below, where the details' open state is known
   const onAction = React.useCallback((action: ReelsInputAction, source: "wheel" | "button" | "key"): void => {
+    // Escape in full screen leaves full screen (a browser that hands us the key); it does not also leave Reels.
+    // With Scene info open the first Escape closes it (as Sort and Filter close their window first), the next one leaves full screen.
+    if (action === "back" && source === "key" && fullscreenIsOn() && !detailsOpenRef.current) { exitFullscreen(); return; }
     if (source === "button" && (action === "next" || action === "previous")) {
       const t = h.services.platform.clock.nowMs();
       if (t - lastButtonMoveAt.current < PAGER_SLIDE_MS) return;
       lastButtonMoveAt.current = t;
     }
     // [desktop] The click or key that unlocked the page's sound only unlocks it: it does not also mute (the watch page's rule).
-    if (action === "mute" && skipToggleAfterUnlock(mutedRef.current, soundFlags.unlockedAt.current, h.services.platform.clock.nowMs())) return;
+    // Only that one press is swallowed: the stamp is used up, so a second press right after toggles.
+    if (action === "mute" && skipToggleAfterUnlock(mutedRef.current, soundFlags.unlockedAt.current, h.services.platform.clock.nowMs())) {
+      soundFlags.unlockedAt.current = null;
+      return;
+    }
     if (action === "info") {
       openedByButton.current = false;
       rt.dispatch({ type: "ReelsToggleInfo" });
@@ -456,7 +471,7 @@ export default function Reels(): React.ReactElement {
     }
     if (gestures.current !== null) gestures.current.input(action, source);
     else rt.input(action, source);
-  }, [rt, s]);
+  }, [rt, s, exitFullscreen, fullscreenIsOn]);
 
   // ---- windows (anchored on their pills) ----
   const [sortAnchor, setSortAnchor] = React.useState<HTMLElement | null>(null);
@@ -512,6 +527,7 @@ export default function Reels(): React.ReactElement {
   // ---- the details (RL-10): the panel beside the column in the desktop form, the app's overlay in the phone form (RS8, stageFit.ts) ----
   const beside = sc !== null && sc.panelBeside;
   const detailsOpen = sc !== null && (beside ? reelsInfoPanelOpen(sc) : overlay === "info");
+  detailsOpenRef.current = detailsOpen;
   const detailsId = beside ? settledId : infoId;
   const [markersOpen, setMarkersOpen] = React.useState(false);
   React.useEffect(() => setMarkersOpen(false), [detailsId, detailsOpen]);
@@ -595,6 +611,7 @@ export default function Reels(): React.ReactElement {
           onOpenSort={(a) => { setSortAnchor(a); rt.dispatch({ type: "ReelsOpenSort" }); }}
           onOpenFilter={(a) => { setFilterAnchor(a); rt.dispatch({ type: "ReelsOpenFilter" }); }}
           onRefresh={() => undefined}
+          fullscreen={fullscreen.supported ? { on: fullscreen.on, onToggle: fullscreen.toggle } : undefined}
           phoneActions={count > 0 ? {
             disabled: infoId === null,
             liked: infoId !== null && view.liked(infoId),
@@ -624,6 +641,7 @@ export default function Reels(): React.ReactElement {
         onLevel: (c, phase) => rt.dispatch({ type: "ReelsSetSound", muted: c.muted, volume: c.volume, commit: phase === "commit" }),
         onPointerDone: () => h.link.focusStage() }}
       like={{ liked: infoId !== null && view.liked(infoId), onToggle: () => rt.input("like", "button") }}
+      fullscreen={fullscreen.supported ? { on: fullscreen.on, onToggle: fullscreen.toggle } : undefined}
       info={{
         open: detailsOpen,
         controls: beside ? REELS_DETAILS_PANEL_ID : undefined, // the overlay form is the kit's Sheet, which has no id to point at
@@ -675,7 +693,7 @@ export default function Reels(): React.ReactElement {
 
   return (
     <ScreenFrame screen="reels" className="ts-reels-screen">
-      <div style={STAGE_HOST_STYLE}>
+      <div ref={hostRef} style={STAGE_HOST_STYLE}>
       <Pager
         ref={h.link.ref}
         componentId="C-R01"

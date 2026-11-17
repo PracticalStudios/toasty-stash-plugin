@@ -60,6 +60,7 @@ import type { WatchTracking } from "./tracking";
 import { watchServices } from "./services";
 import { watchOpenState } from "./shape";
 import { createWatchBus } from "./bus";
+import { WatchBurstContext, newWatchBurst } from "./burst";
 import { WatchControls } from "./Controls";
 import type { WatchUpNextControl } from "./Controls";
 import type { WatchCaptionTrack } from "./Stage";
@@ -457,10 +458,13 @@ export function WatchScene(props: WatchSceneProps): React.ReactElement {
   const { sceneId, query, poster, seams } = props;
   const feed = React.useMemo(() => new UpNextFeed(forYouUpNextSource(watchServices().services.forYou)), []);
   React.useEffect(() => () => feed.dispose(), [feed]);
+  const burst = React.useMemo(() => newWatchBurst(), []); // the Next / Previous / Up next burst stamps outlive the page's remount for each scene
   React.useEffect(() => () => { resetWatchVisitRate(); resetWatchVisitLoop(); }, []); // W2-6: the speed (and P7's loop choice) is kept for the visit; leaving the page ends it
   return (
     <ScreenFrame screen="watch" className="ts-watch">
-      {sceneId !== "" ? <WatchPage key={sceneId} sceneId={sceneId} query={query} posterFromCard={poster} feed={feed} seams={seams} /> : null}
+      <WatchBurstContext.Provider value={burst}>
+        {sceneId !== "" ? <WatchPage key={sceneId} sceneId={sceneId} query={query} posterFromCard={poster} feed={feed} seams={seams} /> : null}
+      </WatchBurstContext.Provider>
     </ScreenFrame>
   );
 }

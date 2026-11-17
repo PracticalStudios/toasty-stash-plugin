@@ -96,8 +96,7 @@ export function SceneMedia(props: SceneMediaViewProps): React.ReactElement {
   const handedOff = state === "handedOff";
   const live = hasFrame && (state === "playing" || state === "paused" || handedOff);
   const ring = state === "loading" || state === "retrying" || state === "paused";
-  // A soft scrim at the top and the foot keeps the white overlay text readable over a white picture (the row names text
-  // shadows only; the scrim tokens are the ones the Reels chrome uses). Not drawn when nothing sits on the frame.
+  // The overlay text stays readable by its own shadow, as in the app (no scrim is drawn: fd-05.css). The class is only a marker that text sits on the frame.
   const hasText = (studio !== null && studio.trim() !== "") || (resolution !== null && resolution.trim() !== "") || (durationSec !== null && durationSec > 0)
     || (state === "playing" && progress !== null);
   const cls = ["ts-feed-media", "ts-on-media", live ? (handedOff ? "is-handed-off" : "is-playing") : "", hasText && !handedOff ? "has-scrim" : ""].filter(Boolean).join(" ");
@@ -106,7 +105,7 @@ export function SceneMedia(props: SceneMediaViewProps): React.ReactElement {
 
   return (
     <div className={cls} style={style} data-component="C-F17" data-state={state} data-live={live ? "true" : "false"}>
-      <span className="ts-feed-media__pic"><Picture src={posterUrl} alt="" shape="wide" /></span>
+      <span className="ts-feed-media__pic"><Picture src={posterUrl} alt="" shape="wide" fit="contain" /></span>
       <div ref={setBox} className="ts-feed-media__live" data-component="C-F18" />
       <Pressable className="ts-feed-media__hit" ariaLabel={text("feedPlay")} href={href} pin={pins?.hit} onPress={onOpen} />
       {handedOff ? null : <StudioOverlay studio={studio} studioId={studioId} />}

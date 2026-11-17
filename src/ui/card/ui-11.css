@@ -7,6 +7,10 @@
    C-F10) places each cell absolutely (left and width of its column, translateY), inline. The list's height, the window's
    offset and the column count are set inline by the component (they change while scrolling). */
 .ts-vlist { position: relative; overflow-anchor: none; min-width: 0; }
+/* What follows the list (the end-of-list slot, "more") is no scroll anchor either: with the reader at the page's end, Firefox anchored on the slot,
+   and every page that arrived pushed the slot down and carried the page with it (to the new end, which asked for the next page: a runaway to the
+   end of the whole list). The engine alone keeps the reader's place. */
+.ts-vlist ~ * { overflow-anchor: none; }
 .ts-vlist__probe { position: absolute; top: 0; left: 0; right: 0; height: 0; visibility: hidden; pointer-events: none; }
 .ts-vlist__window { position: absolute; top: 0; left: 0; right: 0; display: grid; align-items: start; column-gap: var(--ts-vlist-col-gap, var(--ts-card-gap)); row-gap: var(--ts-vlist-gap, var(--ts-card-gap)); }
 .ts-vlist__cell { min-width: 0; box-sizing: border-box; }

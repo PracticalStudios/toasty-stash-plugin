@@ -117,6 +117,8 @@ export function createReelsController(deps: {
   readonly now: () => number;
   readonly nextSeed: (limit: number) => number;
   readonly initial?: ReelsState;
+  /** True: a sort / filter / picks change asks the runtime to wait (ReelsReloadSoon -> ReelsReloadDue) instead of reloading at once. */
+  readonly settleReloads?: boolean;
 }): ReelsController {
   const { now, nextSeed } = deps;
   let s: ReelsState = deps.initial ?? initialReelsState();
@@ -179,6 +181,15 @@ export function createReelsController(deps: {
   const effectiveSceneIds = (): ReadonlyArray<string> | null =>
     s.picks.favorites ? [...s.likedSceneIds].sort() : null;
 
+  /** What the list on screen is loaded with (sort, filter, picks, favorite ids), as text; null before the first load. */
+  let builtKey: string | null = null;
+  const reloadKey = (): string => JSON.stringify([s.sort, s.filter, s.picks, effectiveSceneIds()]);
+  /** A sort / filter / picks change: the choice shows at once, the reload waits for the runtime's quiet time (ReelsReloadDue). */
+  const reloadSoon = (direct: () => void = () => requestReload()): void => {
+    if (deps.settleReloads === true) emit({ type: "ReelsReloadSoon" });
+    else direct(); // the pure machine alone (no runtime clock): the app's immediate reload
+  };
+
   // ---- list part (reels_controller_list.dart) ----------------------------------------------------------------------
 
   /** list 13-46 (RD-011..RD-014, D17 fix 1, D253). */
@@ -223,13 +234,14 @@ export function createReelsController(deps: {
   const setSort = (sort: SortSpec): void => {
     set({ sort, resolvedSort: null });
     persist();
-    loadScenes();
+    reloadSoon(loadScenes);
   };
 
   /** list 77-98 (RD-003, RD-021). */
   const loadScenes = (): void => {
     if (s.isLoading || s.pendingFilterName !== null) return;
     const resolved = reelsSortResolveForLoad(s.sort, nextSeed);
+    builtKey = reloadKey();
     const req: ReelsPageRequest = {
       requestId: s.nextRequestId, page: 1, perPage: REELS_PAGE_SIZE, sort: resolved,
       sceneFilter: effectiveSceneFilter(), ids: effectiveSceneIds(), append: false,
@@ -398,14 +410,14 @@ export function createReelsController(deps: {
       pendingFilterName: null,
     });
     persist();
-    requestReload();
+    reloadSoon();
   };
 
   /** filters 133-141 (RD-031, D60.4). */
   const selectAllScenes = (): void => {
     set({ filter: REELS_ALL_SCENES, resolvedSort: null, pendingFilterName: null });
     persist();
-    requestReload();
+    reloadSoon();
   };
 
   /** filters 145-155 (RD-032, D229, D253). */
@@ -413,7 +425,7 @@ export function createReelsController(deps: {
     if (reelsPicksIsEmpty(s.picks) && !reelsFilterIsSaved(s.filter)) return;
     set({ picks: REELS_PICKS_NONE, filter: REELS_ALL_SCENES, resolvedSort: null, pendingFilterName: null });
     persist();
-    requestReload();
+    reloadSoon();
   };
 
   // ---- screen lifecycle (controller 448-476) -----------------------------------------------------------------------
@@ -831,6 +843,10 @@ export function createReelsController(deps: {
       case "ReelsRetryLoad":
         retryLoad();
         return;
+      case "ReelsReloadDue":
+        // the presses stopped: reload only when the list on screen was loaded with something else (a burst that ends where it began reads nothing)
+        if (s.started && reloadKey() !== builtKey) requestReload();
+        return;
       case "ReelsScreenEntered":
         enterScreen(reelsTrackingAllowed(intent.serverTrackActivity), intent.panelBeside, intent.panelPushes === true);
         return;
@@ -1010,7 +1026,7 @@ export function createReelsController(deps: {
           pendingFilterName: null,
         });
         persist();
-        requestReload();
+        reloadSoon();
         readSavedFilters();
         return;
       case "ReelsSavedFilterDeleted":
@@ -1023,7 +1039,7 @@ export function createReelsController(deps: {
         if (reelsPicksEquals(intent.picks, s.picks)) return;
         set({ picks: intent.picks });
         persist();
-        requestReload();
+        reloadSoon();
         return;
       case "ReelsLikesChanged": {
         // controller 393-402 (RD-036).
@@ -1075,7 +1091,7 @@ export function createReelsController(deps: {
           pendingFilterName: null,
         });
         persist();
-        loadScenes();
+        reloadSoon(loadScenes);
         return;
       case "ReelsSetQuickFilter":
         // controller 419-426 (RD-110).
@@ -1085,7 +1101,7 @@ export function createReelsController(deps: {
           pendingFilterName: null,
         });
         persist();
-        loadScenes();
+        reloadSoon(loadScenes);
         return;
       default: {
         const never: never = intent;

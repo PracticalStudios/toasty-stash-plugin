@@ -128,6 +128,13 @@ export interface OverlayHistoryPort extends HistoryPort {
   pushAt?(state: unknown, search: string): void;
   /** IV-19a: merge `state` into the current entry's state (same address): puts a marker back after a router replace. */
   mark?(state: unknown): void;
+  /** While an overlay is open the browser must not restore a scroll place when a pop lands on the page's entry (Chromium restores the entry's
+   *  OLD place on the history.back() that closes a Dialog: the page jumped from 0 to 300). true: the current entry (and the entries pushed
+   *  from it) keep the page where it is; false: the browser's own setting comes back, so a later Back to this entry restores as before. */
+  scrollManual?(on: boolean): void;
+  /** The page was loaded onto an entry that still carries an overlay marker of a former page (a reload with an overlay open): that page had set "manual" and
+   *  the entry kept it; the browser's default "auto" comes back. */
+  scrollReset?(): void;
 }
 
 function getMark(state: unknown): Mark | null {
@@ -143,7 +150,27 @@ function getMark(state: unknown): Mark | null {
 
 /** window.history as an OverlayHistoryPort. */
 export function createBrowserHistoryPort(win: Window = window): OverlayHistoryPort {
+  // The setting belongs to the history ENTRY: an overlay that ends on another entry (a route change under it, a Back past it, a Forward onto its dead
+  // entry) left the entry it had set to "manual" for good. `was` is the browser's own value, kept for the page's life: every time an overlay is not open
+  // and the entry we land on reads "manual", the browser's value comes back.
+  let was: ScrollRestoration | null = null;
   return {
+    scrollManual(on) {
+      try {
+        const cur = win.history.scrollRestoration;
+        if (on) {
+          if (cur !== "manual") was = cur;
+          win.history.scrollRestoration = "manual";
+        } else if (was !== null && cur === "manual") {
+          win.history.scrollRestoration = was;
+        }
+      } catch { /* a browser without the setting restores as it does */ }
+    },
+    scrollReset() {
+      try {
+        if (win.history.scrollRestoration === "manual") win.history.scrollRestoration = "auto";
+      } catch { /* a browser without the setting restores as it does */ }
+    },
     push(state) {
       const cur = win.history.state;
       const base = cur && typeof cur === "object" ? (cur as object) : {};
@@ -221,6 +248,7 @@ export function createOverlayHistory(history: HistoryPort): AddressOverlayHistor
       // top entry may be a queued, unpushed one and reconcile would drop it; the next action's reconcile still runs.
       expected = 0;
       flush();
+      scrollAuto();
       resolveSettled();
     }, HISTORY_BACK_TIMEOUT_MS);
     // Never keep a node process (a test run) alive for this timer.
@@ -246,7 +274,13 @@ export function createOverlayHistory(history: HistoryPort): AddressOverlayHistor
     }
   }
 
+  /** No overlay is open and no back() is pending: the browser restores places by itself again. */
+  function scrollAuto(): void {
+    if (!stack.length && expected === 0 && port.scrollManual) port.scrollManual(false);
+  }
+
   function pushEntry(e: Entry): void {
+    if (port.scrollManual) port.scrollManual(true);
     const mark = { [MARK]: { sid, id: e.id, n: stack.indexOf(e) + 1 } };
     if (e.search !== null && port.pushAt) port.pushAt(mark, e.search);
     else port.push(mark);
@@ -290,6 +324,7 @@ export function createOverlayHistory(history: HistoryPort): AddressOverlayHistor
     const m = getMark(port.current());
     if (top.pushed && m && m.sid === sid && m.id === top.id) return;
     removeFrom(0, { focus: false });
+    scrollAuto();
   }
 
   function popBack(count: number): void {
@@ -306,6 +341,7 @@ export function createOverlayHistory(history: HistoryPort): AddressOverlayHistor
   function closeFrom(index: number, skip?: Entry): void {
     const backs = removeFrom(index, { skip, focus: true });
     popBack(backs);
+    scrollAuto();
   }
 
   function handlePop(state: unknown): void {
@@ -317,6 +353,7 @@ export function createOverlayHistory(history: HistoryPort): AddressOverlayHistor
       } else {
         disarm();
         flush();
+        scrollAuto();
         resolveSettled();
       }
       return;
@@ -342,11 +379,13 @@ export function createOverlayHistory(history: HistoryPort): AddressOverlayHistor
     }
     if (target < stack.length) removeFrom(target, { focus: true });
     if (strip && port.unmark) port.unmark();
+    scrollAuto();
   }
 
   // Reload with an overlay open: the entry still carries the old page's marker. It never reopens; remove the marker.
   if (port.current && getMark(port.current())) {
     if (port.unmark) port.unmark();
+    if (port.scrollReset) port.scrollReset();
   }
   port.onPop(handlePop);
 

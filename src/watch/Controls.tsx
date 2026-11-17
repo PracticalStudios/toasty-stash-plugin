@@ -22,6 +22,7 @@ import type { SoundState, SoundStateView } from "../player/api";
 import { Pressable } from "../ui/Pressable";
 import { SoundControl } from "../ui/SoundControl";
 import { skipToggleAfterUnlock } from "../ui/soundLevel";
+import { stampAtMount, useWatchBurst } from "./burst";
 import { resolveText, text, webText } from "../ui/text";
 import type { Text } from "../ui/props";
 import { ReelsFlash } from "../reels/Flash";
@@ -167,6 +168,8 @@ function targetKindOf(t: EventTarget | null): WatchKeyTarget | "outside" {
 /** The player of the key press that started the key's hold (W2-4): a scene change mounts a new player, and the old hold must not go on in it. */
 let holdOwner: object | null = null;
 
+/** A Next / Previous press this soon (ms) after the last one starts no second scene change. */
+const SCENE_MOVE_QUIET_MS = 600;
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const volumeFlash = (volume: number): Text => webText("webWatchFlashVolume", { percent: String(Math.round(volume * 100)) });
 
@@ -311,7 +314,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   const toggleMute = React.useCallback((): void => {
     const v = sound.view();
     // The click that unlocked the page's sound (the first gesture) only unlocks: the sound is on after it (src/player/sound.ts S4, S7).
-    if (skipToggleAfterUnlock(v.muted, unlockedAt.current, now())) { vis.poke(); return; }
+    if (skipToggleAfterUnlock(v.muted, unlockedAt.current, now())) { unlockedAt.current = null; vis.poke(); return; }
     sound.setMuted(!v.muted);
     flashText(!v.muted ? text("playerMuted") : volumeFlash(v.volume));
     vis.poke();
@@ -331,8 +334,24 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
 
   // ---- Previous / Next (G-WATCH-036): Next plays the first Up next scene; Previous restarts past 3 s or when nothing was played before in
   // this visit, else goes to the scene played before (player_screen_controls.dart:315-327) ----
+  // One scene change per burst: a Next or Previous press within SCENE_MOVE_QUIET_MS of the last such press (kept or ignored) asks for
+  // nothing, so a burst moves once and never chains changes that read the same scene prop.
+  // (Next and Previous count separately: one Next then one Previous are two different moves.)
+  // The stamps live in the visit (burst.ts): the watch page remounts on every scene change (key={sceneId}), which would reset a ref.
+  const burst = useWatchBurst();
+  React.useEffect(() => { // the page that mounts for the scene a burst moved to is still part of that burst
+    const t = now();
+    burst.move.next = stampAtMount(burst.move.next, t);
+    burst.move.previous = stampAtMount(burst.move.previous, t);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const moveQuiet = (dir: "next" | "previous"): boolean => {
+    const t = now();
+    const prev = burst.move[dir];
+    burst.move[dir] = t;
+    return prev !== null && t - prev >= 0 && t - prev < SCENE_MOVE_QUIET_MS;
+  };
   const goNext = React.useCallback((): void => {
-    if (upNext !== undefined && upNext.hasNext) upNext.onNext();
+    if (upNext !== undefined && upNext.hasNext && !moveQuiet("next")) upNext.onNext();
     vis.poke();
   }, [upNext, vis]);
   const goPrevious = React.useCallback((): void => {
@@ -341,7 +360,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     const act = previousAction({ ready: ph === "playing" || ph === "paused" || ph === "buffering" || ph === "ended",
       positionSec: posRef.current, hasPrevious: upNext !== undefined && upNext.hasPrevious });
     if (act === "restart") { if (h !== null) { h.seek(0); posRef.current = 0; setPos(0); } }
-    else if (act === "previous" && upNext !== undefined) upNext.onPrevious();
+    else if (act === "previous" && upNext !== undefined && !moveQuiet("previous")) upNext.onPrevious();
     vis.poke();
   }, [getHandle, upNext, vis]);
   const skipTo = React.useCallback((target: number, forward: boolean): void => {

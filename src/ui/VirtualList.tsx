@@ -1362,6 +1362,15 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
         // (A place waiting to be written to the page, a restore at Back: the view is the anchor's, not the page's y that has not been written
         // yet; with y 0 the pick would be the page's top, "a reader at the very top", and the saved place would be lost.)
         e.intent = e.readerAnchor(vt, scrollNeeded.current ? Math.max(0, e.listTop + vt - e.inset) : pageScrollY());
+        // A saved place in force (placeTarget: a restore at Back, the reader has not moved since) is the reader's unit: the pick above takes the
+        // unit that shows the most of itself, which can be a shelf under the restored row (its row's estimate error then moved the
+        // reader's card 14 px in Chromium at Back to Home). The same row with another card (Home's rows cut again for the settled column
+        // count: the saved card p4 sat in row 0 of the first cut, and the pick names that row's first card p0) is the same loss: the
+        // reader's card is the place, so the anchor's card wins (Back from the first visible For you card landed one row low).
+        if (placeTarget.current !== null && placeTarget.current.key !== null && (e.intent.index !== e.anchor.index || (e.anchor.sub ?? null) !== (e.intent.sub ?? null))) {
+          const a = e.anchor;
+          e.intent = { index: a.index, key: a.key, px: a.px, sub: a.sub, frac: 0, top: false, fit: false };
+        }
         // RL3: a unit hanging over the bar (its top more than AT_BAR above it) keeps the FRACTION of itself above the bar, taken here once.
         const h0 = e.unitOwnH(e.intent.index);
         if (e.intent.px > AT_BAR && h0 > 0) e.intent.frac = e.intent.px / h0;
@@ -1581,8 +1590,12 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       if (!exact && formChanged && oldUnitH > 0 && px > AT_BAR) px = (px / oldUnitH) * newUnitH;
       const t = placeTarget.current;
       // Also when the caller cut its items again (its rows, for a column count that settled after the first draw): found by the card's key.
-      if ((formChanged || eng.reshaped) && t !== null && t.key !== null) {
-        const ti = eng.reshaped ? eng.find(t.key, t.sub) : eng.keyIndex.get(t.key);
+      // Also when the row the anchor names is gone (Back to Home: the first draw cut the rows for another width, one row of it held the
+      // reader's card, and the next cut has no row of that key): the anchor's own card may be another card of that row, so the saved
+      // card says where the place is (Firefox landed one row above, 396 instead of 700).
+      const anchorRowGone = old.key !== null && !eng.keyIndex.has(old.key);
+      if ((formChanged || eng.reshaped || anchorRowGone) && t !== null && t.key !== null) {
+        const ti = eng.reshaped || anchorRowGone ? eng.find(t.key, t.sub) : eng.keyIndex.get(t.key);
         if (ti !== undefined) {
           // The saved place again, in the settled form: exact px when the kept heights fit (same row), else the same part of the row.
           idx = ti;

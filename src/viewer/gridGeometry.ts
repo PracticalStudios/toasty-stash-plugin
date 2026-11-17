@@ -78,6 +78,37 @@ export function gridGeometry(win: GridWindow): GridGeometry {
 
 const cache = new Map<string, AlbumLayout>();
 
+/**
+ * Keeps the mosaic's cells inside the frame and apart. The theater layout, scaled down to the stage's height, rounds each cell's
+ * x, y, width and height on their own, so a cell can end 1 or 2 px past the frame (the right edge, the bottom) or reach 1 px into
+ * its neighbour. Here a cell is cut back to the frame, and where two cells overlap the left (or upper) one gives up the overlap
+ * (the one cut is the cell that starts first, so no origin moves). The Feed's own theater keeps the layout as the app has it.
+ */
+export function snapGridCells(layout: AlbumLayout, frameWidth: number): AlbumLayout {
+  const fw = Math.max(0, frameWidth - 2 * layout.offsetX);
+  const cells = layout.cells.map((c) => ({
+    x: c.x,
+    y: c.y,
+    w: Math.max(1, Math.min(c.w, fw - c.x)),
+    h: Math.max(1, Math.min(c.h, layout.total - c.y)),
+  }));
+  for (let a = 0; a < cells.length; a++) {
+    for (let b = 0; b < cells.length; b++) {
+      if (a === b) continue;
+      const A = cells[a];
+      const B = cells[b];
+      const dx = Math.min(A.x + A.w, B.x + B.w) - Math.max(A.x, B.x);
+      const dy = Math.min(A.y + A.h, B.y + B.h) - Math.max(A.y, B.y);
+      if (dx <= 0 || dy <= 0) continue;
+      // A is the one that starts first on the axis with the smaller overlap (ties: the one earlier in the list)
+      if (dx <= dy) {
+        if (A.x < B.x || (A.x === B.x && a < b)) A.w = Math.max(1, A.w - dx);
+      } else if (A.y < B.y || (A.y === B.y && a < b)) A.h = Math.max(1, A.h - dy);
+    }
+  }
+  return { cells, total: layout.total, offsetX: layout.offsetX };
+}
+
 /** The page's mosaic (the Feed theater's coverage-scored layout) for these photo sizes in this geometry; cached. */
 export function gridLayoutFor(sizes: ReadonlyArray<AlbumImageSize>, geom: GridGeometry): AlbumLayout {
   let key = geom.frameWidth + "|" + geom.maxHeight;
@@ -89,7 +120,7 @@ export function gridLayoutFor(sizes: ReadonlyArray<AlbumImageSize>, geom: GridGe
     return hit;
   }
   // the Feed theater's own candidate cap (albumTheaterCandidateCap, 20000: the plan's figures); the app's grid passes 1200 and finds another mosaic for the same photos
-  const layout = theaterAlbumLayout(sizes, geom.frameWidth, geom.maxHeight);
+  const layout = snapGridCells(theaterAlbumLayout(sizes, geom.frameWidth, geom.maxHeight), geom.frameWidth);
   if (cache.size >= LAYOUT_CACHE_MAX) {
     const first = cache.keys().next();
     if (!first.done) cache.delete(first.value);

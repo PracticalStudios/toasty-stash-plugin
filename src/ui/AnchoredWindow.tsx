@@ -112,7 +112,7 @@ function markOverflow(el: HTMLElement): void {
  *  place() reuses instead of reading the anchor. Written by place(). */
 interface HeldPlace { left: number; top: number; keepLeft: boolean; keepTop: boolean }
 
-function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fitFrame = false, bounds: HTMLElement | null = null, hold: HeldPlace | null = null): boolean {
+function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fitFrame = false, bounds: HTMLElement | null = null, hold: HeldPlace | null = null, overStrip = false): boolean {
   if (!anchor.isConnected) return false;
   const root = document.documentElement;
   const vw = root.clientWidth;
@@ -138,7 +138,8 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
   set("--ts-window-top", "0px");
   const b0 = el.getBoundingClientRect(); // the box's own origin: a transformed ancestor cannot shift the result
   set("--ts-window-top", "calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px))");
-  const stripBottom = el.getBoundingClientRect().top - b0.top; // top strip's lower edge in viewport coordinates
+  // top strip's lower edge in viewport coordinates (overStrip: the anchor's layer covers the strip, so there is none)
+  const stripBottom = overStrip ? 0 : el.getBoundingClientRect().top - b0.top;
   set("--ts-window-top", "0px");
   const w = b0.width;
   const h = b0.height;
@@ -180,11 +181,28 @@ function place(el: HTMLElement, anchor: HTMLElement, align: "start" | "end", fit
   return visible;
 }
 
+/** The element the browser's full screen is on, when there is one (a window drawn elsewhere would be invisible); null: the window goes to <body>. */
+function fullscreenHost(): HTMLElement | null {
+  if (typeof document === "undefined") return null;
+  const fs = document.fullscreenElement;
+  return fs !== null && fs !== undefined && fs !== document.documentElement && fs !== document.body && fs instanceof HTMLElement ? fs : null;
+}
+
 /** The anchored window. Extra optional prop `overlays`: the shared OverlayHistory when the opener holds it. */
 export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: HTMLElement | null }): React.ReactElement | null {
-  const { bounds = null, componentId, open, anchor, align = "end", variant, title, onDismiss, children, overlays, ariaLabel, footer, back, focusReturn, fitFrame = false, holdPosition = false } = props;
+  const { bounds = null, componentId, open, anchor, align = "end", variant, title, onDismiss, children, overlays, ariaLabel, footer, back, focusReturn, fitFrame = false, holdPosition = false, overStrip = false } = props;
   const [mounted, setMounted] = React.useState(open);
   const [shown, setShown] = React.useState(false);
+  // The browser draws only the full-screen element's subtree: while one is on, the window is portaled into it (else into <body>, invisible then).
+  const [host, setHost] = React.useState<HTMLElement | null>(() => fullscreenHost());
+  const noStrip = overStrip || host !== null; // the top strip is not in the full-screen element: nothing to keep clear of
+  React.useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const onChange = (): void => setHost(fullscreenHost());
+    document.addEventListener("fullscreenchange", onChange);
+    onChange();
+    return () => document.removeEventListener("fullscreenchange", onChange);
+  }, []);
   const elRef = React.useRef<HTMLDivElement>(null);
   const handleRef = React.useRef<OverlayHandle | null>(null);
   const layerRef = React.useRef<FocusLayer | null>(null);
@@ -257,11 +275,11 @@ export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: 
         held.keepTop = cause === "layout";
       }
       cause = "layout";
-      if (!place(elRef.current, anchor, align, fitFrame, bounds, held)) dismissRef.current();
+      if (!place(elRef.current, anchor, align, fitFrame, bounds, held, noStrip)) dismissRef.current();
       if (elRef.current) markOverflow(elRef.current);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(run); };
-    place(el, anchor, align, fitFrame, bounds, held);
+    place(el, anchor, align, fitFrame, bounds, held, noStrip);
     markOverflow(el);
     // a resize outranks a scroll outranks a layout change when several arrive in one frame
     const onScroll = () => { if (cause === "layout") cause = "scroll"; schedule(); };
@@ -290,7 +308,7 @@ export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: 
       if (ro) ro.disconnect();
       if (body) body.removeEventListener("scroll", onBodyScroll);
     };
-  }, [mounted, open, anchor, align, variant, fitFrame, bounds, holdPosition]);
+  }, [mounted, open, anchor, align, variant, fitFrame, bounds, holdPosition, noStrip]);
 
   // focus in, once the window is shown
   React.useEffect(() => {
@@ -364,6 +382,6 @@ export function AnchoredWindow(props: AnchoredWindowProps & { readonly bounds?: 
         {children}
       </WindowFrame>
     </div>,
-    document.body,
+    host ?? document.body,
   );
 }

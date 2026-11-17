@@ -7,10 +7,11 @@
 
 /** The window width from which the desktop form exists (the shell has no side navigation under it). */
 export const REELS_DESKTOP_MIN_PX = 792;
-/** The room's least height in the desktop form: the column's eight buttons, compressed to their smallest (40 px, 4 px between all of them:
- *  8 x 40 + 7 x 4 = 348), still fit. Owner ruling (fix round 1 of the Reels stage): the column never loses a button at 792 px wide or more;
- *  design 7a's 440 px was the column at full size (8 x 48 + 7 x 8). Below 348 px the phone form takes over. */
-export const REELS_ROOM_MIN_H_PX = 348;
+/** The room's least height in the desktop form: the column's nine buttons (Full screen joined the list group, owner 2026-11-17), compressed to
+ *  their smallest (40 px, 4 px between all of them: 9 x 40 + 8 x 4 = 392), still fit. Owner ruling (fix round 1 of the Reels stage): the column
+ *  never loses a button at 792 px wide or more; design 7a's 440 px was the eight-button column at full size (8 x 48 + 7 x 8), now 496 px
+ *  (9 x 48 + 8 x 8). Below 392 px the phone form takes over. */
+export const REELS_ROOM_MIN_H_PX = 392;
 /** The compression's smallest gap (px) and smallest button (px). */
 export const REELS_COLUMN_GAP_MIN_PX = 4;
 export const REELS_COLUMN_BUTTON_MIN_PX = 40;
@@ -53,16 +54,16 @@ export function reelsRoomWidthWithPanel(stageW: number): number {
 }
 
 /** The column's button size and the gap between two buttons for a room (= column) of `columnH` px, the numbers rl-04b.css computes with calc():
- *  the eight buttons need 8 b + 7 g (five gaps inside the three groups and two between them). From 440 px: b = 48, g = 8. Below, first the gaps
- *  shrink (g = (RH - 384) / 7, to 4 px at RH = 412), then the buttons (b = (RH - 28) / 8, to 40 px at RH = 348). Never off the numbers below 348. */
+ *  the nine buttons need 9 b + 8 g (six gaps inside the three groups and two between them). From 496 px: b = 48, g = 8. Below, first the gaps
+ *  shrink (g = (RH - 432) / 8, to 4 px at RH = 464), then the buttons (b = (RH - 32) / 9, to 40 px at RH = 392). Never off the numbers below 392. */
 export function reelsColumnMetrics(columnH: number): { readonly button: number; readonly gap: number } {
-  const gap = Math.min(8, Math.max(REELS_COLUMN_GAP_MIN_PX, (columnH - 384) / 7));
-  const button = Math.min(48, Math.max(REELS_COLUMN_BUTTON_MIN_PX, (columnH - 28) / 8));
+  const gap = Math.min(8, Math.max(REELS_COLUMN_GAP_MIN_PX, (columnH - 432) / 8));
+  const button = Math.min(48, Math.max(REELS_COLUMN_BUTTON_MIN_PX, (columnH - 32) / 9));
   return { button, gap };
 }
 
 /** Decision 7a (changed by the owner's ruling, see REELS_ROOM_MIN_H_PX): the desktop form when the window is at least 792 px wide and the room is at
- *  least 348 px high; else the phone form. */
+ *  least 392 px high; else the phone form. */
 export function reelsIsDeskForm(windowW: number, stageH: number, footLinePx: number): boolean {
   return windowW >= REELS_DESKTOP_MIN_PX && reelsRoomHeight(stageH, footLinePx) >= REELS_ROOM_MIN_H_PX;
 }
@@ -75,6 +76,6 @@ export function reelsIsDeskForm(windowW: number, stageH: number, footLinePx: num
 export function reelsMiddleGroupTop(columnH: number): number {
   const shift = Math.min(56, Math.max(0, 552 - columnH));
   const { button, gap } = reelsColumnMetrics(columnH);
-  // packed (2 b + 2 g) while the column is compressed or exactly full (RH <= 440), else the centered place lifted by the ramp
-  return 2 * button + 2 * gap + Math.max(0, columnH / 2 - 52 - shift - 112);
+  // packed under the list group's three buttons (3 b + 3 g) while the column is compressed or exactly full (RH <= 496), else the centered place lifted by the ramp
+  return 3 * button + 3 * gap + Math.max(0, columnH / 2 - 52 - shift - 168);
 }

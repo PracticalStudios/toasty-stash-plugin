@@ -3,7 +3,7 @@
  * Styles: src/ui/card/ui-10.css (frame, placeholder, reveal), src/ui/feed/ui-10.css (gallery wait).
  *
  * Rules (decisions D150, D172, D211; rule B-IMAGES):
- *  - Lazy: the <img> is not created until the frame is near the viewport (IntersectionObserver, 200 px margin; with no
+ *  - Lazy: the <img> is not created until the frame is near the viewport (IntersectionObserver, one screen of margin above and below; with no
  *    observer the picture loads at once). Once created it stays.
  *  - No layout shift: the frame's size comes from its ratio (aspect-ratio of the shape), never from the picture.
  *  - Placeholder: a grey box that breathes (or sits still); the picture fades in over it when decoded.
@@ -16,8 +16,8 @@ import type { PictureProps } from "./props";
 
 /** The waits before a failed picture is asked for again (the app's StashPicture.ownBackoff). */
 export const PICTURE_BACKOFF_MS: ReadonlyArray<number> = [1000, 2000, 4000, 8000, 16000, 30000];
-/** How far outside the viewport a picture starts loading. */
-export const PICTURE_LAZY_MARGIN = "200px";
+/** How far outside the viewport a picture starts loading: one screen height above and below, none sideways (about the band the list draws cards in). */
+export const PICTURE_LAZY_MARGIN = "100% 0px 100% 0px";
 /** How long a held card waits for its pictures before it appears anyway (the app's LoadReveal cap, D172 Q2 B). */
 export const CARD_REVEAL_CAP_MS = 500;
 /** How long a gallery card waits for its pictures before the collage shows anyway (D211: 3 s). */

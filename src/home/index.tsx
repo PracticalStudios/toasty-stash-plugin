@@ -70,6 +70,9 @@ import { USE_PLUGIN_VIEWER } from "../viewer/flag";
 import type { ViewerOrigin } from "../viewer/open";
 import { openGalleryInViewer, pressedCard, rectOf, reportListRestored } from "./viewerOpen";
 
+/** Home pressed again within this many ms of the last refresh's end is part of the same burst: it only goes to the top. */
+const HOME_AGAIN_ABSORB_MS = 1000;
+
 // =====================================================================================================================
 // The page-load state of Home
 // =====================================================================================================================
@@ -305,6 +308,12 @@ export default function Home(): React.ReactElement {
   // spinner above it until the new one replaces it, and a second press meanwhile does nothing.
   const [refreshing, setRefreshing] = React.useState(false);
   const refreshBusy = React.useRef(false);
+  /** When the last refresh ended (Date.now), and whether Home or its shown list is still on its first load: a Home press never queues
+   *  work (see the home-again listener). */
+  const lastRefreshEnd = React.useRef(-1e9);
+  const homeLoading = React.useRef(false);
+  /** When the last Home press arrived (Date.now), absorbed or not. */
+  const lastPress = React.useRef(-1e9);
   const alive = React.useRef(true);
   React.useEffect(() => () => { alive.current = false; }, []);
   const runRefresh = React.useCallback((work: () => Promise<void>): void => {
@@ -313,6 +322,7 @@ export default function Home(): React.ReactElement {
     setRefreshing(true);
     void work().finally(() => {
       refreshBusy.current = false;
+      lastRefreshEnd.current = Date.now();
       if (alive.current) setRefreshing(false);
     });
   }, []);
@@ -338,6 +348,13 @@ export default function Home(): React.ReactElement {
     const again = (): void => {
       if (stopTop.current !== null) { stopTop.current(); stopTop.current = null; }
       if (!listsToTop()) window.scrollTo(0, 0);
+      // A press never queues work: none while a refresh runs (runRefresh), none while the first load runs (a refresh would restart it),
+      // and none within HOME_AGAIN_ABSORB_MS of the last refresh's end or of the last press (a burst is one refresh).
+      // The window slides: a press within HOME_AGAIN_ABSORB_MS of the last press (absorbed or not) is part of the same burst.
+      const now = Date.now();
+      const sincePress = now - lastPress.current;
+      lastPress.current = now;
+      if (homeLoading.current || sincePress < HOME_AGAIN_ABSORB_MS || now - lastRefreshEnd.current < HOME_AGAIN_ABSORB_MS) return;
       runRefresh(() => h.controller.refresh());
     };
     window.addEventListener("toasty:home-again", again);
@@ -370,7 +387,7 @@ export default function Home(): React.ReactElement {
   // takes it when it mounts (a layout effect of the windowed list); this is a NORMAL effect, which runs after it. Until it runs the host
   // waits (at most 1500 ms).
   const listShown = list !== null && listState !== null && listPhase(listState) !== "loading";
-  React.useEffect(() => {
+  homeLoading.current = st.phase !== "ready" || (list !== null && !listShown);  React.useEffect(() => {
     if (listShown) reportListRestored(router.location.pathname);
   }, [listShown, router]);
   // D85.5 / home_chip_list.dart:156 (_refresh): a new list (a refresh) takes the placeholders of the old one with it. Not at the

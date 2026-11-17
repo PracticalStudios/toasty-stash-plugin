@@ -12,6 +12,9 @@
 .ts-scroller__btn--next { inset-inline-end: var(--ts-space-1); }
 .ts-scroller__btn .ts-icon { width: var(--ts-icon-sm); height: var(--ts-icon-sm); }
 @media (hover: hover) and (pointer: fine) {
+  /* an item brought into view (a click, Tab, scrollIntoView) stops clear of the edge buttons and their fade, not under them: a press on the last chip
+     (Home's Customize rows) hit the Next button that covered it, and opened nothing until a second press */
+  .ts-scroller > .ts-chip-row { scroll-padding-inline: 56px; }
   .ts-scroller.is-scrolled::before, .ts-scroller.is-more::after { opacity: 1; }
   .ts-scroller.is-scrolled > .ts-scroller__btn--prev, .ts-scroller.is-more > .ts-scroller__btn--next { display: grid; }
   .ts-scroller__btn:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }

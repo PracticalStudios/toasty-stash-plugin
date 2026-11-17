@@ -242,6 +242,9 @@ function durationSecOf(c: SceneCardFields | null | undefined): number | null {
 export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsController): ReelsRuntime {
   const { platform, pool, source, store, likes, host } = deps;
   const log = platform.log;
+  /** The wait after the last sort / filter change (see ReelsReloadSoon). */
+  const REELS_RELOAD_SETTLE_MS = 300;
+  let reloadTimer: number | null = null;
   const ownScenes = deps.scenes === undefined;
   const scenes: ReelsSceneDetails = deps.scenes ?? createReelsSceneDetails({
     stash: deps.stash, log,
@@ -391,6 +394,14 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
         return;
       case "ReelsFetchScenes":
         void fetchScenes(e.request);
+        return;
+      case "ReelsReloadSoon":
+        // a burst of sort / filter changes reloads once, REELS_RELOAD_SETTLE_MS after the last one
+        if (reloadTimer !== null) platform.scheduler.clearTimeout(reloadTimer);
+        reloadTimer = platform.scheduler.setTimeout(() => {
+          reloadTimer = null;
+          dispatch({ type: "ReelsReloadDue" });
+        }, REELS_RELOAD_SETTLE_MS);
         return;
       case "ReelsPersistPrefs":
         persist(e.prefs);
@@ -850,6 +861,8 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
       if (disposed) return;
       leave();
       disposed = true;
+      if (reloadTimer !== null) platform.scheduler.clearTimeout(reloadTimer);
+      reloadTimer = null;
       waitStop?.();
       for (const u of subs) {
         try {

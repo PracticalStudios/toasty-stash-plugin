@@ -327,7 +327,9 @@ export function createViewerController(): ViewerController {
     settled(index, imageId) {
       const l = live;
       if (!l || l.session.phase !== "open" || !Number.isSafeInteger(index) || index < 0 || !imageId) return;
-      l.shown = listAt(l.session.list, index, imageId);
+      // The grid flag is the view's (setGrid moves it); the session's list keeps the mode the viewer opened in, so taking it here wrote
+      // gr:true over a photo opened from the grid, and a reload came back to the grid instead of the photo the address names.
+      l.shown = { ...listAt(l.session.list, index, imageId), grid: l.shown.grid };
       // A pushed entry still waiting (O2) takes the newest values when it is pushed.
       if (l.session.entry === "pushed" && !l.handle) return;
       writeAddress(l, currentQuery(l));

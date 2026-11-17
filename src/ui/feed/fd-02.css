@@ -31,8 +31,8 @@
   .ts-feed-toolbar__lane { --ts-feed-bar-pad: var(--ts-gutter-roomy); }
 }
 .ts-feed-toolbar__lane:empty { display: none; }
-/* every control waits until the Feed leaves its idle phase */
-.ts-feed-toolbar.is-idle .ts-feed-toolbar__strip, .ts-feed-toolbar.is-idle .ts-feed-toolbar__end { opacity: var(--ts-disabled-opacity); pointer-events: none; }
+/* While the Feed has not left its idle phase only Refresh waits (a list is already loading); a press on the mode, sort, filter or settings
+   control is kept and wins (a lost click was the bug: the whole bar used to be dimmed and unclickable). */
 
 /* a Tab-focused card scrolls into view below the strip and the pinned toolbar, not under them (--ts-feed-pin-h is written from the toolbar's height in src/feed/index.tsx) */
 .ts-feed [data-vl-key], .ts-feed .ts-feed-card, .ts-feed [data-feed-key] :is(a, button, [tabindex]) { scroll-margin-top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + var(--ts-feed-pin-h, 0px) + var(--ts-space-2)); }

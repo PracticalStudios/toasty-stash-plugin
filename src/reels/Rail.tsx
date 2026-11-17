@@ -35,6 +35,9 @@ export type RailProps = ReelsRailProps & {
   /** The details button (the last of the column): `open` is whether the panel is open (aria-pressed and aria-expanded),
    *  `controls` the panel's id, `onToggle` opens or closes it. */
   readonly info?: { readonly open: boolean; readonly controls?: string; readonly onToggle: () => void };
+  /** Full screen (owner 2026-11-17): the list group's third button, below Filter. `on`: Reels' frame is the full-screen element. Absent: no button
+   *  (a browser without full screen). Same name and glyphs as the watch page's button ("Full screen" / "Exit full screen"). */
+  readonly fullscreen?: { readonly on: boolean; readonly onToggle: () => void };
   /** Sort by (decision 2d): the top of the column. */
   readonly sort?: RailListButton;
   /** Filter: below Sort by. `dot`: a filter is on (the app's 7 px dot). */
@@ -78,17 +81,24 @@ function ListDisc(props: { readonly item: RailListButton; readonly icon: "sort" 
 }
 
 export function Rail(props: RailProps): React.ReactElement {
-  const { previousDisabled, nextDisabled, fill, pin, noReel = false, idle = false, info, sort, filter, sound, like, onPrevious, onNext, onFillFit } = props;
+  const { previousDisabled, nextDisabled, fill, pin, noReel = false, idle = false, info, fullscreen, sort, filter, sound, like, onPrevious, onNext, onFillFit } = props;
   const pinOf = (button: RailButton): PinnedState | undefined => (pin && pin.button === button ? pin.state : undefined);
   const [popping, setPopping] = React.useState(false);
   const liked = like !== undefined && like.liked;
   return (
     <div className={classes("ts-reel-rail", "ts-reel-fade", idle && "is-faded")} data-component="C-W09 C-W12"
       role="group" aria-label={resolveText(webText("webRailLabel"))}>
-      {sort !== undefined || filter !== undefined ? (
+      {sort !== undefined || filter !== undefined || fullscreen !== undefined ? (
         <div className="ts-reel-rail__group ts-reel-rail__group--top">
           {sort !== undefined ? <ListDisc item={sort} icon="sort" id="ts-reel-rail-sort" /> : null}
           {filter !== undefined ? <ListDisc item={filter} icon="tune" dot={filter.dot} id="ts-reel-rail-filter" /> : null}
+          {fullscreen !== undefined ? (
+            /* The kit's icon button has no glyph name for these two (they are the watch page's); same classes, same names. No tooltip. */
+            <Pressable className="ts-icon-btn ts-icon-btn--tonal" ariaLabel={fullscreen.on ? text("playerExitFullscreen") : text("playerFullscreen")}
+              attrs={{ id: "ts-reel-rail-fullscreen", "data-testid": "reels-fullscreen" }} onPress={() => fullscreen.onToggle()}>
+              <span className={"ts-icon ts-icon--" + (fullscreen.on ? "w-fullscreen-exit" : "w-fullscreen")} aria-hidden="true" />
+            </Pressable>
+          ) : null}
         </div>
       ) : null}
       <div className="ts-reel-rail__group ts-reel-rail__group--mid">
