@@ -17,6 +17,7 @@ import type { HomeChip, HomeController, HomeControllerDeps, HomePrefs, HomeRowSp
   from "./api";
 import { createHomeForYouList, createHomeRowList, HomeRowListImpl } from "./lists";
 import type { HomeListBase } from "./lists";
+import type { BrowseItem } from "./api";
 import { DEFAULT_HOME_FILTER_KIT, DEFAULT_SORT_OF_KIND, frontPageContentOf, HOME_FOR_YOU_CHIP, homeChipsOf, homeRowChipId, isRandomSort,
   resolveHomeRowsDetailed, uiWithFrontPageContent } from "./rows";
 import type { HomeFilterKit, ResolvedHomeRow } from "./rows";
@@ -33,6 +34,11 @@ export const HOME_LIST_STALE_MS = 5 * 60 * 1000;
 
 /** Chip prefetch: the wait between two prefetch reads, and before checking again while a read of the user's is running. */
 export const HOME_PREFETCH_GAP_MS = 250;
+/** Chip prefetch: how many of a chip's first cards have their pictures asked for in advance: the cards of the first screen (about one card per
+ *  420 px of width and per 300 px of height), at least 6, at most 24. */
+export function homeWarmCount(width: number, height: number): number {
+  return Math.min(24, Math.max(6, Math.max(1, Math.floor(width / 420)) * Math.max(1, Math.ceil(height / 300))));
+}
 
 /** Home chip sort: a burst of Sort presses reads the list once, this long after the last press (Feed's FEED_SETTLE_MS). */
 export const HOME_SORT_SETTLE_MS = 300;
@@ -140,10 +146,14 @@ class HomeControllerImpl implements HomeController {
   private prefetchOn = false;
   private readonly prefetched = new Set<string>();
   private prefetchTimer: number | null = null;
-  private prefetchWait: { readonly id: string; readonly off: Unsubscribe } | null = null;
+  private prefetchWait: { readonly id: string; readonly key: string; readonly off: Unsubscribe } | null = null;
+  /** The chip whose read was still open when stopPrefetch ran; a later startPrefetch waits for it instead of starting a second read. */
+  private orphanRead: { readonly id: string; readonly key: string } | null = null;
   private refreshing = false;
   /** A refresh failed: no prefetch read starts until a refresh succeeds or a chip is pressed. */
   private prefetchHold = false;
+  /** Chip prefetch: told the first items of a list that was read in advance, so their pictures can be asked for too (the Home screen sets it). */
+  private warmSink: ((chipId: string, items: ReadonlyArray<BrowseItem>) => Promise<void> | void) | null = null;
   /** Home chip sort: what the Sort control shows (picks) and what the shown lists were built from (applied); applied follows picks when
    *  the press burst settles. Every press changes `picks` at once and re-arms one timer: no read per press. */
   private readonly picks = new Map<string, SortRecord>();
@@ -620,9 +630,15 @@ class HomeControllerImpl implements HomeController {
     this.pumpPrefetch();
   }
 
+  /** The Home screen's wish to hear of each list read in advance (null: none). */
+  setWarmSink(sink: ((chipId: string, items: ReadonlyArray<BrowseItem>) => Promise<void> | void) | null): void {
+    this.warmSink = sink;
+  }
+
   /** The reader left Home (or the screen went): no read is started from now on; one in flight finishes into its kept list. */
   stopPrefetch(): void {
     this.prefetchOn = false;
+    if (this.prefetchWait !== null) this.orphanRead = { id: this.prefetchWait.id, key: this.prefetchWait.key };
     this.cancelPrefetchWait();
     if (this.prefetchTimer !== null) this.deps.platform.scheduler.clearTimeout(this.prefetchTimer);
     this.prefetchTimer = null;
@@ -659,6 +675,20 @@ class HomeControllerImpl implements HomeController {
       this.schedulePrefetch();
       return;
     }
+    if (this.orphanRead !== null) {
+      const { id: oid, key } = this.orphanRead;
+      this.orphanRead = null;
+      const ol = this.lists.get(oid);
+      if (ol !== undefined && ol.state().phase === "loading") {
+        // Adopt the read left open by stopPrefetch: no second read starts until it settles.
+        const settledOrphan = (): void => this.settleRead(oid, key, ol);
+        const off = ol.subscribe((s) => {
+          if (s.phase !== "loading") settledOrphan();
+        });
+        this.prefetchWait = { id: oid, key, off };
+        return;
+      }
+    }
     for (const r of this.resolved) {
       const id = homeRowChipId(r.spec);
       if (id === this.st.selectedChip || this.lists.has(id)) continue;
@@ -667,17 +697,7 @@ class HomeControllerImpl implements HomeController {
       this.prefetched.add(spec.key);
       const list = this.listFor(id, true);
       if (list === null) continue;
-      const settled = (): void => {
-        this.cancelPrefetchWait();
-        let netFailed = false;
-        if (list.state().phase === "error" && id !== this.st.selectedChip) {
-          const f = list.state().failure;
-          netFailed = f !== null && isConnectivityError(f);
-          this.dropList(id); // a failed read is not kept: the press reads again
-          if (netFailed) this.prefetched.delete(spec.key); // it failed for want of a connection (even if it is back by now): a later resume ('online', a press, a refresh) reads it again
-        }
-        if (!netFailed) this.schedulePrefetch(); // after a network failure no step is scheduled: one failure never starts a chain of re-reads
-      };
+      const settled = (): void => this.settleRead(id, spec.key, list);
       if (list.state().phase !== "loading") {
         settled();
         return;
@@ -685,9 +705,27 @@ class HomeControllerImpl implements HomeController {
       const off = list.subscribe((s) => {
         if (s.phase !== "loading") settled();
       });
-      this.prefetchWait = { id, off };
+      this.prefetchWait = { id, key: spec.key, off };
       return;
     }
+  }
+
+  /** A read of a chip's list has answered (a normal prefetch read or one adopted after stopPrefetch): the same failure, warm and next-step paths. */
+  private settleRead(id: string, key: string, list: HomeListBase): void {
+    this.cancelPrefetchWait();
+    let netFailed = false;
+    if (list.state().phase === "error" && id !== this.st.selectedChip) {
+      const f = list.state().failure;
+      netFailed = f !== null && isConnectivityError(f);
+      this.dropList(id); // a failed read is not kept: the press reads again
+      if (netFailed) this.prefetched.delete(key); // it failed for want of a connection (even if it is back by now): a later resume ('online', a press, a refresh) reads it again
+    }
+    // The next chip is read once this chip's pictures are in (or the warm wait ends): one chip at a time, so one wish never replaces another unfinished.
+    const warming = !netFailed && this.warmSink !== null && id !== this.st.selectedChip && list.state().phase === "ready" ? this.warmSink(id, list.state().items) : undefined;
+    if (!netFailed && warming !== undefined) {
+      const next = (): void => { if (!this.disposed) this.schedulePrefetch(); };
+      warming.then(next, next);
+    } else if (!netFailed) this.schedulePrefetch(); // after a network failure no step is scheduled: one failure never starts a chain of re-reads
   }
 
   /** The list of a chip, created and started on first use; kept while Home is shown (R09 for hidden rows). Null for
@@ -729,6 +767,6 @@ class HomeControllerImpl implements HomeController {
 /** createHomeController (interface signature, plus the optional FL-01 kit; rows.ts HomeFilterKit). */
 export function createHomeController(deps: HomeControllerDeps, kit: HomeFilterKit = DEFAULT_HOME_FILTER_KIT):
   HomeController & { list(chipId: string): HomeListBase | null; setSort(chipId: string, pick: HomeSortPick | null): void;
-    startPrefetch(): void; stopPrefetch(): void } {
+    startPrefetch(): void; stopPrefetch(): void; setWarmSink(sink: ((chipId: string, items: ReadonlyArray<BrowseItem>) => Promise<void> | void) | null): void } {
   return new HomeControllerImpl(deps, kit);
 }

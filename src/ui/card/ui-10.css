@@ -17,6 +17,7 @@
 /* added: a picture arrives by a fade over its placeholder (durImageFade); until then it takes no input and shows nothing */
 .ts-thumb > img.ts-thumb__img { opacity: 0; transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
 .ts-thumb > img.ts-thumb__img.is-loaded { opacity: 1; }
+.ts-thumb > img.ts-thumb__img.is-instant { transition: none; }
 .ts-thumb > .ts-placeholder { transition: opacity var(--ts-dur-image-fade) var(--ts-ease-sheet); }
 /* the breathing animation would win over this rule (an animation beats a normal declaration), so it is stopped here:
    a picture that took longer than the breathing delay still fades its placeholder out and leaves no animation running */

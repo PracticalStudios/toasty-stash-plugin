@@ -1,0 +1,22 @@
+/* The watch page's scene-action windows (Add marker, Generate, Merge, Delete). Screens stylesheet (not the boot set). */
+.ts-wa-form { display: flex; flex-direction: column; gap: var(--ts-space-3); padding: var(--ts-space-2) var(--ts-space-4) var(--ts-space-2); }
+.ts-wa-list { display: flex; flex-direction: column; margin: 0 calc(-1 * var(--ts-space-4)); max-height: 220px; overflow-y: auto; }
+.ts-wa-empty { padding: var(--ts-space-3) 0; color: var(--ts-text-muted); font: var(--ts-body-md); }
+.ts-wa-picked { display: flex; align-items: center; gap: var(--ts-space-2); }
+.ts-wa-picked__name { flex: 1; min-width: 0; font: var(--ts-body-lg); font-weight: var(--ts-weight-semibold); overflow-wrap: anywhere; }
+.ts-wa-time { font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-wa-scene { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; padding: var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: var(--ts-text); text-align: start; cursor: pointer; font: var(--ts-body-lg); }
+.ts-wa-scene.is-on { background: var(--ts-fill); }
+.ts-wa-scene__thumb { flex: none; width: 64px; height: 36px; border-radius: var(--ts-radius-xs, 4px); background: var(--ts-fill-strong, var(--ts-fill)); object-fit: cover; }
+.ts-wa-scene__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ts-wa-scene__sub { display: block; font: var(--ts-body-sm, var(--ts-body-md)); color: var(--ts-text-muted); }
+.ts-wa-scene .ts-check { flex: none; }
+.ts-wa-body { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-wa-count { margin-inline-end: auto; align-self: center; font: var(--ts-body-md); color: var(--ts-text-muted); padding-inline-start: var(--ts-space-2); }
+.ts-wa-delete__name { margin: 0 0 var(--ts-space-3); font: var(--ts-body-lg); font-weight: var(--ts-weight-semibold); overflow-wrap: anywhere; }
+.ts-wa-check { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-touch); padding: 0; border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; cursor: pointer; }
+.ts-wa-merge { max-width: 100%; }
+.ts-wa-sub { padding-inline-start: var(--ts-space-4); }
+.ts-wa-danger { margin-top: var(--ts-space-3); padding: var(--ts-space-3); border: 1px solid var(--ts-danger); border-radius: var(--ts-radius-md); background: var(--ts-warn-fill); }
+.ts-wa-danger__lead { margin: 0 0 var(--ts-space-1); font: var(--ts-label-lg); color: var(--ts-danger-ink); }
+.ts-wa-danger__path { margin: 0; font: var(--ts-body-md); color: var(--ts-text); overflow-wrap: anywhere; }

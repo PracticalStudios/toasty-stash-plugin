@@ -82,6 +82,7 @@ import { ReelsDetails, REELS_DETAILS_PANEL_ID } from "./Details";
 import { reelsIsDeskForm, reelsPanelPushes } from "./stageFit";
 import { useReelsFullscreen } from "./fullscreen";
 import type { ReelsFilterSlots } from "../ui/props";
+import { warmImages } from "../ui/warmImages";
 
 // =====================================================================================================================
 // The page-load state of Reels
@@ -406,6 +407,16 @@ export default function Reels(): React.ReactElement {
   const settled = sc !== null ? sc.settledPage : state.currentIndex;
   const settledId = state.sceneIds[settled] ?? null;
   const settledCard = settledId !== null ? view.card(settledId) : null;
+  // Posters ahead: the next two reels and the one before are asked for now (low priority, at most 3 at once, the wish replaced at every
+  // settle), so a swipe finds the poster already in. Not the video: the pool's own read-ahead does that.
+  const posterWish = [settled + 1, settled + 2, settled - 1].map((p) => {
+    const id = state.sceneIds[p];
+    const c = id !== undefined ? view.card(id) : null;
+    return c !== null && c.paths.screenshot ? s.stash.mediaUrl(c.paths.screenshot) : null;
+  });
+  const posterWishKey = posterWish.join("\n");
+  React.useEffect(() => { warmImages("reels", posterWish); }, [posterWishKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  React.useEffect(() => () => { void warmImages("reels", []); }, []);
   const infoPage = sc !== null ? sc.currentPage : state.currentIndex;
   const infoId = state.sceneIds[infoPage] ?? null;
   const overlay = sc !== null ? sc.overlay : "none";

@@ -329,6 +329,92 @@ export const WEB_MESSAGES = {
   // Plugin-only words (no app key): the gallery's Refresh button, its link to Stash, and the close button.
   "webGalleryOpenInStash": "Open in Stash",
   "webGalleryClose": "Close",
+  // The watch page's scene controls (More menu, pickers, the + chips): plugin-only words. Row names follow Stash's own scene menu.
+  "webSceneMenuThisScene": "This scene",
+  "webSceneMenuThisMoment": "This moment",
+  "webSceneMenuMaintenance": "Maintenance",
+  "webSceneMenuAddTag": "Add tag…",
+  "webSceneMenuAddPerformer": "Add performer…",
+  "webSceneMenuChangeStudio": "Change studio…",
+  "webSceneMenuAddGallery": "Add to gallery…",
+  "webSceneMenuAddGroup": "Add to group…",
+  "webSceneMenuAddMarker": "Add marker at {time}",
+  "webSceneMenuCover": "Cover from this frame",
+  "webSceneMenuRescan": "Rescan",
+  "webSceneMenuGenerate": "Generate…",
+  "webSceneMenuMerge": "Merge…",
+  "webSceneMenuDelete": "Delete scene…",
+  "webSceneAddTagChip": "+ Add tag",
+  "webSceneAddPerformerChip": "+ Add performer",
+  "webScenePickTitleTag": "Add tags",
+  "webScenePickTitlePerformer": "Add performers",
+  "webScenePickTitleStudio": "Change studio",
+  "webScenePickTitleGallery": "Add to galleries",
+  "webScenePickTitleGroup": "Add to groups",
+  "webSceneSavedTag": "Tags updated",
+  "webSceneSavedPerformer": "Performers updated",
+  "webSceneSavedStudio": "Studio updated",
+  "webSceneSavedGallery": "Galleries updated",
+  "webSceneSavedGroup": "Groups updated",
+  "webScenePickAll": "All",
+  "webSceneEditFailed": "Couldn't save the change",
+  "webSceneOrganizedOn": "Marked as organized",
+  "webSceneOrganizedOff": "Marked as not organized",
+  "webSceneRescanStarted": "Rescan started",
+  "webSceneRescanFailed": "Couldn't start the rescan",
+  // The watch page's scene-action windows (Add marker, Generate, Merge, Delete).
+  // --- Add marker ---
+  "webActMarkerTitle": "Add marker at {time}",
+  "webActMarkerTagLabel": "Primary tag",
+  "webActMarkerTagPlaceholder": "Search tags",
+  "webActMarkerNameLabel": "Title (optional)",
+  "webActMarkerNoTags": "No tags found",
+  "webActMarkerChangeTag": "Change tag",
+  "webActMarkerSave": "Save marker",
+  "webActMarkerSaved": "Marker added at {time}",
+  "webActMarkerFailed": "Couldn't add the marker",
+  "webActMarkerUndone": "Marker removed",
+  "webActMarkerUndoFailed": "Couldn't remove the marker",
+  // --- Delete ---
+  "webActDeleteTitle": "Delete this scene?",
+  "webActDeleteFile": "Also delete the file",
+  "webActDeleteConfirm": "Delete",
+  "webActDeleted": "Scene deleted",
+  "webActDeleteFailed": "Couldn't delete the scene",
+  // --- Generate ---
+  "webActGenerateTitle": "Generate",
+  "webActGenerateCovers": "Covers",
+  "webActGeneratePreviews": "Previews",
+  "webActGenerateImagePreviews": "Animated image previews",
+  "webActGenerateMarkerImagePreviews": "Marker animated image previews",
+  "webActGenerateMarkerScreenshots": "Marker screenshots",
+  "webActGenerateTranscodes": "Transcodes",
+  "webActGenerateSprites": "Scrubber sprites",
+  "webActGenerateMarkers": "Markers",
+  "webActGeneratePhashes": "Perceptual hashes",
+  "webActGenerateHeatmaps": "Interactive heatmaps and speeds",
+  "webActGenerateOverwrite": "Overwrite existing files",
+  "webActGenerateStart": "Generate",
+  "webActGenerateStarted": "Generate started",
+  "webActGenerateFailed": "Couldn't start Generate",
+  // --- Merge ---
+  "webActMergeTitle": "Merge other scenes into this one",
+  "webActMergeSearchPlaceholder": "Search scenes",
+  "webActMergeNoScenes": "No scenes found",
+  "webActMergeChosen": "{count, plural, one {# scene chosen} other {# scenes chosen}}",
+  "webActMergeNext": "Next",
+  "webActMergeBack": "Back",
+  "webActMergeConfirmTitle": "{count, plural, one {Merge this scene in?} other {Merge these # scenes in?}}",
+  "webActMergeConfirmBody": "This scene keeps its own details. The files, play history and O history of the chosen scenes are added to it, and the chosen scenes are removed from Stash.",
+  "webActMergeStart": "Merge",
+  "webActMerged": "Scenes merged",
+  "webActMergeFailed": "Couldn't merge the scenes",
+  "webActMergeUntitled": "Untitled scene",
+  // --- Shared ---
+  "webActSearchFailed": "Couldn't search",
+  "webActCancel": "Cancel",
+  "webActUndo": "Undo",
+  "webActLoading": "Loading",
 } as const;
 
 export type WebStringKey = keyof typeof WEB_MESSAGES;
@@ -340,6 +426,11 @@ export type WebLogPartKey = Extract<WebStringKey, `webLogPart${string}`>;
 // The parameters of every key that has any. A key not listed here takes none. tools check that the list and the texts agree.
 // A "reason" is a reason KEY (WebReasonKey), never free text. Counts are numbers; tw groups the digits.
 export interface WebStringParams {
+  "webActMarkerTitle": { "time": string };
+  "webActMarkerSaved": { "time": string };
+  "webActMergeChosen": { "count": number };
+  "webActMergeConfirmTitle": { "count": number };
+  "webSceneMenuAddMarker": { "time": string };
   "webSortA11yNoOrder": { "sort": string };
   "webNoticeStashTooOld": { "found": string; "minimum": string };
   "webWatchFlashVolume": { "percent": string };

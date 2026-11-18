@@ -30,7 +30,7 @@ import { isConnectivityError } from "../core/errors";
 import type { BrowseItem, BrowseKind, ForYouRow, HomeChip, HomeRowSpec, HomeState,
   ItemOpenTarget } from "./api";
 import { HOME_PAGE_SIZE } from "./constants";
-import { createHomeController } from "./controller";
+import { createHomeController, homeWarmCount } from "./controller";
 import { HomeRowListImpl } from "./lists";
 import type { HomeListBase, HomeListStateFull } from "./lists";
 import { DEFAULT_SORT_OF_KIND, HOME_FOR_YOU_CHIP, isRandomSort } from "./rows";
@@ -72,6 +72,8 @@ import { listsToTop } from "../ui/VirtualList";
 import { USE_PLUGIN_VIEWER } from "../viewer/flag";
 import type { ViewerOrigin } from "../viewer/open";
 import { whenIdle } from "./idle";
+import { rowViewOf } from "./RowCard";
+import { warmImages } from "../ui/warmImages";
 import { openGalleryInViewer, pressedCard, rectOf, reportListRestored } from "./viewerOpen";
 
 /** Home pressed again within this many ms of the last refresh's end is part of the same burst: it only goes to the top. */
@@ -399,8 +401,13 @@ export default function Home(): React.ReactElement {
   const painted = st.phase === "ready" && listShown;
   React.useEffect(() => {
     if (!painted) return undefined;
+    // The first cards' pictures of each list read in advance are asked for too, a few at a time (warmImages), so a chip's first press shows its pictures.
+    h.controller.setWarmSink((_chipId, items) => warmImages("home-chips", items.slice(0, homeWarmCount(window.innerWidth, window.innerHeight)).map((i) => rowViewOf(i, null).cover)));
     const cancelIdle = whenIdle(() => h.controller.startPrefetch());
-    return () => { cancelIdle(); h.controller.stopPrefetch(); };
+    return () => {
+      cancelIdle(); h.controller.stopPrefetch(); h.controller.setWarmSink(null);
+      void warmImages("home-chips", []);
+    };
   }, [h, painted]);
   React.useEffect(() => {
     if (listShown) reportListRestored(router.location.pathname);

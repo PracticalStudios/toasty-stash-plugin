@@ -171,6 +171,13 @@ export class UpNextFeed {
     if (kept.length === items.length) return;
     this.set({ items: kept, gapAt: gapAt - before });
   }
+  /** A scene was deleted: it leaves the history (Previous never opens it), the played cards and the list. */
+  forget(id: string): void {
+    if (this.disposed) return;
+    this.played.delete(id);
+    this.listed.add(id);
+    this.set({ history: this.st.history.filter((h) => h !== id), items: this.st.items.filter((c) => c.id !== id || c.id === this.st.playingId) });
+  }
   hasNext(): boolean { return upNextNextOf(this.st.items, this.st.playingId) !== null; }
   hasPrevious(): boolean { return this.st.history.length > 0; }
   /** The card of a scene played in this visit (or listed), if known. */

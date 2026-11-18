@@ -42,6 +42,8 @@ import { WatchShell } from "./Shell";
 import { WatchUpNext } from "./UpNext";
 import { WatchPerformerRow } from "./PerformerRow";
 import { WatchActionRow, WatchLike } from "./ActionRow";
+import { SceneAddChip } from "./SceneMore";
+import { SceneEditor, WatchEditContext, useSceneEditorVersion } from "./sceneEditor";
 import { OCount } from "./OCount";
 import { WatchTopBar, watchTopSubtitleOf } from "./TopBar";
 import { resetWatchVisitRate } from "./speed";
@@ -50,6 +52,8 @@ import { WatchDescription, WatchDescriptionContext } from "./Description";
 import type { WatchDescriptionProps } from "./Description";
 import { WatchDetailsPanel } from "./DetailsPanel";
 import { shellOverlayHistory } from "../shell/Drawer";
+import { forgetQueueScene } from "../sceneopen/queue";
+import { addressHistoryOf } from "../core/history";
 import type { WatchQuery } from "./address";
 import { decideStart, setTInSearch } from "./startPosition";
 import { WatchStage } from "./Stage";
@@ -177,6 +181,31 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   }, [sceneId, attempt, w, posterFromCard]);
 
   const ready = load.phase === "ready" ? load : null;
+  const deletedRef = React.useRef<() => boolean>(() => false);
+
+  // The scene editor (More menu, stars, + chips): what the user changed lies over the loaded scene (`editor.apply`), so a change shows without a reload.
+  const baseRef = React.useRef<SceneDetailFields | null>(null);
+  baseRef.current = load.phase === "ready" ? load.detail : null;
+  const editor = React.useMemo(() => new SceneEditor({
+    sceneId, gql: w.services.gql, mediaUrl: (u) => w.services.stash.mediaUrl(u), toasts: w.services.toasts ?? null, getBase: () => baseRef.current,
+    getPositionSec: () => (handleRef.current !== null ? handleRef.current.positionSec() : lastPosRef.current),
+    // A marker added or removed, a merge: read the scene again and replace only its detail (never the loading phase: the video must not remount).
+    onSceneChanged: () => { void w.services.stash.sceneDetail(sceneId).then((r) => { if (r.ok && r.value !== null) { const d = r.value; setLoad((l) => (l.phase === "ready" ? { ...l, detail: d } : l)); } }); },
+    // The scene is gone: the next Up next scene plays, else back.
+    // The window's own history entry goes first (whenSettled), else it would be popped after the move and bring the deleted scene back.
+    onSceneDeleted: () => {
+      const leave = (): void => { const moved = deletedRef.current(); feed.forget(sceneId); forgetQueueScene(sceneId); if (!moved) router.goBack(); };
+      window.setTimeout(() => {
+        const h = addressHistoryOf(shellOverlayHistory());
+        if (h === null) { leave(); return; }
+        let p: Promise<void>;
+        try { p = h.whenSettled(); } catch { leave(); return; }
+        void p.then(leave, leave);
+      }, 0);
+    },
+  }), [sceneId, w, router, feed]);
+  React.useEffect(() => () => editor.dispose(), [editor]);
+  useSceneEditorVersion(editor);
 
   // The bridge seam (SO-15 to SO-18, piece 3): attached to the stage of a ready scene, detached when the scene changes or the page goes.
   React.useEffect(() => {
@@ -262,6 +291,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
     openScene(c.id, { poster: posterOf(c), ask: false });
     return true;
   }, [feed, sceneId, openScene, seams]);
+  deletedRef.current = playNext;
   const playPrevious = React.useCallback((): void => {
     const id = feed.back(sceneId);
     if (id !== null) openScene(id, { poster: posterOf(feed.cardOf(id)), ask: false });
@@ -389,11 +419,11 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   const start = decideStart(query, load.scene);
   const captions = watchCaptionTracks(load.detail, w.services.stash.mediaUrl);
   const st = w.services.screenSettings.get();
-  const detail = load.detail;
+  const detail = editor.apply(load.detail);
   const performers = detail.performers ?? [];
   performersLast = performers.length > 0;
   return (
-    <React.Fragment>
+    <WatchEditContext.Provider value={editor}>
       <WatchShell attrs={theaterOn ? { "data-testid": "watch-page", "data-theater": "true" } : { "data-testid": "watch-page" }}
         main={(
           <React.Fragment>
@@ -423,7 +453,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
               <WatchFacts title={watchTitleOf(detail)} studio={detail.studio !== null ? { id: detail.studio.id, name: detail.studio.name } : null}
                 tail={watchFactTailOf(detail)} studioHref={hrefOfEntity("studio")} onOpenStudio={openEntity("studio")} />
               <WatchPerformerRow performers={performers} imageOf={(p) => w.services.stash.mediaUrl(p.image_path)}
-                hrefOf={hrefOfEntity("performer")} onOpen={openEntity("performer")}
+                hrefOf={hrefOfEntity("performer")} onOpen={openEntity("performer")} addSlot={<SceneAddChip kind="performer" />}
                 actions={<WatchActionRow key={detail.id} detail={detail} likes={w.services.likes ?? null} gql={w.services.gql} toasts={w.services.toasts ?? null} onDetails={openDetails}
                   scenePage={{ getPositionSec: () => (handleRef.current !== null ? handleRef.current.positionSec() : null), onGo: (path) => router.push(path) }} />} />
               <DescriptionSlot panelOpen={detailsOpen} onPanelDismiss={closeDetails} onPanelLeaveDismiss={closeDetailsToLeave} detail={detail} hrefOf={(k, id) => stashHref(k, id)} onOpen={(k, id) => router.push(routerPathOf(stashHref(k, id)))}
@@ -434,7 +464,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
         )}
         side={upNext} />
       {w.services.toasts !== undefined ? <ScreenToast host={w.services.toasts} /> : null}
-    </React.Fragment>
+    </WatchEditContext.Provider>
   );
 }
 

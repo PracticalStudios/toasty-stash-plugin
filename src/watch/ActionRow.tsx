@@ -7,7 +7,7 @@
 //    fails (the kit's toast shows the app's words). A second click is ignored while one write is out.
 //  - Details: DL-18: not drawn where the description box is on the page (two columns from 1024 px of page area, theater: Description.tsx);
 //    under it (W5) the pill opens the Details panel (DetailsPanel.tsx; the app's showPlayerPanel). More: a pill like its neighbours (the app's
-//    pill row), present and disabled (a later group).
+//    pill row): opens the scene menu (SceneMore.tsx); disabled only where the page has no scene editor.
 //  - NOT built (not ruled in yet; where each sits is in SEAMS.md): Save, Chapters (only with markers), share, download, add tag,
 //    add marker, set cover.
 import * as React from "react";
@@ -18,6 +18,7 @@ import { feedPostOfScene } from "../foryou/pool";
 import { WatchDescriptionContext } from "./Description";
 import { ScenePageLink } from "./scenePageLink";
 import { Chip } from "../ui/Chip";
+import { SceneMoreButton } from "./SceneMore";
 import { LikeButton } from "../ui/LikeButton";
 import { text } from "../ui/text";
 import type { ToastHost } from "../ui/props";
@@ -78,7 +79,7 @@ export function WatchActionRow(props: WatchActionRowProps): React.ReactElement {
       {/* Chapters (only with markers) sits here, between the O-count and Details. Not built. */}
       {inPage ? null : <Chip icon="info" label={text("playerSceneDetails")} onPress={props.onDetails} disabled={props.onDetails === undefined} />}
       {/* L5: More is a pill like its neighbours, icon only (player_action_row.dart PlayerAction.more: _PlayerActionButton, icon more_horiz, no label). */}
-      <Chip icon="more-horiz" iconOnly label={text("playerMore")} disabled />
+      <SceneMoreButton />
       {props.scenePage !== undefined ? <ScenePageLink form="chip" sceneId={id} getPositionSec={props.scenePage.getPositionSec} onGo={props.scenePage.onGo} testId="watch-scene-page" /> : null}
     </div>
   );

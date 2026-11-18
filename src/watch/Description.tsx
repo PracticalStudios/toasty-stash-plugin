@@ -12,6 +12,9 @@ import { formatBitrate, formatBytes, formatDimensions, formatDurationLong, forma
 import type { InfoWording } from "../feed/infoFormat";
 import { Pressable } from "../ui/Pressable";
 import { Rating } from "../ui/Rating";
+import { StarsInput } from "../ui/StarsInput";
+import { RemovableChip, SceneAddChip } from "./SceneMore";
+import { WatchEditContext } from "./sceneEditor";
 import { resolveText, text } from "../ui/text";
 import { formatClock } from "./format";
 
@@ -99,7 +102,7 @@ function TagLinks(props: { readonly tags: SceneDetailFields["tags"]; readonly hr
   return (
     <React.Fragment>
       {shown.map((t) => (
-        <Pressable key={t.id} className="ts-wd__link" href={hrefOf("tag", t.id)} onPress={() => onOpen("tag", t.id)} attrs={{ "data-testid": "watch-desc-tag" }}>{t.name}</Pressable>
+        <RemovableChip key={t.id} kind="tag" id={t.id}><Pressable className="ts-wd__link" href={hrefOf("tag", t.id)} onPress={() => onOpen("tag", t.id)} attrs={{ "data-testid": "watch-desc-tag" }}>{t.name}</Pressable></RemovableChip>
       ))}
       {limit < tags.length ? (
         <span className="ts-wd__more" aria-label={resolveText(text("sceneMoreTagsSemantic", { count: tags.length - limit }))} data-testid="watch-desc-tags-more">
@@ -112,6 +115,9 @@ function TagLinks(props: { readonly tags: SceneDetailFields["tags"]; readonly hr
 
 export function WatchDescription(props: WatchDescriptionProps): React.ReactElement {
   const { detail, hrefOf, onOpen, onSeek } = props;
+  const editor = React.useContext(WatchEditContext);
+  /** The last input on the stars was a key (arrow keys write after a short settle; a click writes at once). */
+  const viaKey = React.useRef(false);
   const panel = props.panel === true;
   const [open, setOpen] = React.useState(panel);
   const boxRef = React.useRef<HTMLDivElement>(null);
@@ -193,7 +199,10 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
   const factsLine = (
     <p className="ts-wd__facts" data-testid="watch-desc-facts">
       <span data-testid="watch-desc-plays">{resolveText(text("playerPlays", { count: plays }))}</span>
-      {detail.rating100 !== null && detail.rating100 !== undefined && detail.rating100 >= 5 ? <span className="ts-wd__rating"><Rating value100={detail.rating100} /></span> : null}
+      {editor !== null
+        ? <span className="ts-wd__rating ts-wd__rating--edit" data-testid="watch-desc-rating" onKeyDownCapture={() => { viaKey.current = true; }} onPointerDownCapture={() => { viaKey.current = false; }}
+          onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) void editor.flushRating(); }}><StarsInput componentId="C-F73" value100={detail.rating100 !== null && detail.rating100 !== undefined ? detail.rating100 : null} label={text("cardMenuRate")} onChange={(v) => { if (viaKey.current) editor.rateSettled(v); else void editor.rate(v); }} /></span>
+        : detail.rating100 !== null && detail.rating100 !== undefined && detail.rating100 >= 5 ? <span className="ts-wd__rating"><Rating value100={detail.rating100} /></span> : null}
       {groupRefs.length > 0 ? (
         <span data-testid="watch-desc-group">
           {groupRefs.map((g, i) => (
@@ -228,9 +237,14 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
           ) : (
             <div className="ts-wd__textrow ts-wd__textrow--bare">{opener}</div>
           )}
-          {tags.length > 0 ? (
-            <div ref={tagRowRef} className="ts-wd__tags ts-wd__tags--line" data-testid="watch-desc-tagline">
-              <TagLinks tags={tags} hrefOf={hrefOf} onOpen={onOpen} limit={limit} />
+          {tags.length > 0 || editor !== null ? (
+            <div className="ts-wd__tagsrow">
+              {tags.length > 0 ? (
+                <div ref={tagRowRef} className="ts-wd__tags ts-wd__tags--line" data-testid="watch-desc-tagline">
+                  <TagLinks tags={tags} hrefOf={hrefOf} onOpen={onOpen} limit={limit} />
+                </div>
+              ) : null}
+              {editor !== null ? <SceneAddChip kind="tag" /> : null}
             </div>
           ) : null}
           {tags.length > 0 ? (
@@ -266,10 +280,11 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
               </div>
             </div>
           ) : null}
+          {tags.length === 0 && editor !== null ? <div className="ts-wd__field"><div className="ts-wd__tags"><SceneAddChip kind="tag" /></div></div> : null}
           {tags.length > 0 ? (
             <div className="ts-wd__field" data-testid="watch-desc-tags">
               <h3 className="ts-wd__label">{resolveText(text("sceneSectionTags"))}</h3>
-              <div className="ts-wd__tags"><TagLinks tags={tags} hrefOf={hrefOf} onOpen={onOpen} limit={tags.length} /></div>
+              <div className="ts-wd__tags"><TagLinks tags={tags} hrefOf={hrefOf} onOpen={onOpen} limit={tags.length} />{editor !== null ? <SceneAddChip kind="tag" /> : null}</div>
             </div>
           ) : null}
           {markers.length > 0 ? (

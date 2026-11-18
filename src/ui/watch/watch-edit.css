@@ -1,0 +1,31 @@
+/* The watch page's scene controls: the More menu's group heads, the search picker, the "+ Add" chips. Screens stylesheet (not the boot set). */
+.ts-scene-menu { min-width: 14rem; }
+.ts-scene-menu__head { padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-1); font: var(--ts-label-lg); color: var(--ts-text-muted); }
+.ts-scene-menu__apart { margin-block: var(--ts-space-2); }
+.ts-wd__tagsrow { display: flex; align-items: center; column-gap: var(--ts-space-3); min-width: 0; }
+.ts-wd__tagsrow > .ts-wd__tags--line { flex: 1 1 0; min-width: 0; }
+.ts-wd__tags .ts-add-chip { display: inline-flex; }
+.ts-add-chip { display: inline-flex; flex: none; }
+.ts-wp__add { display: inline-flex; flex: none; }
+.ts-wd__rating--edit { display: inline-flex; align-items: center; }
+.ts-wd__rating--edit .ts-stars--input .ts-stars__star { width: 2rem; height: 2rem; }
+.ts-wd__rating--edit .ts-stars--input .ts-stars__star .ts-icon { width: 1.25rem; height: 1.25rem; }
+/* The menu's footer is the Delete row: full width, a line above it; the rows above scroll inside the window when the room is short. */
+.ts-window--menu .ts-window__footer:has(.ts-scene-menu__foot) { display: block; padding: var(--ts-space-1) 0; border-top: 1px solid var(--ts-border); }
+.ts-scene-menu__foot { display: block; }
+/* The search picker: as wide as its window (never wider), the footer is the window's own (always in view), chips and search stay at the top while the rows scroll. */
+.ts-pick { display: flex; flex-direction: column; width: 100%; min-width: 0; }
+.ts-pick__top { position: sticky; top: 0; z-index: 1; background: var(--ts-fill-raised); padding-bottom: var(--ts-space-1); }
+.ts-pick__chips { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); padding: var(--ts-space-1) var(--ts-space-3) var(--ts-space-2); max-height: 6.5rem; overflow-y: auto; }
+.ts-pick__search { padding: var(--ts-space-1) var(--ts-space-3) var(--ts-space-1); }
+.ts-pick__label { padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-1); font: var(--ts-label-lg); color: var(--ts-text-muted); }
+.ts-pick__row { width: 100%; }
+.ts-pick__face { display: inline-flex; flex: none; }
+.ts-pick__tick { flex: none; }
+.ts-pick__state { display: flex; align-items: center; justify-content: center; gap: var(--ts-space-2); padding: var(--ts-space-4) var(--ts-space-3); font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-pick--confirm { padding: var(--ts-space-2) var(--ts-space-3); gap: var(--ts-space-3); }
+.ts-pick__confirm-body { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-pick__confirm-error { margin: 0; font: var(--ts-body-md); color: var(--ts-danger-ink); }
+.ts-pick__count { font: var(--ts-body-md); color: var(--ts-text-muted); margin-inline-end: auto; }
+.ts-window:has(.ts-pick) .ts-window__footer { justify-content: space-between; }
+.ts-rm-host { display: contents; }

@@ -91,8 +91,10 @@ import { WatchLayoutContext, WatchUpNextHostContext } from "./Shell";
 
 /** The crossfade, ms (PlayerTokens.upNextSwap). */
 export const UP_NEXT_SWAP_MS = 250;
-/** How early the next page is asked for: a sentinel this many px before the end of the list. */
+/** How early the next page is asked for: a sentinel this many px before the end of the list, or two screen heights when that is more (a page takes
+ *  a few hundred ms to arrive; its cards must be drawn, and their pictures asked for, before they scroll into view). */
 const LOAD_AHEAD_PX = 400;
+const LOAD_AHEAD_SCREENS = 2;
 /** A safety stop: the most K changes in one task (a commit's layout-effect chain, or one observer delivery including every commit its
  *  flushSync calls start), whatever the measurements do; then K rests until the next delivery. The rule above needs at most
  *  ceil(log2(length)) + 3; React's nested-update limit is 50. */
@@ -468,7 +470,7 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
   React.useEffect(() => {
     const el = sentinelRef.current;
     if (el === null || typeof IntersectionObserver === "undefined") return undefined;
-    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) feed.nearEnd(); }, { rootMargin: "0px 0px " + LOAD_AHEAD_PX + "px 0px" });
+    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) feed.nearEnd(); }, { rootMargin: "0px 0px " + Math.max(LOAD_AHEAD_PX, Math.round(window.innerHeight * LOAD_AHEAD_SCREENS)) + "px 0px" });
     io.observe(el);
     return () => io.disconnect();
   }, [feed, st.items.length, st.loadingMore, st.moreFailed, hasCards, contCount > 0]);

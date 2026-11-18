@@ -99,8 +99,14 @@ function sceneIdOfProps(p: StashQueueProps): string {
   return id === undefined || id === null ? "" : String(id);
 }
 
+/** Scenes deleted from the watch page: Stash's queue props still list them until it reloads, so they are skipped here. */
+const gone = new Set<string>();
+/** A scene was deleted: the queue's Next and Previous never go to it. */
+export function forgetQueueScene(id: string): void { gone.add(id); notifyExcludeChanged(); }
+
 function scenes(): ReadonlyArray<QueuedSceneLike> {
-  return cur !== null && Array.isArray(cur.queueScenes) ? cur.queueScenes : [];
+  const all = cur !== null && Array.isArray(cur.queueScenes) ? cur.queueScenes : [];
+  return gone.size === 0 ? all : all.filter((s) => !gone.has(String(s.id)) || String(s.id) === curId);
 }
 
 function blockScenes(): QueuedSceneLike[] {

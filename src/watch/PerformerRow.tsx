@@ -9,6 +9,7 @@ import * as React from "react";
 import type { PerformerRefFields } from "../core/contract";
 import { Avatar } from "../ui/Performer";
 import { AnchoredWindow } from "../ui/AnchoredWindow";
+import { RemovableChip } from "./SceneMore";
 import { Pressable } from "../ui/Pressable";
 import { useCutTitle } from "../ui/cutTitle";
 import { resolveText, text } from "../ui/text";
@@ -41,6 +42,8 @@ export interface WatchPerformerRowProps {
   readonly onOpen: (id: string) => void;
   /** The action row (drawn at the end of the same row, or under the performers when there is no room beside them). */
   readonly actions: React.ReactNode;
+  /** The "+ Add performer" chip (SceneMore.tsx), drawn after the performers (and after "+N"); absent: not drawn. */
+  readonly addSlot?: React.ReactNode;
 }
 
 function PerformerChip(props: { readonly p: PerformerRefFields; readonly imageUrl: string | null; readonly href: string; readonly onOpen: (id: string) => void }): React.ReactElement {
@@ -48,10 +51,12 @@ function PerformerChip(props: { readonly p: PerformerRefFields; readonly imageUr
   const nameRef = React.useRef<HTMLSpanElement>(null);
   useCutTitle(nameRef, "x", ".ts-wp-chip");
   return (
-    <Pressable className="ts-wp-chip" href={href} onPress={() => onOpen(p.id)} attrs={{ "data-testid": "watch-performer" }}>
-      <span aria-hidden="true" className="ts-wp-chip__face"><Avatar name={p.name} imageUrl={imageUrl} size="md" /></span>
-      <span ref={nameRef} className="ts-wp-chip__name">{p.name}</span>
-    </Pressable>
+    <RemovableChip kind="performer" id={p.id}>
+      <Pressable className="ts-wp-chip" href={href} onPress={() => onOpen(p.id)} attrs={{ "data-testid": "watch-performer" }}>
+        <span aria-hidden="true" className="ts-wp-chip__face"><Avatar name={p.name} imageUrl={imageUrl} size="md" /></span>
+        <span ref={nameRef} className="ts-wp-chip__name">{p.name}</span>
+      </Pressable>
+    </RemovableChip>
   );
 }
 
@@ -87,11 +92,12 @@ function PlusWindow(props: {
 }
 
 export function WatchPerformerRow(props: WatchPerformerRowProps): React.ReactElement {
-  const { performers, imageOf, hrefOf, onOpen, actions } = props;
+  const { performers, imageOf, hrefOf, onOpen, actions, addSlot } = props;
   const rowRef = React.useRef<HTMLDivElement>(null);
   const actionsRef = React.useRef<HTMLDivElement>(null);
   const measureRef = React.useRef<HTMLDivElement>(null);
-  const [m, setM] = React.useState<{ rowW: number; actionsW: number; widths: ReadonlyArray<number> }>({ rowW: 0, actionsW: 0, widths: [] });
+  const addRef = React.useRef<HTMLSpanElement>(null);
+  const [m, setM] = React.useState<{ rowW: number; actionsW: number; addW: number; widths: ReadonlyArray<number> }>({ rowW: 0, actionsW: 0, addW: 0, widths: [] });
 
   const measure = React.useCallback((): void => {
     const row = rowRef.current;
@@ -99,8 +105,8 @@ export function WatchPerformerRow(props: WatchPerformerRowProps): React.ReactEle
     const widths: number[] = [];
     const kids = measureRef.current !== null ? Array.from(measureRef.current.children) as HTMLElement[] : [];
     for (const k of kids) widths.push(k.offsetWidth);
-    const next = { rowW: row.clientWidth, actionsW: actionsRef.current !== null ? actionsRef.current.offsetWidth : 0, widths };
-    setM((prev) => (prev.rowW === next.rowW && prev.actionsW === next.actionsW && prev.widths.length === widths.length && prev.widths.every((w, i) => w === widths[i]) ? prev : next));
+    const next = { rowW: row.clientWidth, actionsW: actionsRef.current !== null ? actionsRef.current.offsetWidth : 0, addW: addRef.current !== null ? addRef.current.offsetWidth : 0, widths };
+    setM((prev) => (prev.rowW === next.rowW && prev.actionsW === next.actionsW && prev.addW === next.addW && prev.widths.length === widths.length && prev.widths.every((w, i) => w === widths[i]) ? prev : next));
   }, []);
   React.useLayoutEffect(() => { measure(); }, [measure, performers]);
   React.useEffect(() => {
@@ -108,6 +114,7 @@ export function WatchPerformerRow(props: WatchPerformerRowProps): React.ReactEle
     const ro = new ResizeObserver(() => measure());
     if (rowRef.current !== null) ro.observe(rowRef.current);
     if (actionsRef.current !== null) ro.observe(actionsRef.current);
+    if (addRef.current !== null) ro.observe(addRef.current);
     // A web font that arrives late changes the chips' widths.
     let alive = true;
     try { void document.fonts.ready.then(() => { if (alive) measure(); }); } catch { /* no font events: the sizes above cover it */ }
@@ -117,13 +124,13 @@ export function WatchPerformerRow(props: WatchPerformerRowProps): React.ReactEle
   const first = m.widths.length === 0 ? 0 : m.widths[0] + (m.widths.length > 1 ? WATCH_PLUS_PX : 0);
   const measured = m.rowW > 0;
   const stacked = measured && m.widths.length > 0 && m.actionsW + WATCH_ROW_GAP_PX + first > m.rowW;
-  const room = stacked ? m.rowW : Math.max(0, m.rowW - m.actionsW - WATCH_ROW_GAP_PX);
+  const room = (stacked ? m.rowW : Math.max(0, m.rowW - m.actionsW - WATCH_ROW_GAP_PX)) - m.addW;
   const shown = measured ? watchPerformersShown(m.widths, room) : performers.length;
   const rest = performers.slice(shown);
 
   return (
     <div ref={rowRef} className="ts-watch__row" data-stacked={stacked ? "true" : undefined} data-testid="watch-row">
-      {performers.length > 0 ? (
+      {performers.length > 0 || addSlot !== undefined ? (
         <div className="ts-wp" data-testid="watch-performers">
           <div className="ts-wp__list">
             {performers.slice(0, shown).map((p) => (
@@ -132,6 +139,7 @@ export function WatchPerformerRow(props: WatchPerformerRowProps): React.ReactEle
               </span>
             ))}
             {rest.length > 0 ? <PlusWindow rest={rest} imageOf={imageOf} hrefOf={hrefOf} onOpen={onOpen} /> : null}
+            {addSlot !== undefined ? <span ref={addRef} className="ts-wp__add">{addSlot}</span> : null}
           </div>
           {/* the widths of all the chips, measured here (never seen, never read out) */}
           <div ref={measureRef} className="ts-wp__measure" aria-hidden="true">
