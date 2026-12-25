@@ -2,7 +2,7 @@
 
 Toasty Stash's Home, Feed, Reels and For you screens, as a plugin for the web interface of the Stash media server. It runs in desktop browsers.
 
-Download: the [Releases page](https://github.com/PracticalStudios/toasty-stash-plugin/releases/latest).
+To add it to Stash, see [Install](#install).
 
 ## Requirements
 
@@ -20,9 +20,25 @@ Download: the [Releases page](https://github.com/PracticalStudios/toasty-stash-p
 
 ## Install
 
-1. From the [Releases page](https://github.com/PracticalStudios/toasty-stash-plugin/releases/latest), download the plugin zip under **Assets** (not "Source code").
+1. In Stash, open **Settings > Plugins**.
+2. Under **Available Plugins**, click **Add source** and enter:
+   - Name: `Toasty Stash`
+   - Source URL: `https://github.com/PracticalStudios/toasty-stash-plugin/releases/latest/download/index.yml`
+   - Local path: `toasty-stash`
+3. Confirm, then open the **Toasty Stash** source in the list, select **Toasty Stash** and click **Install**.
+4. Reload the page in your browser.
+
+To update later, go to **Settings > Plugins > Installed Plugins**, click **Check for updates**, select Toasty Stash and click **Update**. Your likes and settings are kept.
+
+### Install by hand
+
+Use one way or the other, not both.
+
+1. Download `toasty-stash-plugin-<version>.zip` from the [Releases page](https://github.com/PracticalStudios/toasty-stash-plugin/releases/latest), under **Assets** (not "Source code").
 2. Unzip it into Stash's plugins folder, so that the folder `toasty-stash` sits inside it.
-3. In Stash, open Settings > Plugins and reload plugins.
+3. In Stash, open **Settings > Plugins** and click **Reload plugins**.
+
+### Python
 
 Stash starts the backend with the command `python`, so Python 3 must be available to Stash under that name. If it is not, change the interpreter on the `exec:` line of `toasty-stash/toasty-stash.yml`.
 
