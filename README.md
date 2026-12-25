@@ -1,8 +1,28 @@
-# Toasty Stash plugin
+<p align="center">
+  <img src="docs/images/mark-96.png" width="96" height="96" alt="Toasty Stash icon">
+</p>
+
+<h1 align="center">Toasty Stash plugin</h1>
 
 Toasty Stash's Home, Feed, Reels and For you screens, as a plugin for the web interface of the Stash media server. It runs in desktop browsers.
 
 To add it to Stash, see [Install](#install).
+
+### Home and For you
+
+<p align="center"><img src="docs/images/demo-home.webp" width="100%" alt="Animated clip of the desktop plugin: Home with For you picked, a grid of videos."></p>
+
+### Watch page
+
+<p align="center"><img src="docs/images/demo-watch.webp" width="100%" alt="Animated clip of the desktop plugin: a video on the watch page, with Up next beside it."></p>
+
+### Reels
+
+<p align="center"><img src="docs/images/demo-reels.webp" width="100%" alt="Animated clip of the desktop plugin: Reels, one video filling the screen, then the next."></p>
+
+### Feed
+
+<p align="center"><img src="docs/images/demo-feed.webp" width="100%" alt="Animated clip of the desktop plugin: the Feed, a column of video posts scrolling past."></p>
 
 ## Requirements
 
