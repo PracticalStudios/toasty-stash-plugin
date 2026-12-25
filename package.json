@@ -1,5 +1,5 @@
 {
-  "name": "toasty-stash-plugin",
+  "name": "toasty-stash-desktop",
   "version": "1.0.0",
   "private": true,
   "description": "Toasty Stash plugin: Home, Feed and Reels for the Stash web interface",

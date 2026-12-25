@@ -7,7 +7,7 @@ import { resolveText, text } from "../../ui/text";
 import { ts } from "../../core/stringsSettings";
 
 const PATREON = "https://www.patreon.com/c/toastystash";
-const SOURCE = "https://github.com/PracticalStudios/toasty-stash-plugin";
+const SOURCE = "https://github.com/PracticalStudios/toasty-stash-desktop";
 
 export default function AboutSection(): React.ReactElement {
   const r = resolveText;
