@@ -66,7 +66,7 @@
  */
 
 import type { RequestOptions, Result, SharedLikes, StashData, ToastyError, Unsubscribe, UserStore,
-  PrefsEditEntry, ReelsPrefsDoc, Platform, PlayGate, Online } from "../core/api";
+  PrefsEditEntry, ReelsPrefsDoc, Platform, PlayGate, Online, BackendClient } from "../core/api";
 // APP_DEFAULTS (core/constants.ts) is read by the leaf ./constants (REELS_SKIP_AMOUNTS), batch 5 item 15.
 import type { SceneCardFields, SceneDetailFields } from "../core/contract";
 import type { ForYouScope, ForYouService } from "../foryou/api";
@@ -321,7 +321,7 @@ export interface ReelsPrefs {
   readonly picks: ReelsPicks;
   /** read() moved old quick toggles into picks (D253): write once so the old keys go. */
   readonly migratedQuickFilters: boolean;
-  /** 0.05..1, legacy level. */
+  /** 0.01..1, legacy level. */
   readonly volume: number;
   readonly muted: boolean;
 }
@@ -463,13 +463,18 @@ export type ReelsIntent =
   | { readonly type: "ReelsPicksChanged"; readonly picks: ReelsPicks }
   | { readonly type: "ReelsClearFilterBy" }
   | { readonly type: "ReelsLikesChanged"; readonly sceneIds: ReadonlySet<string> }
+  /** The saved state (Never show, hidden) came after reels were listed without it: these scenes leave the list at the places after the one in view
+   *  (the one in view and the ones before it stay; the reader is never moved). */
+  | { readonly type: "ReelsHideLate"; readonly sceneIds: ReadonlySet<string> }
   // ---- mute (D51.2, D191)
   | { readonly type: "ReelsToggleMute" }
-  /** [desktop] The sound control: the choice (level 0.05..1) from the slider, the wheel or a key; `commit` false = heard at once, not saved;
+  /** [desktop] The sound control: the choice (level 0.01..1) from the slider, the wheel or a key; `commit` false = heard at once, not saved;
    *  true = saved (one write per drag / burst of steps). */
   | { readonly type: "ReelsSetSound"; readonly muted: boolean; readonly volume: number; readonly commit: boolean }
   /** [desktop] The stored sound choice read again on every open of Reels (the watch page may have changed it); applied, never saved. */
-  | { readonly type: "ReelsSoundChoiceRead"; readonly muted: boolean; readonly volume: number }
+  | { readonly type: "ReelsSoundChoiceRead"; readonly muted: boolean; readonly volume: number; readonly loop?: boolean; readonly autoAdvance?: boolean }
+  /** The stored prefs answered after the 3 s cap (the screen started on defaults): the sort, filter and picks the reader has not changed since take the saved values (controller lateSaved). */
+  | { readonly type: "ReelsSavedPrefsLate"; readonly storedPrefs: ReelsPrefsDoc }
   // ---- present in the app, no UI calls them (kept for parity)
   | { readonly type: "ReelsSetFilter"; readonly filter: ReelsFilter; readonly name: string | null }
   | { readonly type: "ReelsSetQuickFilter"; readonly name: string; readonly filter: ReelsFilter };
@@ -503,7 +508,8 @@ export type ReelsEffect =
    *  sends ReelsReloadDue (a burst of changes reloads once, and not at all when it ends where it began). */
   | { readonly type: "ReelsReloadSoon" }
   /** RS7. */
-  | { readonly type: "ReelsPersistPrefs"; readonly prefs: ReelsPrefs }
+  /** `migrate`: the old quick-filter keys moved into picks, so the picks are written though this screen did not change them. */
+  | { readonly type: "ReelsPersistPrefs"; readonly prefs: ReelsPrefs; readonly migrate?: true }
   | { readonly type: "ReelsPreloadPages"; readonly epoch: number; readonly steps: ReadonlyArray<ReelsPrepareStep> }
   | { readonly type: "ReelsPrepareSettled"; readonly epoch: number; readonly page: number; readonly sceneId: string }
   | { readonly type: "ReelsPlay"; readonly page: number }
@@ -739,6 +745,10 @@ export interface ReelsRuntimeDeps {
    *  "blocked". Its persist callback must NOT write reels_prefs: ReelsPersistPrefs is the one writer (RS7; batch 6
    *  item 1). */
   readonly sound?: Pick<SoundState, "setMuted">;
+  /** The backend client's state, read when the short first-paint cap ends: a backend whose ping has answered ok gets the longer wait for the
+   *  store's first read (REELS_FIRST_PAINT_HEALTHY_CAP_MS), one whose ping is still in flight a short extra wait for that ping
+   *  (REELS_PING_WAIT_CAP_MS), a failed, timed-out or absent one none. Absent: the short cap only. */
+  readonly backend?: Pick<BackendClient, "state" | "firstPingFailed" | "subscribe">;
 }
 export interface ReelsRuntime {
   view(): ReelsViewState;

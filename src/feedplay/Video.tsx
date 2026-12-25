@@ -80,10 +80,16 @@ export interface PagerVideoProps {
   readonly nav: PagerNav;
   /** The first video of a pager visit: the controls and the chrome are up from the open until 3 s after the first frame (a later video does not flash them). */
   readonly showOnOpen?: boolean;
+  /** The page is sliding out (the pager moved on): its video is paused and muted at once and stays so (never two videos playing at once); it is unmounted when the slide ends. */
+  readonly frozen?: boolean;
 }
 
+/** The pages of the pager that are mounted now, and the tab's title from before the first of them mounted (a leaving page stays mounted for the slide). */
+let titleOwners = 0;
+let titleBefore = "";
+
 export function PagerVideo(props: PagerVideoProps): React.ReactElement {
-  const { sceneId, posterFromCard, fallbackTitle, w, details, nav, showOnOpen = false } = props;
+  const { sceneId, posterFromCard, fallbackTitle, w, details, nav, showOnOpen = false, frozen = false } = props;
   const [load, setLoad] = React.useState<Load>({ phase: "loading" });
   const [attempt, setAttempt] = React.useState(0);
   const handleRef = React.useRef<WatchStageHandle | null>(null);
@@ -111,13 +117,18 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
 
   const ready = load.phase === "ready" ? load : null;
 
-  // ---- the browser tab's title follows the video; restored on leaving ----
+  // ---- the browser tab's title follows the video; the title from before the pager opened comes back when the last page of it unmounts ----
+  // (A page that slides out never writes the title, and its unmount restores nothing while the entering page is there: see titleOwners.)
   React.useEffect(() => {
-    const before = document.title;
+    if (titleOwners === 0) titleBefore = document.title;
+    titleOwners += 1;
+    return () => { titleOwners -= 1; if (titleOwners === 0) document.title = titleBefore; };
+  }, []);
+  React.useEffect(() => {
+    if (frozen) return;
     const title = ready !== null ? watchTitleOf(ready.detail) : fallbackTitle;
     if (title !== "") document.title = title;
-    return () => { document.title = before; };
-  }, [ready, fallbackTitle]);
+  }, [ready, fallbackTitle, frozen]);
 
   // ---- play history: made once the scene is here and Stash's settings are read (the gate decides at every send) ----
   React.useEffect(() => {
@@ -147,7 +158,7 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
     let pausedByUs = false;
     return vis.subscribe((hidden) => {
       const h = handleRef.current;
-      if (h === null) return;
+      if (h === null || frozenRef.current) return;
       if (hidden) {
         if (h.phase() === "playing") { pausedByUs = true; h.pause(); }
       } else if (pausedByUs) {
@@ -157,6 +168,17 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
     });
   }, []);
 
+  const frozenRef = React.useRef(frozen);
+  frozenRef.current = frozen;
+  const freeze = React.useCallback((): void => {
+    const h = handleRef.current;
+    if (h === null) return;
+    h.pause();
+    if (h.element !== null) h.element.muted = true;
+  }, []);
+  React.useEffect(() => { if (frozen) freeze(); }, [frozen, freeze]);
+  // A page that left before its stage existed never shows a stage (it would start playing under the next video); the picture stays.
+  const stageShownRef = React.useRef(false);
   const bus = React.useMemo(() => createWatchBus(), []);
   // G4: nothing has played yet: the close control stays up (the chrome's head), whatever the controls layer does.
   const [played, setPlayed] = React.useState(false);
@@ -196,20 +218,31 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
   }, []);
   const onEvent = React.useCallback((e: WatchStageEvent): void => {
     bus.emit(e);
+    if (frozenRef.current && e.type === "phase" && (e.phase === "playing" || e.phase === "buffering")) freeze(); // a video that was still loading when its page left starts no sound under the next one
     if (e.type === "failed" && e.final) setGaveUp(true);
     // T3: setGaveUp(false) is only a guard. After the final failure the stage is stopped and ignores "playing", so it cannot be reached in the pager today;
     // it guards against a later stage that could play again after a final failure (the ring must never stay over playing video).
     if (e.type === "phase" && e.phase === "playing") { setPlayed(true); setGaveUp(false); }
     if (e.type === "position") lastPosRef.current = e.positionSec;
     if (trackingRef.current !== null) trackingRef.current.onEvent(e);
-  }, [bus]);
-  const onHandle = React.useCallback((h: WatchStageHandle | null): void => { handleRef.current = h; }, []);
-  const getHandle = React.useCallback((): WatchStageHandle | null => handleRef.current, []);
+  }, [bus, freeze]);
+  const onHandle = React.useCallback((h: WatchStageHandle | null): void => { handleRef.current = h; if (h !== null && frozenRef.current) freeze(); }, [freeze]);
+  // The controls of a page that is leaving get no handle: they cannot seek, pause, play or change the speed of the old video.
+  const getHandle = React.useCallback((): WatchStageHandle | null => (frozenRef.current ? null : handleRef.current), []);
   // S-24: "Try again" reads the scene again (a fresh read, not the cache: v0.32.0's signed stream addresses expire) before any stream request.
   const refreshScene = React.useCallback((): Promise<PlayableScene | null> => w.services.stash.sceneDetail(sceneId).then(
     (r) => (r.ok && r.value !== null ? playableSceneOf(r.value, canPlayType, w.services.stash.mediaUrl) : null), () => null), [w, sceneId]);
 
+  if (load.phase === "ready" && frozen && !stageShownRef.current) {
+    return (
+      <div className="ts-feedplay__video is-loading" data-testid="feedplay-loading" data-scene={sceneId}>
+        {posterUrl !== null ? <img className="ts-feedplay__poster" src={posterUrl} alt="" draggable={false} data-testid="feedplay-loading-poster" /> : null}
+        <PagerChrome title={fallbackTitle} sub="" nav={nav} follow={false} unplayed actions={<PagerActions like={nav.like} oCount={null} />} />
+      </div>
+    );
+  }
   if (load.phase === "ready") {
+    stageShownRef.current = true;
     const { detail, scene } = load;
     const captions = captionTracksOf(detail, w.services.stash.mediaUrl);
     const st = w.services.screenSettings.get();
@@ -220,7 +253,7 @@ export function PagerVideo(props: PagerVideoProps): React.ReactElement {
         <WatchStage key={scene.id} scene={scene} startSec={0} captions={captions} nativeControls={false}
           posterUrl={posterUrl ?? scene.posterUrl} sound={w.sound} onEvent={onEvent} onHandle={onHandle} refreshScene={refreshScene}>
           <WatchControls getHandle={getHandle} bus={bus} sound={w.sound} durationSec={scene.durationSec} hasCaptions={captions.length > 0}
-            skipForwardSec={st.skipForwardSeconds} skipBackSec={st.skipBackSeconds} pager showOnOpen={showOnOpen} />
+            skipForwardSec={st.skipForwardSeconds} skipBackSec={st.skipBackSeconds} pager showOnOpen={showOnOpen} leaving={frozen} />
           {gaveUp ? <BufferingIndicator shown kind="buffering" /> : null}
           <PagerChrome title={watchTitleOf(detail)} sub={sub} studio={detail.studio !== null ? { id: detail.studio.id, name: detail.studio.name } : null} nav={nav} follow unplayed={!played}
             actions={(

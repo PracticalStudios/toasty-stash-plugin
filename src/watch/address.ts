@@ -30,6 +30,9 @@ export const WATCH_POSTER_STATE = "toastyPoster";
  *   reels            Reels' "Open in player"
  *   marker           a marker card (the marker's second is `t`)
  *   feed             a video card of the Feed (no `t`, no `resume`: the app's Feed never asks to resume)
+ *   playlist:<id>    a playlist of the Saved screen (the group id); with `pos` (the 0-based place of this video in the playlist's order),
+ *                    `seed` (a number: the shuffle's random order) and `loop=1` (Loop playlist on). Unlike the app, the playlist
+ *                    mode rides in the address, so a reload or a second tab keeps it.
  * An unknown source parses to null: the consumer treats it as "no list".
  */
 export const WATCH_LIST = {
@@ -43,11 +46,13 @@ export const WATCH_LIST = {
   /** A card of the watch page's own Up next (WATCH-04). The app's Up next is For you for the playing scene, not a list of its own, so
    *  nothing reads this to build a list: it only says where the address was opened from (a new tab, a copied address). */
   upNext: "upnext",
+  /** A playlist (a sub-group of the Playlists root): the Up next list is the playlist in its order (or a shuffle of it). */
+  playlist: (groupId: string): string => "playlist:" + groupId,
 } as const;
 
 export interface WatchListSource {
-  readonly source: "home" | "foryou" | "search" | "reels" | "marker" | "feed" | "upnext";
-  /** The chip id (home), the query (search), else "". */
+  readonly source: "home" | "foryou" | "search" | "reels" | "marker" | "feed" | "upnext" | "playlist";
+  /** The chip id (home), the query (search), the group id (playlist), else "". */
   readonly detail: string;
 }
 
@@ -59,6 +64,7 @@ export function parseWatchList(value: string | null | undefined): WatchListSourc
   const detail = at < 0 ? "" : value.slice(at + 1);
   switch (source) {
     case "home": case "search": return { source, detail };
+    case "playlist": return detail === "" ? null : { source, detail };
     case "foryou": case "reels": case "marker": case "feed": case "upnext": return { source, detail: "" };
     default: return null;
   }
@@ -90,6 +96,31 @@ export function parseWatchQuery(search: string): WatchQuery {
   };
 }
 
+/** The playlist playback fields of the address (read with `list=playlist:<id>`): the video's 0-based place, the shuffle seed, Loop. Never throws. */
+export interface PlaylistQuery {
+  /** 0-based place of the playing video in the playlist's order (the seed's order when shuffled); null when absent. */
+  readonly pos: number | null;
+  /** The shuffle seed (a whole number of 0 or more); null = playlist order. */
+  readonly seed: number | null;
+  readonly loop: boolean;
+}
+
+function wholeOrNull(raw: string | null): number | null {
+  if (raw === null || raw.trim() === "") return null;
+  const n = Number(raw);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+}
+
+export function parsePlaylistQuery(search: string): PlaylistQuery {
+  let q: URLSearchParams;
+  try {
+    q = new URLSearchParams(search);
+  } catch {
+    return { pos: null, seed: null, loop: false };
+  }
+  return { pos: wholeOrNull(q.get("pos")), seed: wholeOrNull(q.get("seed")), loop: q.get("loop") === "1" };
+}
+
 export interface WatchAddressOptions {
   /** Start second (a number of 0 or more is written, whole seconds; the rest is left out). */
   readonly t?: number | null;
@@ -97,6 +128,10 @@ export interface WatchAddressOptions {
   readonly askResume?: boolean;
   /** One of the WATCH_LIST values. */
   readonly list?: string | null;
+  /** Playlist playback (with a `list` of WATCH_LIST.playlist): the place, the shuffle seed and Loop; written only when set. */
+  readonly pos?: number | null;
+  readonly seed?: number | null;
+  readonly loop?: boolean;
 }
 
 function baseOf(baseHref?: string): string {
@@ -112,6 +147,11 @@ export function watchHref(sceneId: string, opts?: WatchAddressOptions, baseHref?
   if (hasT) q.set("t", String(Math.floor(t as number)));
   if (opts?.askResume === true && !hasT) q.set("resume", WATCH_RESUME_ASK);
   if (opts?.list) q.set("list", opts.list);
+  const pos = opts?.pos;
+  if (typeof pos === "number" && Number.isInteger(pos) && pos >= 0) q.set("pos", String(pos));
+  const seed = opts?.seed;
+  if (typeof seed === "number" && Number.isInteger(seed) && seed >= 0) q.set("seed", String(seed));
+  if (opts?.loop === true) q.set("loop", "1");
   const s = q.toString();
   const u = new URL(WATCH_PATH + encodeURIComponent(sceneId) + (s ? "?" + s : ""), baseOf(baseHref));
   return u.pathname + u.search + u.hash;

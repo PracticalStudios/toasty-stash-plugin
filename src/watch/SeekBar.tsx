@@ -273,7 +273,7 @@ export function WatchSeekBar(props: WatchSeekBarProps): React.ReactElement {
         }) : <div className="ts-wc-seg" style={{ left: 0, width: "100%" }}><i className="ts-wc-bar__fill" /></div>}
         {props.segments}
       </div>
-      <span className="ts-wc-bar__thumb" />
+      <span className="ts-wc-bar__thumbpos"><span className="ts-wc-bar__thumb" /></span>
       {bubble}
     </div>
   );

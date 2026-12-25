@@ -7,6 +7,7 @@ import * as React from "react";
 import type { BrowseItem } from "./api";
 import type { PerformerLineProps, ShelfProps } from "../ui/props";
 import { ShelfTile } from "./ShelfTile";
+import { galleryDisplayTitle } from "./galleryTitle";
 import { EdgeScroller } from "../ui/EdgeScroller";
 import type { EdgeScrollerPin } from "../ui/EdgeScroller";
 import { resolveText, text } from "../ui/text";
@@ -26,7 +27,7 @@ function tileOf(item: GalleryItem, onOpenPerformer: ((id: string) => void) | und
   const first = card.performers.length > 0 ? card.performers[0] : null;
   const date = card.date ?? null;
   const performer = first === null ? null : { id: first.id, name: first.name, imageUrl: first.image_path ?? null };
-  const title = card.title !== null && card.title !== "" ? card.title : (card.files.length > 0 ? card.files[0].basename : "");
+  const title = galleryDisplayTitle(card);
   const cover = card.paths.cover !== undefined && card.paths.cover !== "" ? card.paths.cover : null;
   return {
     title,

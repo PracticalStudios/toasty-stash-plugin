@@ -14,7 +14,7 @@ import { queryOfSceneAddress } from "../watch/startPosition";
 import { routerPathOf } from "../watch/address";
 import { currentSeams } from "./seams";
 import { registerStashSeek } from "./bridge"; // piece 3: loading it fills the bridge seam (SO-15 to SO-18); SO-16: Stash's seek function
-import { useStashQueue } from "./queue"; // piece 4: loading it fills the queue seam (SO-22 to SO-26); Stash's queue props go in below
+import { useStashList, useStashQueue } from "./queue"; // piece 4: loading it fills the queue seam (SO-22 to SO-26); Stash's queue props go in below
 import { noteAddress, setSceneException, stashShowsScene } from "./door";
 import "./castButton"; // piece 6: loading it fills the control row seam (the cast button, SO-06)
 import { handoverReason, useStashHandoverConfig } from "./handover";
@@ -81,10 +81,11 @@ export function Page<P extends StashSceneProps>(props: TakeoverProps<P>): React.
   React.useEffect(() => () => {
     try { noteAddress({ pathname: routerPathOf(window.location.href).split(/[?#]/)[0], hash: window.location.hash }); } catch { /* nothing to read */ }
   }, []);
-  // SO-27: the address's query is read once per scene (the page rewrites `t` itself while it plays; that must not reload the video).
-  const query = React.useMemo(() => queryOfSceneAddress(location.search), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   const seams = React.useMemo(() => currentSeams(), []);
   const taken = !(id === "" || stashShows(stash, handedOver));
+  const listed = useStashList(location, history.action, id, taken); // Play all (D260): Stash's play button opened this queue
+  // SO-27: the address's query is read once per scene (the page rewrites `t` itself while it plays; that must not reload the video).
+  const query = React.useMemo(() => queryOfSceneAddress(location.search, listed), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   useStashQueue(stash, taken); // SO-22 to SO-26 (piece 4): Stash's queue props, read by the queue seam; while the Home player's page shows the scene
   if (!taken) return <Original {...stash} />;
   const opener = watchOpenerOf(location.state);

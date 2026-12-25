@@ -1,6 +1,6 @@
 // The watch page's keys as a pure function (WATCH-PLAYER-DESKTOP-DESIGN.md 4, the keyboard map; WATCH-02A G-WATCH-034 first part, P4).
 // App (player_screen_keys.dart): Space and K play / pause, M mute, 0 to 9 jump to 0 to 90 percent, Home / End start / end, Shift+N / Shift+P.
-// Desktop (YouTube's): J / L back / forward by the skip setting (10 s by default), Left / Right 5 s, Up / Down volume 5 % and Home / End
+// Desktop (YouTube's): J / L back / forward by the skip setting (10 s by default), Left / Right 5 s, Up / Down volume 1 % and Home / End
 // only with the focus in the player (elsewhere they scroll the page: the browser's), F full screen, T theater, C captions, , and . one
 // frame while paused, Shift+, and Shift+. (the < and > keys) speed, Ctrl+Left / Ctrl+Right the previous / next chapter, Z zoom to fill.
 // N is the Up next panel in full screen (not in the pager). NOT bound here: I (mini player, not built), Escape (the layers' own; the browser leaves full screen).
@@ -42,8 +42,8 @@ export interface WatchKeyInput {
   readonly pager?: boolean;
 }
 
-/** The volume step of an arrow key (YouTube: 5 percent; row G-WATCH-034). */
-export const WATCH_VOLUME_KEY_STEP = 0.05;
+/** The volume step of an arrow key (1 percent; owner 2026-11-22; row G-WATCH-034). */
+export const WATCH_VOLUME_KEY_STEP = 0.01;
 /** Left / Right on the page (design 1.9). */
 export const WATCH_SKIP_SMALL_SEC = 5;
 /** The speed keys' step and range (design 4). */

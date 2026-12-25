@@ -168,6 +168,8 @@ export function criterionToGraphQL(c: Criterion): unknown {
       const out: Record<string, unknown> = { value: conv(c.value ?? 0) };
       if (c.value2 !== null) out["value2"] = conv(c.value2);
       out["modifier"] = c.modifier;
+      // Stash 0.32 tag counts take a depth (HierarchicalCountInput); pruned for an input that has none.
+      if (typeof c.valueExtras["depth"] === "number") out["depth"] = c.valueExtras["depth"];
       return out;
     }
     case "date": {

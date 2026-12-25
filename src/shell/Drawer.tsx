@@ -6,8 +6,8 @@
  *           is kept for the page session, sessionStorage "toasty-side-min").
  *   "rail"  the rail is always there; the menu button opens the full panel as a drawer over the page and the rail.
  *   "none"  no rail; the menu button opens the drawer.
- *   The drawer pushes the page aside (no scrim) and has NO history entry (owner 2026-11-16): it is part of the page like the docked
- *   panel, so Back goes back a page. Escape, the menu button and a choice close it; focus moves in, stays in, returns to the opener.
+ *   The drawer floats over the page and the strip with a scrim, like YouTube's modal guide below 1312 px (owner 2026-11-19; the page is
+ *   not moved), and has NO history entry (owner 2026-11-16), so Back goes back a page. Escape, a click on the scrim, the menu button and a choice close it; focus moves in, stays in, returns to the opener.
  *
  * What SH-04 (the menu button, the top strip) uses, and nothing else of this file:
  *   SIDE_PANEL_ID                 the id of the side panel: the button's aria-controls.
@@ -307,7 +307,8 @@ export function useDrawerKeys(root: React.RefObject<HTMLElement>, active: boolea
     if (!active) return;
     const el = root.current;
     if (!el) return;
-    const items = () => Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE));
+    // Not the rail layer's entries while it is hidden under the open panel (a hidden element cannot take focus).
+    const items = () => Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((n) => !n.closest(".ts-rail:not(.is-on)"));
     if (!el.contains(document.activeElement)) focusEl(items()[0]);
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return; // Escape is handled by the panel itself, from the step that opens the drawer

@@ -7,6 +7,8 @@ export interface WatchBurst {
   readonly move: { next: number | null; previous: number | null };
   /** The last Up next pick (kept or ignored): its card, when, and which list instance made it. */
   pick: { id: string; at: number; owner: object } | null;
+  /** The last press on Play all's next card or rows (PlayAll.tsx). */
+  play?: { id: string; at: number; owner: object };
 }
 
 export function newWatchBurst(): WatchBurst {

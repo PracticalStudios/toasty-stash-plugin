@@ -5,6 +5,7 @@
 // skeleton boxes and the progress line are the kit's (UI-06, src/ui/states/ui-06.css).
 import * as React from "react";
 import type { StateBlockProps } from "../ui/props";
+import { Button } from "../ui/Button";
 import { Skeleton } from "../ui/Skeleton";
 import { StateBlock } from "../ui/StateBlock";
 import { resolveText, text, webText } from "../ui/text";
@@ -72,6 +73,22 @@ export function FeedErrorBlock(props: FeedErrorBlockProps): React.ReactElement {
       action={{ text: text("feedReload"), onPress: props.onReload }}
       error={props.failure}
     />
+  );
+}
+
+export interface FeedSlowBlockProps {
+  /** Retry: the same as Refresh (a new try of the first start or the first page). */
+  readonly onRetry: () => void;
+}
+
+/** The first load has shown only the skeleton for a while: words ("Loading the feed") and a Retry button instead of an endless placeholder.
+ *  It is a loading look (the spinner ring with its words, no error mark: the server is slow, not failing; REFINE-D 8). The list replaces it as soon as the first cards arrive. */
+export function FeedSlowBlock(props: FeedSlowBlockProps): React.ReactElement {
+  return (
+    <div className="ts-state" data-component="C-F57" role="status">
+      <div className="ts-spinner">{resolveText(text("feedLoading"))}</div>
+      <Button className="ts-state__action" variant="outline" text={text("browseRetry")} onPress={props.onRetry} />
+    </div>
   );
 }
 

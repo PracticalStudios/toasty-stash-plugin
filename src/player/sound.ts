@@ -8,7 +8,7 @@
  * unmutes the current element. What each browser did was measured in the PL-03 notes.
  *
  * Rules (each is tested through the public functions only):
- *  S1  volume is clamped to 0.05..1; a NaN or non-number is ignored. Initial values are clamped the same way.
+ *  S1  volume is clamped to 0.01..1; a NaN or non-number is ignored. Initial values are clamped the same way.
  *  S2  persist() is called with {muted, volume} after every real change (never for a no-op, never for the initial
  *      values). A throwing persist is logged (platform.log.warn) and never reaches the caller.
  *  S3  subscribers are told after every real change; a throwing subscriber is logged and skipped.
@@ -24,7 +24,7 @@
 import type { Platform, Unsubscribe } from "../core/api";
 import type { SoundState, SoundStateView } from "./api";
 
-export const MIN_VOLUME = 0.05;
+export const MIN_VOLUME = 0.01;
 export const MAX_VOLUME = 1;
 
 function clampVolume(v: unknown, fallback: number): number {

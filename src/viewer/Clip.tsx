@@ -21,6 +21,7 @@
  *
  * Cost: one <video> element and one timer while failing; 5 listeners.
  */
+import { CLIP_CLASS, CLIP_VIDEO_CLASS } from "./clipClasses";
 import * as React from "react";
 import type { Platform } from "../core/api";
 import type { SoundState } from "../player/api";
@@ -93,7 +94,7 @@ export function Clip(props: ViewerClipProps): React.ReactElement {
     }
 
     el = setUpVideoElement(document.createElement("video"), "viewer-clip");
-    el.className = "ts-iv8__video";
+    el.className = CLIP_VIDEO_CLASS;
     el.setAttribute("data-viewer-clip", id);
     el.loop = loopRef.current;
     el.preload = "auto";
@@ -137,7 +138,7 @@ export function Clip(props: ViewerClipProps): React.ReactElement {
   }, [props.loop, sound]);
 
   return (
-    <div className="ts-iv8__clip" data-clip-state={started ? "playing" : "loading"}>
+    <div className={CLIP_CLASS} data-clip-state={started ? "playing" : "loading"}>
       <div ref={host} className="ts-iv8__clipvideo" />
       <div className="ts-iv8__poster" data-hidden={started ? "true" : "false"}>{poster}</div>
       <BufferingIndicator shown={!started || buffering} />

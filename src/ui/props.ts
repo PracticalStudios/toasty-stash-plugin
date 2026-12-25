@@ -143,15 +143,15 @@ export interface PressableProps extends Pinnable {
  *  item 11; shell/api.ts StashIcon). */
 export type IconName =
   | "add" | "arrow-back" | "arrow-up" | "block" | "bookmark" | "brightness-auto" | "calendar" | "check"
-  | "chevron-left" | "chevron-right" | "clock" | "close" | "cloud-off" | "copy" | "dark-mode" | "delete"
+  | "chevron-left" | "chevron-right" | "clock" | "close" | "cloud-off" | "copy" | "dark-mode" | "delete" | "done-all"
   | "drag-handle" | "edit" | "error" | "expand-less" | "expand-more" | "face-dissatisfied" | "face-neutral"
   | "filter-list" | "group" | "heart" | "heart-outline" | "help" | "image" | "info" | "light-mode" | "lock" | "logout"
   | "marker" | "menu" | "more-horiz" | "more-vert" | "movie"
   | "nav-feed-filled" | "nav-feed-outline" | "nav-home-filled" | "nav-home-outline" | "nav-reels-filled"
-  | "nav-reels-outline" | "notes" | "open-full" | "open-in-new" | "pause" | "person" | "photo-library"
-  | "play" | "playlist-add" | "playlist-play" | "portrait" | "refresh" | "restart" | "save" | "search" | "search-off" | "shuffle" | "sort"
+  | "nav-reels-outline" | "nav-saved-filled" | "nav-saved-outline" | "notes" | "open-full" | "open-in-new" | "pause" | "person" | "photo-library"
+  | "play" | "play-rounded" | "playlist-add" | "playlist-add-check" | "playlist-play" | "playlist-remove" | "portrait" | "refresh" | "repeat" | "restart" | "restore" | "save" | "search" | "search-off" | "shuffle" | "sort"
   | "sparkle" | "star" | "stats" | "studio" | "swap-vert" | "tag" | "thumb-down" | "thumb-up" | "title" | "tune"
-  | "undo" | "view-agenda" | "visibility" | "visibility-off" | "volume-down" | "volume-off" | "volume-up";
+  | "undo" | "view-agenda" | "visibility" | "visibility-off" | "volume-down" | "volume-off" | "volume-up" | "watch-later" | "water-drop";
 export interface IconProps {
   readonly name: IconName;
   readonly size?: "xs" | "sm" | "md" | "lg";
@@ -549,7 +549,28 @@ export interface PerformerLineProps extends Pinnable {
   readonly href?: string;
 }
 
-// UI-08 (SaveButtonProps, SaveToProps): ON HOLD: owner decision, scope correction 1 item 12
+// UI-08: the Save button (src/ui/SaveButton.tsx). Owner request 2026-11-19 lifted the hold of scope correction 1 item 12.
+/** SaveButton: a click saves, a right-click (the app's long press) opens the Save to window. `saved` is the state the caller owns. */
+export interface SaveButtonProps extends Pinnable {
+  readonly componentId?: ComponentId;
+  readonly saved: boolean;
+  /** "plain" under a Feed card; "onMedia" on a Reels frame (the phone-width form); "rail" (a tonal disc) in the Reels column; "pill" (icon and label) in the Watch page action row. */
+  readonly look?: "plain" | "onMedia" | "pill" | "rail";
+  /** A write of this video's playlists is running (aria-busy). */
+  readonly busy?: boolean;
+  readonly disabled?: boolean;
+  /** A click: the quick save (or the window, when the video is already in a list). `anchor` is the button (where the Save to window and its focus return go). */
+  readonly onSave: (info: PressInfo, anchor: HTMLElement | null) => void;
+  /** Right-click, Menu key or Shift + F10: the Save to window, anchored at the button. */
+  readonly onSaveTo: (info: PressInfo, anchor: HTMLElement | null) => void;
+}
+/** What a screen hands a bar or a rail so it can draw the Save button: the state and the two callbacks (the caller's PlaylistActions do the work). */
+export interface SaveSlot {
+  readonly saved: boolean;
+  readonly busy?: boolean;
+  readonly onSave: (info: PressInfo, anchor: HTMLElement | null) => void;
+  readonly onSaveTo: (info: PressInfo, anchor: HTMLElement | null) => void;
+}
 
 // =====================================================================================================================
 // UI-09: card menu and right-click menu (menu.css)
@@ -591,6 +612,8 @@ export interface PictureProps {
   readonly onLoaded?: () => void;
   /** Load at once, not when the picture comes near the view (a gallery collage's cells: the card's reveal waits for all of them, G3). */
   readonly eager?: boolean;
+  /** Asked for at high priority, as a picture in the viewport is (the rows in view of Play all's opened list). */
+  readonly urgent?: boolean;
 }
 /** C-H31 (D68): rest the pointer 0.5 s, or keyboard focus, on a card's picture. `previewUrl`: Stash's preview file.
  *  `fallbackUrl`: the start of the stream, given only where a moving preview is required (PLAN "Previews", A-28), else
@@ -709,7 +732,7 @@ export interface SoundControlProps {
   readonly layout: "drop" | "inline" | "column";
   /** The user's choice. */
   readonly muted: boolean;
-  /** The stored level, 0.05..1. */
+  /** The stored level, 0.01..1. */
   readonly level: number;
   /** The page's sound is unlocked and not refused. */
   readonly audible: boolean;
@@ -981,6 +1004,8 @@ export interface FeedToolbarProps {
   readonly sortForm: "labelled" | "icon";
   readonly badge: number;
   readonly disabled: boolean;
+  /** The Refresh button alone: left usable while the first start waits (it is the retry); defaults to `disabled`. */
+  readonly refreshDisabled?: boolean;
   /** C-F08 paused line: shown only in the For you order while learning is paused. */
   readonly paused: boolean;
   readonly onMode: (mode: FeedFilterMode) => void;
@@ -1046,7 +1071,8 @@ export interface ReactionsBarProps {
   readonly kind: "scene" | "gallery";
   readonly liked: boolean;
   readonly meh: boolean;
-  // ON HOLD: owner decision, scope correction 1 item 12 (saved, onSave, onSaveTo)
+  /** Video cards only (a gallery cannot be saved): the Save button, between "meh" and Like. Absent = not drawn. */
+  readonly save?: SaveSlot | null;
   readonly imageCount: number | null;
   readonly onLike: (liked: boolean) => void;
   readonly onMeh: (on: boolean) => void;
@@ -1276,6 +1302,8 @@ export interface ReelsRailProps {
   readonly onNext: () => void;
   /** Fill or fit (C-W13; the F key does the same). */
   readonly onFillFit: () => void;
+  /** The Save button, in the column directly above Like. Absent = not drawn. */
+  readonly save?: SaveSlot | null;
 }
 /** C-R02, C-R31 (RL-05): black ground, poster until the first frame, the video element (attached by the pool). */
 export interface ReelPageProps {
@@ -1304,7 +1332,7 @@ export interface ReelsChromeProps {
   readonly onOpenSort: (anchor: HTMLElement) => void;
   readonly onOpenFilter: (anchor: HTMLElement) => void;
   readonly onRefresh: () => void;
-  /** [desktop] The sound control's level (0.05..1; default 1). */
+  /** [desktop] The sound control's level (0.01..1; default 1). */
   readonly level?: number;
   /** [desktop] The page's sound is unlocked and not refused (default true). */
   readonly soundAudible?: boolean;
@@ -1333,7 +1361,8 @@ export interface ReelsInfoRowProps {
   readonly title: string;
   readonly subLine: string;
   readonly disabled: boolean;
-  // ON HOLD: owner decision, scope correction 1 item 12 (saved, onSave, onSaveTo; C-R16)
+  /** The Save button on the phone-width one-row form (left of Like). Absent = not drawn. */
+  readonly save?: SaveSlot | null;
   readonly onOpenInfo: () => void;
 }
 /** C-R18 (RL-09): the scrub bar is a slider (Arrow Left / Right 5 s, Home, End while focused). */

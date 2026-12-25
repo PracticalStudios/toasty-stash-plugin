@@ -19,19 +19,17 @@
 .ts-chip.is-selected, .ts-chip[aria-pressed="true"], .ts-chip[aria-selected="true"] { background: var(--ts-inverse-surface); color: var(--ts-on-inverse-surface); }
 .ts-chip.is-selected .ts-chip__icon, .ts-chip[aria-pressed="true"] .ts-chip__icon, .ts-chip[aria-selected="true"] .ts-chip__icon { color: inherit; }
 /* lit: an active filter chip of the Reels filter window */
-/* colour audit 3: the same neutral selected look as the Home chip (the app's selectedFill and selectedBorder); no accent border */
-.ts-chip--lit { background: var(--ts-neutral-fill); border-color: var(--ts-neutral-fill); color: var(--ts-on-neutral-fill); }
-.ts-chip--lit .ts-chip__icon, .ts-chip--lit .ts-chip__remove, .ts-chip--lit .ts-chip__remove:hover { color: inherit; }
+.ts-chip--lit { background: var(--ts-accent-soft); border-color: var(--ts-accent); }
 .ts-chip--dashed { background: transparent; border: 1px dashed var(--ts-border); }
 /* the mark of a filter chip: a letter in a small filled circle (it does not scale with text), or an icon */
 .ts-chip__mark { display: inline-grid; place-items: center; width: var(--ts-icon-sm); height: var(--ts-icon-sm); border-radius: 50%; background: var(--ts-fill-strong); color: var(--ts-text); font: 600 11px/1 var(--ts-font) /* typed: a fixed 11 px letter that must not scale with text; no token */; flex: none; }
-.ts-chip--lit .ts-chip__mark { background: var(--ts-fill-strong); color: var(--ts-text); }
+.ts-chip--lit .ts-chip__mark { background: var(--ts-accent); color: var(--ts-on-accent); }
 /* the cross of a chip: its own tap area, as tall as the chip */
 .ts-chip__remove { display: inline-grid; place-items: center; align-self: stretch; width: 28px /* typed: the cross's tap area is 28 dp wide; no token */; margin: calc(-1 * var(--ts-space-1)) calc(-1 * var(--ts-space-2)) calc(-1 * var(--ts-space-1)) 0; padding: 0; border: 0; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text-muted); cursor: pointer; position: relative; z-index: 1; }
 .ts-chip__remove--wide { width: var(--ts-button-h-sm); min-height: var(--ts-chip-h); }
 .ts-chip__remove .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
 /* C-RF11: the ring around the chip added last (ChipProps.lastAdded) */
-.ts-chip.is-last-added { outline: 2px solid var(--ts-accent); outline-offset: 2px; }
+.ts-chip.is-last-added { outline: 2px solid var(--ts-focus-ring); outline-offset: 2px; }
 /* the entry mark of C-Y33 inside the never-show chip (C-Y32): the For you family's rules (prototype components/foryou-styles.css
    lines 49-53), copied here because ChipProps draws it; delete this block when the For you family's own file ships them */
 .ts-fys-mark { --ts-fys-mark-size: 24px; display: inline-grid; place-items: center; flex: none; width: var(--ts-fys-mark-size); height: var(--ts-fys-mark-size); border-radius: 50%; background: var(--ts-fill-strong); color: var(--ts-text);

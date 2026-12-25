@@ -11,10 +11,10 @@
  *
  * Memory is windowed (B2-4): at most HOME_WINDOW_ITEMS cards in memory; past that the oldest page is dropped from the
  * head, its positions stay (`head`, `kinds`) and a row reads it again when asked (reviveHead). For you pages are
- * one-off rankings and are not read again.
+ * one-off rankings and are not read again; a row sorted by For you never trims its head: it ends at the window instead.
  */
 
-import type { FeedItem, Result, ToastyError, Unsubscribe } from "../core/api";
+import type { FeedItem, Platform, Result, ToastyError, Unsubscribe } from "../core/api";
 import type { GalleryCardFields, ImageCardFields, PerformerCardFields, SceneCardFields, SceneMarkerCardFields,
   StudioCardFields, TagCardFields, GroupCardFields, FindFilterType } from "../core/contract";
 import { fail, isConnectivityError, ok, toastyError } from "../core/errors";
@@ -22,6 +22,7 @@ import type { BrowseItem, BrowseKind, HomeControllerDeps, HomeList, HomeListStat
   HomeSnapshotStore } from "./api";
 import { DEFAULT_HOME_FILTER_KIT, DEFAULT_SORT_OF_KIND, HOME_ROW_WINDOW, isRandomSort } from "./rows";
 import type { HomeFilterKit } from "./rows";
+import type { ForYouScope } from "../foryou/api";
 
 // =====================================================================================================================
 // Items
@@ -52,6 +53,54 @@ export function browseItemOfFeedItem(item: FeedItem): BrowseItem {
 
 /** homePageSize (api.ts HOME_PAGE_SIZE). */
 export const HOME_LIST_PAGE_SIZE = HOME_ROW_WINDOW;
+
+/** Pauses (ms) before the 1st, 2nd, 3rd ... automatic re-read that the connection coming back starts; the last one repeats. A recovery
+ *  after a real outage reads at once (the pause counts from the last automatic read); when lists keep failing while some other request
+ *  (a Count) keeps flipping the connection to online, the re-reads slow down to one per 8 s instead of a loop. */
+export const HOME_AUTO_RETRY_BACKOFF_MS: ReadonlyArray<number> = [0, 1000, 2000, 4000, 8000];
+/** After this long without an automatic re-read the count starts again. */
+const AUTO_RETRY_FORGET_MS = 20000;
+
+/** Spaces out the re-reads that "the connection is back" starts (reviewed storm: a failing list read plus a succeeding Count made
+ *  online flip on and off and every flip started a new read). request(run): run now when the pause is over, else once when it is. */
+export class AutoRetryGate {
+  private fails = 0;
+  private last = -Infinity;
+  private timer: number | null = null;
+  private off = false;
+  constructor(private readonly platform: Platform) {}
+
+  /** `run` re-checks the need and returns true when it started a read (only a started read counts). */
+  request(run: () => boolean): void {
+    if (this.off || this.timer !== null) return;
+    const now = this.platform.clock.nowMs();
+    if (now - this.last > AUTO_RETRY_FORGET_MS) this.fails = 0;
+    const wait = HOME_AUTO_RETRY_BACKOFF_MS[Math.min(this.fails, HOME_AUTO_RETRY_BACKOFF_MS.length - 1)] as number;
+    const due = this.last + wait;
+    if (now >= due) {
+      if (run()) { this.fails++; this.last = this.platform.clock.nowMs(); }
+      return;
+    }
+    try {
+      this.timer = this.platform.scheduler.setTimeout(() => {
+        this.timer = null;
+        if (this.off) return;
+        if (run()) { this.fails++; this.last = this.platform.clock.nowMs(); }
+      }, due - now);
+    } catch { /* no timer here: the next flip asks again */ }
+  }
+
+  /** A read answered: the back-off starts over (only re-reads that FAILED slow the next one down, so a real outage after a burst of
+   *  flips recovers at once). */
+  succeeded(): void {
+    this.fails = 0;
+  }
+
+  dispose(): void {
+    this.off = true;
+    if (this.timer !== null) { this.platform.scheduler.clearTimeout(this.timer); this.timer = null; }
+  }
+}
 /** homeWindowItems: most cards a list keeps in memory (8 pages). */
 export const HOME_WINDOW_ITEMS = HOME_LIST_PAGE_SIZE * 8;
 
@@ -107,10 +156,12 @@ export abstract class HomeListBase implements HomeList {
   protected disposed = false;
   private wasOnline: boolean;
   private offOnline: Unsubscribe | null = null;
+  private readonly gate: AutoRetryGate;
 
   protected constructor(protected readonly deps: HomeControllerDeps, initial: HomeListStateFull) {
     this.st = initial;
     this.wasOnline = deps.online.isOnline();
+    this.gate = new AutoRetryGate(deps.platform);
   }
 
   /** D145: For you keeps a painted saved order on automatic reads. */
@@ -125,8 +176,14 @@ export abstract class HomeListBase implements HomeList {
   protected firstPageShown(_retainedRanking: ReadonlyArray<BrowseItem> | null): void {}
   /** Before the first read of start() (For you paints its saved page here). */
   protected beforeFirstRead(): void {}
-  /** Reads page `page` (0-based); `restart` starts the list over. */
-  protected abstract read(page: number, restart: boolean): Promise<Result<Page>>;
+  /** Reads page `page` (0-based); `restart` starts the list over. `continueRun` (only a Retry of a failed first read passes it): a list whose
+   *  source keeps a run (a For you row) continues it instead of starting a new one. It is an argument of the one call, never list state, so a refresh landing meanwhile always restarts. */
+  protected abstract read(page: number, restart: boolean, continueRun?: boolean): Promise<Result<Page>>;
+  /** Whether the list may drop its oldest pages past HOME_WINDOW_ITEMS (a dropped position is read again by reviveHead). A row list that
+   *  cannot revive (the For you row) ends at the window instead, so it never shows a position it cannot fill. */
+  protected get trimsHead(): boolean {
+    return true;
+  }
   /** Whether a dropped head page can be read again (rows). */
   protected get canRevive(): boolean {
     return false;
@@ -159,9 +216,9 @@ export abstract class HomeListBase implements HomeList {
   }
 
   /** Runs a read; a promise that rejects (a bug below) becomes an "unknown" failure and is logged. */
-  private async safeRead(page: number, restart: boolean): Promise<Result<Page>> {
+  private async safeRead(page: number, restart: boolean, continueRun = false): Promise<Result<Page>> {
     try {
-      return await this.read(page, restart);
+      return await this.read(page, restart, continueRun);
     } catch (e) {
       this.deps.platform.log.error("[toasty] home: a list read threw", e);
       return fail(toastyError("unknown", "home: list read threw", { cause: e }));
@@ -196,6 +253,12 @@ export abstract class HomeListBase implements HomeList {
     const back = online && !this.wasOnline;
     this.wasOnline = online;
     if (!back || this.disposed) return;
+    this.gate.request(() => this.autoRetryNow());
+  }
+
+  /** The re-read the connection's return asks for, when the list still needs one. True when a read was started. */
+  private autoRetryNow(): boolean {
+    if (this.disposed) return false;
     const s = this.st;
     const more = s.moreFailure;
     if (s.phase === "error" && isConnectivityError(s.failure ?? toastyError("unknown", ""))) {
@@ -207,20 +270,22 @@ export abstract class HomeListBase implements HomeList {
     } else if (this.refreshRead && s.items.length > 0 && more !== null && isConnectivityError(more)) {
       // A refresh that could not reach the server reloads by itself, quietly, keeping the scroll place (D57.7-8, D170).
       this.floating(this.refreshWithFailure({ keepPosition: true }));
-    }
+    } else return false;
+    return true;
   }
 
   /** Reads page 0 and puts the list up. Returns the failure this read recorded, or null (a dropped or superseded read
    *  records and reports nothing; nothing shown: the error state is the report). home_lists.dart:258-333. */
-  private async first(run: number, refresh: boolean, keepPosition: boolean): Promise<ToastyError | null> {
+  private async first(run: number, refresh: boolean, keepPosition: boolean, continueRun = false): Promise<ToastyError | null> {
     this.busy = true;
     // A saved page on screen while the fresh read runs: the footer shows the loading state, not an empty end slot.
     if (this.cached && this.st.items.length > 0) this.patch({ freshReading: true });
-    const r = await this.safeRead(0, true);
+    const r = await this.safeRead(0, true, continueRun);
     if (this.disposed || run !== this.run) return null;
     this.busy = false;
     if (r.ok) {
       const v = r.value;
+      this.gate.succeeded();
       this.refreshRead = false;
       this.page = 1;
       if (this.cached && this.retainSavedOrder && !refresh) {
@@ -302,8 +367,14 @@ export abstract class HomeListBase implements HomeList {
       }
       let items = [...this.st.items, ...added];
       let head = this.st.head;
+      // A list that cannot revive its head ends at the window: no dropped (blank) positions, memory stays at HOME_WINDOW_ITEMS cards.
+      let atWindow = false;
+      if (!this.trimsHead && items.length >= HOME_WINDOW_ITEMS) {
+        items = items.slice(0, HOME_WINDOW_ITEMS);
+        atWindow = true;
+      }
       // B2-4: keep at most HOME_WINDOW_ITEMS; drop the oldest pages.
-      while (items.length > HOME_WINDOW_ITEMS) {
+      while (this.trimsHead && items.length > HOME_WINDOW_ITEMS) {
         const drop = Math.min(HOME_LIST_PAGE_SIZE, items.length);
         items = items.slice(drop);
         head += drop;
@@ -312,9 +383,10 @@ export abstract class HomeListBase implements HomeList {
       // near), so three in a row end the list instead of reading forever.
       this.fruitless = added.length === 0 ? this.fruitless + 1 : 0;
       this.patch({
-        items, head, kinds: [...this.st.kinds, ...added.map((i) => i.kind)],
+        items, head, kinds: atWindow ? [...this.st.kinds, ...added.map((i) => i.kind)].slice(0, head + items.length)
+          : [...this.st.kinds, ...added.map((i) => i.kind)],
         total: v.total ?? this.st.total, loadingMore: false,
-        exhausted: v.exhausted || v.items.length === 0 || this.fruitless >= 3,
+        exhausted: atWindow || v.exhausted || v.items.length === 0 || this.fruitless >= 3,
       });
     } else if (isCancelled(r.error)) {
       // Not a "couldn't load more" the user has to answer: no Retry block (D57.7-8).
@@ -363,7 +435,7 @@ export abstract class HomeListBase implements HomeList {
     if (this.st.phase === "error") {
       const run = ++this.run;
       this.set(freshState({ query: this.st.query, generation: this.st.generation, plain: this.st.plain }));
-      await this.first(run, false, false);
+      await this.first(run, false, false, true);
       return;
     }
     await this.loadMore();
@@ -395,6 +467,7 @@ export abstract class HomeListBase implements HomeList {
     this.run++;
     this.offOnline?.();
     this.offOnline = null;
+    this.gate.dispose();
     this.listeners.clear();
   }
 }
@@ -408,9 +481,13 @@ export class HomeForYouListImpl extends HomeListBase {
   private pendingPage: ReadonlyArray<BrowseItem> | null = null;
   private offPlain: Unsubscribe | null = null;
   private offSettings: Unsubscribe | null = null;
+  private offBlocked: Unsubscribe | null = null;
 
   constructor(deps: HomeControllerDeps, private readonly snapshot: HomeSnapshotStore) {
     super(deps, freshState({ plain: deps.forYou.homePlain() }));
+    // The saved state (Never show, hidden cards) came after cards were served without it: those cards leave the list at once, and the
+    // buffered next page and the saved snapshot lose them too.
+    this.offBlocked = deps.forYou.subscribeBlocked?.((keys) => this.dropBlocked(keys)) ?? null;
     // C-H08: "not personalized yet" while Home's latest For you page is a plain pick.
     this.offPlain = deps.forYou.subscribeHomePlain((plain) => {
       if (plain !== this.st.plain) this.patch({ plain });
@@ -431,6 +508,29 @@ export class HomeForYouListImpl extends HomeListBase {
     }
   }
 
+  /** Removes the cards whose keys the saved state blocks: from the shown list (its kinds and saved prefix follow), the buffered page and the snapshot. */
+  private dropBlocked(keys: ReadonlySet<string>): void {
+    if (this.disposed) return;
+    if (this.pendingPage !== null) {
+      const left = this.pendingPage.filter((i) => !keys.has(browseItemKey(i)));
+      this.pendingPage = left.length === 0 ? null : left;
+    }
+    const items = this.st.items;
+    if (!items.some((i) => keys.has(browseItemKey(i)))) return;
+    const kinds = [...this.st.kinds];
+    let savedPrefix = this.st.savedPrefix;
+    const kept: BrowseItem[] = [];
+    let removed = 0;
+    items.forEach((i, at) => {
+      if (!keys.has(browseItemKey(i))) { kept.push(i); return; }
+      kinds.splice(this.st.head + at - removed, 1);
+      if (at < this.st.savedPrefix) savedPrefix--;
+      removed++;
+    });
+    this.patch({ items: kept, kinds, savedPrefix });
+    if (kept.length > 0) this.snapshot.write(kept);
+  }
+
   protected override get retainSavedOrder(): boolean {
     return true;
   }
@@ -448,6 +548,7 @@ export class HomeForYouListImpl extends HomeListBase {
       return;
     }
     for (const i of saved.items) this.shown.add(browseItemKey(i));
+    this.deps.forYou.noteShownCards?.(saved.items);
     this.cached = true;
     this.set(freshState({
       phase: "ready", items: saved.items, kinds: saved.items.map((i) => i.kind), exhausted: true,
@@ -501,6 +602,8 @@ export class HomeForYouListImpl extends HomeListBase {
     this.offPlain = null;
     this.offSettings?.();
     this.offSettings = null;
+    this.offBlocked?.();
+    this.offBlocked = null;
     super.dispose();
   }
 }
@@ -657,4 +760,121 @@ export class HomeRowListImpl extends HomeListBase {
 export function createHomeRowList(row: HomeRowSpec, deps: HomeControllerDeps,
   kit: HomeFilterKit = DEFAULT_HOME_FILTER_KIT): HomeRowListImpl {
   return new HomeRowListImpl(row, deps, kit);
+}
+
+// =====================================================================================================================
+// A front-page row sorted by For you (owner 2026-12-01; plan HOME-PARITY-AND-FORYOU-SORT.md 2.3-2.4)
+// =====================================================================================================================
+
+/** The same row, ranked by the shared For you engine (consumer "homeRow") instead of read page by page from the server: the pool is
+ *  a window of up to 240 matches of the row's own filter and text (so nothing outside the filter can appear), drawn and ranked on the
+ *  device. No saved page, no total (like the For you chip), nothing to read again at the head. Built only after the pick (no extra
+ *  request before it). `spec.query` stays the row's own (stored sort), so a hold opens Stash's list with that sort. */
+export class HomeRowForYouListImpl extends HomeRowListImpl {
+  private offBlocked: Unsubscribe | null = null;
+  private offSettings: Unsubscribe | null = null;
+  private visible = true;
+  private staleSettings = false;
+  private readonly rowKit: HomeFilterKit;
+
+  constructor(spec: HomeRowSpec, deps: HomeControllerDeps, kit: HomeFilterKit) {
+    super(spec, deps, kit);
+    this.rowKit = kit;
+    this.offBlocked = deps.forYou.subscribeBlocked?.((keys) => this.dropBlockedRow(keys)) ?? null;
+    // A For you settings edit re-reads the first page, like the For you chip (H-121); only a changed `revision` counts.
+    const settings = deps.settings;
+    if (settings !== undefined) {
+      let seen = settings.view().revision;
+      this.offSettings = settings.subscribe((view) => {
+        if (view.revision === seen) return;
+        seen = view.revision;
+        if (this.disposed || !this.isStarted()) return;
+        // A parked list (its chip is not shown) waits: reading it now would multiply requests and replace runs under the shown list.
+        if (!this.visible) { this.staleSettings = true; return; }
+        this.floatingRefresh();
+      });
+    }
+  }
+
+  /** The controller tells whether this list's chip is the shown one. A settings edit made while parked is applied when it is shown again. */
+  setVisible(visible: boolean): void {
+    if (this.disposed || this.visible === visible) return;
+    this.visible = visible;
+    if (visible && this.staleSettings) {
+      this.staleSettings = false;
+      if (this.isStarted()) this.floatingRefresh();
+    }
+  }
+
+  protected override get canRevive(): boolean {
+    return false;
+  }
+
+  /** No head to revive: this list ends at the window rather than show blank dropped cards (the plain row and the For you chip list are unchanged). */
+  protected override get trimsHead(): boolean {
+    return false;
+  }
+
+  override dropCounts(): void {}
+
+  /** The row's criteria as the scope the engine reads with (the kind's own filter; null when it has none). */
+  private scope(): ForYouScope {
+    const q = this.spec.query;
+    const graph = q.filter === null ? {} : this.rowKit.objectFilterToGraphQL(q.filter);
+    const filter = Object.keys(graph).length === 0 ? null : graph;
+    const text = q.find.q === null || q.find.q.trim() === "" ? null : q.find.q.trim();
+    const gallery = q.kind === "gallery";
+    return {
+      sceneFilter: gallery ? null : (filter as ForYouScope["sceneFilter"]),
+      ids: null,
+      kind: gallery ? "gallery" : "scene",
+      galleryFilter: gallery ? (filter as ForYouScope["galleryFilter"]) : null,
+      q: text,
+      rowKey: this.spec.index + "|" + this.spec.key,
+    };
+  }
+
+  private dropBlockedRow(keys: ReadonlySet<string>): void {
+    if (this.disposed) return;
+    const items = this.st.items;
+    if (!items.some((i) => keys.has(browseItemKey(i)))) return;
+    const kinds = [...this.st.kinds];
+    const kept: BrowseItem[] = [];
+    let removed = 0;
+    items.forEach((i, at) => {
+      if (!keys.has(browseItemKey(i))) { kept.push(i); return; }
+      kinds.splice(this.st.head + at - removed, 1);
+      removed++;
+    });
+    this.patch({ items: kept, kinds });
+  }
+
+  protected override async read(page: number, restart: boolean, continueRun?: boolean): Promise<Result<Page>> {
+    void page;
+    // A Retry of a failed first read continues the run (restart false): only the failed page is asked again, the session inputs and the
+    // card cache are kept. A start or a refresh restarts it (new draw), and so does a Retry after the run was evicted (service.ts keeps the
+    // 32 most recently used row runs): that Retry starts a new draw with the two-page window.
+    const r = await this.deps.forYou.nextScoped("homeRow",
+      { pageSize: HOME_LIST_PAGE_SIZE, restart: restart && continueRun !== true, scope: this.scope() });
+    if (!r.ok) return r;
+    const cards: BrowseItem[] = [];
+    for (const i of r.value) {
+      const b = browseItemOfFeedItemOrNull(i);
+      if (b !== null) cards.push(b);
+    }
+    return ok({ items: cards, total: null, exhausted: r.value.length === 0 });
+  }
+
+  override dispose(): void {
+    this.offBlocked?.();
+    this.offBlocked = null;
+    this.offSettings?.();
+    this.offSettings = null;
+    super.dispose();
+  }
+}
+
+export function createHomeRowForYouList(row: HomeRowSpec, deps: HomeControllerDeps,
+  kit: HomeFilterKit = DEFAULT_HOME_FILTER_KIT): HomeRowForYouListImpl {
+  return new HomeRowForYouListImpl(row, deps, kit);
 }

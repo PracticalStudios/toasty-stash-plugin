@@ -32,7 +32,7 @@
 .ts-fys-mark--tag { background: var(--ts-accent-soft); color: var(--ts-text); text-transform: none; }
 /* app (foryou_never_show_page.dart:84-93): performer and studio marks are the accent at 35 %, the tag mark is the strong fill; the studio and tag corner is a quarter of the size.
    The prototype draws the tag mark in the accent and the studio mark in the strong fill. The first declaration is the fallback for a browser without color-mix. */
-.ts-fys-mark--performer, .ts-fys-mark--studio { background: var(--ts-fill-strong) /* colour audit 5/change 6: no 35 % accent mix; the strong fill like the app's mark circle */; color: var(--ts-text); }
+.ts-fys-mark--performer, .ts-fys-mark--studio { background: var(--ts-accent-soft); background: color-mix(in srgb, var(--ts-accent) 35%, transparent); color: var(--ts-text); }
 .ts-fys-mark--tag { background: var(--ts-fill-strong); color: var(--ts-text); }
 .ts-fys-mark--studio, .ts-fys-mark--tag { border-radius: calc(var(--ts-fys-mark-size) / 4); }
 

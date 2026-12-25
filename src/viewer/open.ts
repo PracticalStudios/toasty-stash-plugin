@@ -45,8 +45,8 @@
 import type { Unsubscribe } from "../core/api";
 import type { AddressOverlayHistory } from "../core/history";
 import type { OverlayHandle } from "../shell/api";
-import type { ImageListRef } from "./imageList";
-import { VIEWER_QUERY_IMAGE, VIEWER_QUERY_LIST, listAt, viewerQueryValues } from "./imageList";
+import type { ImageListRef, ImageListSort } from "./imageList";
+import { VIEWER_QUERY_IMAGE, VIEWER_QUERY_LIST, listAt, parseImageList, viewerQueryValues } from "./imageList";
 
 /** The plain open without a card rectangle (IV-F02, A22 item 2). */
 export const VIEWER_OPEN_PLAIN_MS = 400;
@@ -107,6 +107,10 @@ export interface ViewerController {
    *  the photo the view now stands on is written too (grid to single: the photo chosen; single to grid: the photo shown), so the two
    *  changes are ONE rewrite of the current entry (no new entry, RT-01's marker kept). Ignored when the viewer is not open. */
   setGrid(grid: boolean, at?: { readonly index: number; readonly imageId: string }): void;
+  /** Owner 2026-11-19 (item 5): the list was put in another order (the Sort window, the remembered pick): the session's list takes the
+   *  new sort and starts at the first photo again. The address is not written here: the photo the view lands on (`settled`, `setGrid`)
+   *  writes it, under the new sort, so an adopted viewer never loses its `image=`. Ignored when the viewer is not open. */
+  setSort(sort: ImageListSort): void;
   /** The layer's close flight ended: the session ends (ignored for another or an older session). */
   closed(sessionId: number): void;
   /** G18 (host only, rule H2): the router's entry carries `image=` `routerImage`. When it names another photo than the
@@ -147,15 +151,19 @@ export function openerQuery(search: string): string {
 export function viewerQuery(opener: string, values: { readonly image: string; readonly list: string } | null): string {
   const base = openerQuery(opener);
   if (!values) return base;
-  const add = VIEWER_QUERY_IMAGE + "=" + encodeURIComponent(values.image) + "&" + VIEWER_QUERY_LIST + "=" +
+  const add = (values.image === "" ? "" : VIEWER_QUERY_IMAGE + "=" + encodeURIComponent(values.image) + "&") + VIEWER_QUERY_LIST + "=" +
     encodeURIComponent(values.list);
   return (base ? base + "&" : "?") + add;
 }
 
-/** True when the query carries a non-empty `image=`. */
+/** True when the query is a viewer address: a non-empty `image=`, or the `list=` token alone of a theater (grid) opened on a gallery before
+ *  its first photo's id was known (what the viewer writes at that open, so Back then Forward can reopen it). */
 export function hasViewerImage(search: string): boolean {
-  const v = new URLSearchParams(search).get(VIEWER_QUERY_IMAGE);
-  return v !== null && v.length > 0;
+  const p = new URLSearchParams(search);
+  const v = p.get(VIEWER_QUERY_IMAGE);
+  if (v !== null && v.length > 0) return true;
+  const l = parseImageList(p.get(VIEWER_QUERY_LIST));
+  return l !== null && l.grid && l.imageId === null && l.galleryId !== null;
 }
 
 interface Live {
@@ -172,6 +180,9 @@ interface Live {
   written: string | null;
   /** A rewrite is waiting for whenSettled. */
   rewriteWaiting: boolean;
+  /** The list as written to the address while the shown photo's id was still unknown when the sort changed (setSort resets `shown` to
+   *  index 0): the address keeps this token until the id lands. */
+  pendingBase: ImageListRef | null;
   returnFocus: HTMLElement | null;
 }
 
@@ -216,8 +227,7 @@ export function createViewerController(): ViewerController {
 
   function pushEntry(l: Live): void {
     if (!env || live !== l || l.session.phase !== "open" || l.handle) return;
-    const values = l.shown.imageId !== null ? viewerQueryValues(l.shown) : null;
-    const query = viewerQuery(l.opener, values);
+    const query = viewerQuery(l.opener, viewerQueryValues(l.shown));
     l.written = query;
     l.handle = env.overlays.push(() => toClosing(l), { query, returnFocus: l.returnFocus });
   }
@@ -243,7 +253,9 @@ export function createViewerController(): ViewerController {
   }
 
   function currentQuery(l: Live): string {
-    return viewerQuery(l.opener, l.shown.imageId !== null ? viewerQueryValues(l.shown) : null);
+    // While the photo's position is still being located the address keeps the token as written, not the pending order.
+    const s = l.shown.imageId === null && l.pendingBase ? { ...l.pendingBase, grid: l.shown.grid } : l.shown;
+    return viewerQuery(l.opener, viewerQueryValues(s));
   }
 
   /** O3: strip `image` and `list` of an adopted viewer's entry, once RT-01's backs are done. */
@@ -298,6 +310,7 @@ export function createViewerController(): ViewerController {
         baseDepth: 0,
         written: null,
         rewriteWaiting: false,
+        pendingBase: null,
         returnFocus: activeElement(),
       };
       // O5: a closing session is replaced (its close is cancelled; its RT-01 backs still run first, O2).
@@ -341,6 +354,14 @@ export function createViewerController(): ViewerController {
       if (l.session.entry === "pushed" && !l.handle) return; // its entry is not pushed yet: it takes the newest values when it is pushed
       writeAddress(l, currentQuery(l));
     },
+    setSort(sort) {
+      const l = live;
+      if (!l || l.session.phase !== "open") return;
+      l.pendingBase = l.shown.imageId === null ? l.pendingBase ?? l.shown : null;
+      l.session = { ...l.session, list: { ...l.session.list, sort, index: 0, imageId: null } };
+      l.shown = { ...l.shown, sort, index: 0, imageId: null };
+      emit();
+    },
     closed(sessionId) {
       if (!live || live.session.id !== sessionId || live.session.phase !== "closing") return;
       live = null;
@@ -348,10 +369,13 @@ export function createViewerController(): ViewerController {
     },
     syncAddress(routerImage) {
       const l = live;
-      if (!env || !l || l.session.phase !== "open" || l.shown.imageId === null) return;
+      if (!env || !l || l.session.phase !== "open") return;
+      if (l.shown.imageId === null && viewerQueryValues(l.shown) === null) return; // no id and not a token-only theater: nothing to write
       if (l.session.entry === "pushed" && !l.handle) return; // its entry is not pushed yet: it takes the newest values then
-      if (routerImage === l.shown.imageId) return;
+      // A token-only theater (no id yet) names null too: it counts as agreeing only while the router's address still is a viewer address.
+      if (routerImage === l.shown.imageId && (routerImage !== null || hasViewerImage(env.router.location.search))) return;
       l.written = null; // what was written no longer stands on the current entry (a pop moved to another one)
+      l.opener = openerQuery(env.router.location.search); // the entry the router is on is the opener's now (Stash may have rewritten its query, host.tsx H6)
       writeAddress(l, currentQuery(l));
     },
     env() {
@@ -378,6 +402,7 @@ export function createViewerController(): ViewerController {
         baseDepth: e.overlays.depth(),
         written: search,
         rewriteWaiting: false,
+        pendingBase: null,
         returnFocus: null,
       };
       live = l;

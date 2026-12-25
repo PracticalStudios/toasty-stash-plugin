@@ -42,6 +42,7 @@ import type { ReelsPlayerPool, SoundState } from "../player/api";
 import { stashHref } from "../home/itemOpen";
 import { resolveText, text, webText } from "../ui/text";
 import { skipToggleAfterUnlock } from "../ui/soundLevel";
+import { useSaveSlot } from "../ui/useSaveSlot";
 import type { NameSearch, ReelsDetailsProps, ReelsFindNames, Text } from "../ui/props";
 import { ensureScreensStylesheet, screenServices } from "../shell/screenServices";
 import type { ScreenServices } from "../shell/screenServices";
@@ -148,6 +149,7 @@ function reelsSession(): ReelsSession {
     now: () => platform.clock.nowMs(),
     nextSeed: (limit) => platform.random.nextInt(Math.max(1, limit)),
     settleReloads: true,
+    skip: () => { const st = s.screenSettings.get(); return { forwardMs: st.skipForwardSeconds * 1000, backMs: st.skipBackSeconds * 1000 }; }, // Settings > Feed & Reels
   });
   const scenes = createReelsSceneDetails({
     stash: s.stash, log: platform.log,
@@ -189,6 +191,7 @@ function reelsSession(): ReelsSession {
     platform, online: s.online, pool, stash: s.stash, store: s.store, likes: s.likes, host: link.host, scenes, sound,
     source: createReelsSource({ stash: s.stash, forYou: s.forYou, scopeOf: reelsForYouScope }),
     gate,
+    backend: s.backend,
     tracker: ({ sceneId, durationSec }) => {
       const st = s.screenSettings.get();
       return createPlayTracker({
@@ -198,6 +201,12 @@ function reelsSession(): ReelsSession {
       });
     },
   }, controller);
+  // The saved state (Never show, hidden) arriving after reels were listed without it: those scenes leave the places the reader has not reached.
+  s.forYou.subscribeBlocked?.((keys) => {
+    const ids = new Set<string>();
+    for (const k of keys) if (k.startsWith("scene-")) ids.add(k.substring(6));
+    if (ids.size > 0) runtime.dispatch({ type: "ReelsHideLate", sceneIds: ids });
+  });
   // Stash's trackActivity: read once per page load; a later change reaches the machine (RL-03 "Whoever watches").
   s.screenSettings.subscribe(() => runtime.trackingChanged());
   const position: ScrubPositionSource = {
@@ -379,6 +388,7 @@ export default function Reels(): React.ReactElement {
     // the root exists now: its own size is the stage's (the first value came from an estimate of the window)
     let last = reelsLayoutNow();
     setLayout((prev) => (prev.desk === last.desk && prev.push === last.push ? prev : last));
+    h.pool.setOptions({ preloadNext: s.screenSettings.get().preloadNext, repeatOne: h.controller.state.loop }); // Settings > Feed & Reels (the pool was made once)
     rt.enter({ panelBeside: last.desk, panelPushes: last.push });
     void s.screenSettings.load().then(() => rt.trackingChanged());
     const onResize = (): void => {
@@ -419,6 +429,7 @@ export default function Reels(): React.ReactElement {
   React.useEffect(() => () => { void warmImages("reels", []); }, []);
   const infoPage = sc !== null ? sc.currentPage : state.currentIndex;
   const infoId = state.sceneIds[infoPage] ?? null;
+  const saveSlot = useSaveSlot(infoId ?? ""); // P5c: the Save button of the reel in the column (and the phone-width row)
   const overlay = sc !== null ? sc.overlay : "none";
   const deskForm = layout.desk;
 
@@ -629,6 +640,7 @@ export default function Reels(): React.ReactElement {
             infoOpen: detailsOpen,
             onInfo: infoToggle,
             onLike: () => rt.input("like", "button"),
+            save: saveSlot,
           } : undefined}
         />
       ) : null}
@@ -652,6 +664,7 @@ export default function Reels(): React.ReactElement {
         onLevel: (c, phase) => rt.dispatch({ type: "ReelsSetSound", muted: c.muted, volume: c.volume, commit: phase === "commit" }),
         onPointerDone: () => h.link.focusStage() }}
       like={{ liked: infoId !== null && view.liked(infoId), onToggle: () => rt.input("like", "button") }}
+      save={saveSlot}
       fullscreen={fullscreen.supported ? { on: fullscreen.on, onToggle: fullscreen.toggle } : undefined}
       info={{
         open: detailsOpen,

@@ -13,12 +13,12 @@
 .ts-feed-card__count { margin-inline-end: var(--ts-space-2); }
 
 /* ---- gallery collage (C-F31 to C-F34) ---- */
-.ts-feed-collage { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--ts-radius-lg); background: var(--ts-surface); transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
+.ts-feed-collage { position: relative; display: block; width: 100%; overflow: hidden; border-radius: var(--ts-radius-lg); background: var(--ts-media-backdrop); transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
 /* the whole frame is one pressable (C-F34): a button under the cells, so a click between the cells opens the gallery */
 .ts-feed-collage__hit { position: absolute; inset: 0; z-index: 0; padding: 0; border: 0; background: transparent; cursor: pointer; }
 .ts-feed-collage__hit:focus-visible, .ts-root .ts-feed-collage__hit:focus-visible { outline: none; }
 /* keyboard focus draws the ring on the frame (prototype: .is-focus on C-F34), inside its edge */
-.ts-root .ts-feed-collage:has(> .ts-feed-collage__hit:focus-visible), .ts-root .ts-feed-collage.is-focus { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: calc(var(--ts-focus-ring-w) * -1); }
+.ts-root .ts-feed-collage:has(> .ts-feed-collage__hit:focus-visible), .ts-root .ts-feed-collage.is-focus { outline: var(--ts-focus-ring-w) solid var(--ts-media-accent); outline-offset: calc(var(--ts-focus-ring-w) * -1); box-shadow: inset 0 0 0 calc(var(--ts-focus-ring-w) + 1px) var(--ts-media-pill); }
 .ts-feed-collage__cellbox { position: absolute; z-index: 1; }
 .ts-feed-collage__cell { position: relative; width: 100%; height: 100%; display: block; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--ts-skeleton); cursor: pointer; transition: transform var(--ts-dur-press-release) var(--ts-ease-sheet); }
 /* the picture fills its cell (the kit's picture frame has a ratio of its own and a rounded corner; the cell has neither) */
@@ -39,8 +39,8 @@
    skeleton color at 100 %, then 85 % as bright), but a filter animation on a box inside a rounded, clipped frame left a
    black square outside the rounded corner in headless Chromium (measured in the component gallery, 2026-11-14). */
 .ts-feed-collage.is-waiting > span.ts-feed-collage__wait { animation: ts-feed-wait-bg var(--ts-dur-breath) ease-in-out infinite; }
-@keyframes ts-feed-wait-bg { 0%, 100% { background-color: var(--ts-skeleton); } 50% { background-color: color-mix(in srgb, var(--ts-skeleton) 85%, black); } }
+@keyframes ts-feed-wait-bg { 0%, 100% { background-color: var(--ts-skeleton); } 50% { background-color: color-mix(in srgb, var(--ts-skeleton) var(--ts-skeleton-dim), black); } }
 @media (prefers-reduced-motion: reduce) { .ts-feed-collage.is-waiting > span.ts-feed-collage__wait { animation: none; } }
 /* the keyboard ring of a cell is drawn on its overlay so the picture (its own stacking layer) cannot cover it */
 .ts-root .ts-feed-collage__cell:focus-visible, .ts-root .ts-feed-collage__cell.is-focus { outline: none; }
-.ts-root .ts-feed-collage__cell:focus-visible::after, .ts-root .ts-feed-collage__cell.is-focus::after { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: calc(var(--ts-collage-gap) * -1); }
+.ts-root .ts-feed-collage__cell:focus-visible::after, .ts-root .ts-feed-collage__cell.is-focus::after { outline: var(--ts-focus-ring-w) solid var(--ts-focus-ring); outline-offset: calc(var(--ts-collage-gap) * -1); }

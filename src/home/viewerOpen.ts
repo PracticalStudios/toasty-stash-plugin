@@ -15,6 +15,7 @@
 import { openViewer, viewerController } from "../viewer/open";
 import type { ViewerOrigin } from "../viewer/open";
 import { galleryList } from "../viewer/imageList";
+import { t } from "../core/strings";
 export { reportListRestored } from "../viewer/host";
 
 /** Longest wait for the host to attach before the open is given up (the caller then falls back). */
@@ -43,6 +44,34 @@ export type OpenGalleryResult = "opened" | "busy" | "unavailable";
 
 let waiting = false;
 
+/**
+ * The viewer's layer (src/viewer/Layer.tsx) is a file fetched on the first open. When it cannot arrive and the browser is offline, the
+ * click would do nothing visible (the layer's own failure path closes the session quietly): the same words and Retry as a screen that
+ * could not load (src/entry.ts Lazy) stand at the top, and Retry, or the browser coming back online, opens the gallery again. Online
+ * with the file gone (a rebuild) keeps the reload toast of src/ui/staleToast.ts (the layer's own import raises it; the toast stays silent offline). Plain DOM, one at a time, 15 s.
+ */
+function connectionBlock(retry: () => void): void {
+  try {
+    if (document.querySelector(".ts-gal-off")) return;
+    const r = document.createElement("div");
+    const b = document.createElement("button");
+    r.className = "ts-gal-off";
+    r.setAttribute("role", "status");
+    r.style.cssText = "position:fixed;z-index:2000;top:calc(var(--toasty-strip-h,0px) + 1rem);left:50%;transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.5rem 1rem;max-width:calc(100vw - 2rem);padding:.5rem;border:1px solid var(--ts-border);border-radius:.5rem;background:var(--ts-raised);color:var(--ts-text);font:var(--ts-body-md)";
+    b.style.cssText = "font:inherit;color:inherit;background:var(--ts-fill-strong);border:0;border-radius:.5rem;padding:.5rem 1rem;cursor:pointer";
+    b.textContent = t("playerRetry");
+    r.append(document.createTextNode(t("homeErrorBody")), b);
+    const timer = setTimeout(() => done(), 15000);
+    const done = (): void => { r.remove(); clearTimeout(timer); removeEventListener("online", again); };
+    const again = (): void => { done(); retry(); };
+    b.onclick = again;
+    addEventListener("online", again);
+    document.body.append(r);
+  } catch {
+    /* no block */
+  }
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => { setTimeout(resolve, ms); });
 }
@@ -63,6 +92,10 @@ export async function openGalleryInViewer(req: OpenGalleryRequest): Promise<Open
   waiting = true;
   try {
     if (!(await untilReady())) return "unavailable";
+    // Asked for here too (the layer asks for the same file; the browser holds one answer): a click never waits for it, a failure is shown below.
+    import("../viewer/Layer").catch(() => {
+      if (!navigator.onLine) connectionBlock(() => { void openGalleryInViewer(req); });
+    });
     if (c.isOpen()) return "busy";
     const list = galleryList(req.galleryId, { index: req.index, imageId: req.imageId, grid: req.grid, title: req.title });
     if (!openViewer(list, req.index, req.origin, req.grid)) return "busy";

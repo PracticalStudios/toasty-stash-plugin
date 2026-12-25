@@ -52,3 +52,12 @@ export function resolveText(value: Text): string {
   if (appResolver === null) throw new Error("app text \"" + String(value.key) + "\" resolved before the app strings were registered (setAppTextResolver); the navigation may use web texts only");
   return appResolver(value.key, ...args);
 }
+
+/** The reload helper of src/ui/staleChunk.ts (which re-exports it, so every importer is unchanged): the code lives here because this module is already one
+ *  shared file of the start-up closure, and a module of its own cost a file and an import line in each importer (about 14 B net, start-up budget). */
+export function loadOrReload<T>(load: () => Promise<T>): Promise<T> {
+  return load().catch((e: unknown) => {
+    (window as unknown as { _tsStale?: () => void })._tsStale?.();
+    throw e;
+  });
+}

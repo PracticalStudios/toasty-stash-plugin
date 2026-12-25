@@ -29,6 +29,8 @@ const RETRY_DELAYS_MS: ReadonlyArray<number> = [30_000, 2 * 60_000, 10 * 60_000]
 const FAILED_BUILD_PAUSE_MS = 30_000;
 /** While another job holds the lease (a Tasks-page build, an operation-mode writer) the line follows `status` this often. */
 const OTHERS_POLL_MS = 15_000;
+/** The same while the job is a BUILD that another tab or Stash's Tasks page runs: the progress line follows it closely. */
+const OTHERS_BUILD_POLL_MS = 4_000;
 /** BACKEND-CONTRACT 5.4: the verify row looks its job up every 2 s while the sheet is open. */
 const VERIFY_LOOKUP_MS = 2_000;
 /** reportMissing: wait for more ids before one prune; at most 200 ids per list and per session (add-on sync.ts:194). */
@@ -168,7 +170,9 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
     if (observe && othersTimer !== null && othersReal) return; // a real poll is pending: an observe adds nothing
     clearOthers();
     othersReal = !observe;
-    othersTimer = scheduler.setTimeout(() => { othersTimer = null; othersReal = false; request({ trigger: "page_open", force: false, ...(observe ? { observe: true } : {}) }); }, OTHERS_POLL_MS);
+    // A build running under someone else's lease is looked at faster (the numbers move); any other job holding it (a verify, a writer) every 15 s.
+    const building = rawStatus !== null && rawStatus.phase === "building" && rawTask !== null && rawTask.lease_held;
+    othersTimer = scheduler.setTimeout(() => { othersTimer = null; othersReal = false; request({ trigger: "page_open", force: false, ...(observe ? { observe: true } : {}) }); }, building ? OTHERS_BUILD_POLL_MS : OTHERS_POLL_MS);
   }
 
   // ---- the pipeline: single flight with ONE queued follow-up (IX-208) -------------------------------------------------
@@ -513,8 +517,8 @@ export function createLibraryIndex(backend: BackendClient, platform: Platform): 
       request({ trigger, force: trigger === "pull" });
     },
 
-    observe(): void {
-      if (copyDone) return; // the first copy exists for this server: the indicator never shows again, so nothing to look at
+    observe(opts?: { readonly read?: boolean }): void {
+      if (copyDone && opts?.read !== true) return; // the first copy exists for this server: the indicator never shows again, so nothing to look at
       request({ trigger: "page_open", force: false, observe: true });
     },
 

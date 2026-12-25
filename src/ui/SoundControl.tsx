@@ -2,7 +2,7 @@
 // ONE capsule with a vertical slider, see src/ui/sound/sound.css and REELS-STAGE-SOUND-DESIGN.md B) and the watch page (layout "inline": the slider opens beside the button) draw this one
 // component. It draws and calls back; it knows no store and no player. The rules are the pure functions of soundLevel.ts.
 //  - The button mutes / unmutes and keeps the level; the icon shows the HEARD level (off, down below 50 %, up).
-//  - The slider runs 0..1 in steps of 0.05; 0 mutes (the stored level is kept); a muted control stands at 0.
+//  - The slider runs 0..1 in steps of 0.01; 0 mutes (the stored level is kept); a muted control stands at 0.
 //  - Opens by mouse / pen hover or keyboard focus (focus-visible), stays for a drag, closes 300 ms after the pointer left.
 //  - The wheel over the control changes the level (one notch = one step) and never pages: a direct, non-passive listener that
 //    stops the event before it reaches the pager's listener on an ancestor.
@@ -197,7 +197,7 @@ export function SoundControl(props: SoundControlProps): React.ReactElement {
       onPointerDownCapture={onPointerDownCapture} onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
       {button}
       <div className="ts-sound__drop"><div className="ts-sound__panel">
-        <Slider label={webText("webWatchVolume")} value={heard} min={0} max={1} step={0.05} valueText={levelText(heard)}
+        <Slider label={webText("webWatchVolume")} value={heard} min={0} max={1} step={0.01} valueText={levelText(heard)}
           orientation={layout === "drop" ? "vertical" : "horizontal"} tabStop={!(capsule && suppressedNow)}
           onInput={onSliderInput} onChange={onSliderChange} />
       </div></div>

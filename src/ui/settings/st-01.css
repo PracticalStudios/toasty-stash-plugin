@@ -1,0 +1,125 @@
+/* family: settings; blocks: ts-st-host, ts-st-frame, ts-st-head, ts-st-cols, ts-st-cats, ts-st-cat, ts-st-detail, ts-st-group, ts-st-card, ts-st-row, ts-st-tiles, ts-st-tile
+   The Toasty settings screen (src/settings/). Screens stylesheet (not counted in the start-up budget). Tokens only; lengths in rem so 200 % text takes the
+   one-pane form. Desktop form (ref/SETTINGS-DESKTOP-DESIGN.md): Stash's own Settings shape (section list + one content column) with flat rows, label and
+   help line at the start, the control at the end. The kit's switch, segmented control and icons come from the kit (forms, icons). */
+
+/* ---- the frame: a 1096 px box centered in the page area; the host is the container the pane rule reads (named, so the detail's own container below
+   never answers it) ---- */
+.ts-st-host { container: ts-st-host / inline-size; width: 100%; min-width: 0; }
+.ts-st-frame { width: 100%; max-width: 1096px /* typed: 240 + 24 + 32 + 760 + 2 x 20 side padding (design 3.1); no token */; margin-inline: auto; padding: var(--ts-space-4) 20px /* typed: design 3.1 side padding */ var(--ts-space-6); min-width: 0; }
+.ts-st-head { display: flex; align-items: center; gap: var(--ts-space-2); min-height: 48px /* typed: header row, design 3.1 */; }
+.ts-st-head__title { flex: 1; min-width: 0; margin: 0; font: var(--ts-title-lg); overflow-wrap: anywhere; }
+.ts-st-head__title--sec { display: none; }
+.ts-st-head .ts-icon-btn { width: var(--ts-button-h); height: var(--ts-button-h); }
+.ts-st-cols { display: block; min-width: 0; }
+/* one pane: the header, the section list and a section sit in one 640 px column (the two-pane form below lifts the limit) */
+.ts-st-head, .ts-st-cats { max-width: 640px /* typed: one-column width; no token */; margin-inline: auto; }
+
+/* ---- one pane (the default): the section list is the page, a section is its own page with Back ---- */
+.ts-st-frame[data-view="list"] .ts-st-detail { display: none; }
+.ts-st-frame[data-view="section"] .ts-st-cats { display: none; }
+.ts-st-frame[data-view="section"] .ts-st-head__title--root { display: none; }
+.ts-st-frame[data-view="section"] .ts-st-head__title--sec { display: block; }
+.ts-st-frame[data-view="section"] .ts-st-detail__title { display: none; }
+
+/* ---- the category pane: one pane = icon, name, description, chevron (the list is the page); two panes = one 40 px line (below) ---- */
+.ts-st-cats { display: flex; flex-direction: column; gap: var(--ts-space-1); min-width: 0; }
+.ts-st-cat { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: 64px /* typed: row with a help line, design 3.2 */; padding: var(--ts-space-2) var(--ts-space-3); border: 0; border-radius: var(--ts-radius-md); background: transparent; color: var(--ts-text); text-align: start; text-decoration: none; cursor: pointer; font: var(--ts-body-lg);
+  transition: background-color var(--ts-dur-micro); }
+.ts-st-cat__icon { flex: none; color: var(--ts-text-muted); }
+.ts-st-cat__text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ts-st-cat__label { overflow-wrap: anywhere; }
+.ts-st-cat__end { flex: none; display: inline-flex; align-items: center; color: var(--ts-text-muted); }
+@media (hover: hover) { .ts-st-cat:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-st-cat.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-st-cat:active, .ts-st-cat.is-pressed { background-image: linear-gradient(var(--ts-press-layer), var(--ts-press-layer)); }
+.ts-st-cat:focus-visible, .ts-st-cat.is-focus { outline-offset: -2px; }
+
+/* ---- the detail pane: the section's heading and sub-title, then its groups; the detail is the container the choice rows' wrap rule reads ---- */
+.ts-st-detail { container: ts-st-detail / inline-size; min-width: 0; max-width: 640px /* typed: one-column width; no token */; margin-inline: auto; }
+.ts-st-detail__title { margin: 0; font: var(--ts-title-lg); overflow-wrap: anywhere; }
+
+/* ---- a group: heading (and an optional one-line note) over one flat bordered card of rows (Stash's own settings form) ---- */
+.ts-st-group { display: flex; flex-direction: column; margin-top: var(--ts-space-5); }
+.ts-st-group__title { margin: 0 0 var(--ts-space-2); padding: 0; font: var(--ts-title-md); overflow-wrap: anywhere; }
+.ts-st-group__note { margin: calc(-1 * var(--ts-space-1)) 0 var(--ts-space-2); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-st-card { overflow: hidden; border: 1px solid var(--ts-divider); border-radius: var(--ts-radius-sm); background: var(--ts-surface); }
+.ts-st-card > * + *, .ts-st-card [role="radiogroup"]:not(.ts-segmented) > * + * { border-top: 1px solid var(--ts-divider); }
+
+/* ---- rows: label and help line at the start, the control at the end; 48 px with one line, 64 px with a help line ---- */
+.ts-st-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--ts-space-5); width: 100%; min-height: 48px /* typed: one-line row, design 3.2; the kit touch size */; padding: var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: var(--ts-text); text-align: start; text-decoration: none; cursor: pointer; font: var(--ts-body-lg);
+  transition: background-color var(--ts-dur-micro); }
+.ts-st-row--sub { min-height: 64px /* typed: row with a help line, design 3.2 */; }
+.ts-st-row__text { min-width: 0; display: flex; flex-direction: column; }
+.ts-st-row__label { overflow-wrap: anywhere; }
+.ts-st-row__sub { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-st-row__end { display: inline-flex; align-items: center; color: var(--ts-text-muted); }
+.ts-st-row--choice { padding-block: var(--ts-space-1); cursor: default; }
+.ts-st-row--choice .ts-st-row__text { padding-block: var(--ts-space-1); }
+.ts-st-row--block { grid-template-columns: minmax(0, 1fr); row-gap: var(--ts-space-3); padding-block: var(--ts-space-3); cursor: default; }
+.ts-st-row__body { min-width: 0; }
+.ts-st-row--static { cursor: default; }
+.ts-st-row.is-disabled { opacity: 0.6; cursor: default; }
+@media (hover: hover) { .ts-st-row--switch:not(.is-disabled):hover, .ts-st-row--nav:hover { background-color: var(--ts-hover-layer); } }
+.ts-st-row.is-hover { background-color: var(--ts-hover-layer); }
+.ts-st-row--switch:not(.is-disabled):active, .ts-st-row--nav:active, .ts-st-row.is-pressed { background-color: var(--ts-press-layer); }
+.ts-st-row:focus-visible, .ts-st-row.is-focus { outline-offset: -2px; }
+.ts-st-row--action .ts-st-row__label { color: var(--ts-link); }
+.ts-st-row--action.is-disabled .ts-st-row__label { color: var(--ts-text-muted); }
+@media (hover: hover) { .ts-st-row--action:hover { background-color: var(--ts-hover-layer); } }
+.ts-st-row--action:active { background-color: var(--ts-press-layer); }
+.ts-st-detail[data-loading] > .ts-st-group { pointer-events: none; } /* inert while the user store reads; full contrast, the kit's spinner shows (the app has no settings loading state) */
+.ts-st-detail[data-loading] > .ts-pane > .ts-pane__current > .ts-st-group { pointer-events: none; } /* the same, now that the section sits inside the PaneCrossfade */
+/* a section switch crossfades (PaneCrossfade, 150 ms) only in the two-pane form; one pane is a page change and stays a cut (plan N4) */
+@container ts-st-host (max-width: 54.99rem) { .ts-st-detail .ts-pane__leaving { display: none; } }
+.ts-st-wait { display: grid; place-items: center; padding-block: var(--ts-space-2); }
+
+/* ---- a choice row's segmented control: hugs its words at the row's end; the words stay whole ---- */
+.ts-st-row--choice .ts-segmented { flex-wrap: wrap; justify-self: end; }
+.ts-st-row--choice .ts-segmented__item { flex: 0 1 auto; min-width: max-content; }
+.ts-st-row--choice .ts-segmented__label { overflow-wrap: normal; white-space: nowrap; }
+/* a narrow detail column (under 30rem: a phone-width window or 200 % text): the control goes under the label at full width */
+@container ts-st-detail (max-width: 30rem) {
+  .ts-st-row--choice { grid-template-columns: minmax(0, 1fr); row-gap: var(--ts-space-1); padding-block: var(--ts-space-3); }
+  .ts-st-row--choice .ts-segmented { justify-self: stretch; }
+  .ts-st-row--choice .ts-segmented__item { flex: 1 1 auto; }
+}
+
+/* ---- two panes from 55rem of page area (880 px at 100 % text; rem, so 200 % text falls back to one pane) ---- */
+@container ts-st-host (min-width: 55rem) {
+  .ts-st-head, .ts-st-cats { max-width: none; margin-inline: 0; }
+  .ts-st-head__back { display: none; }
+  .ts-st-frame[data-view] .ts-st-head__title--root { display: block; }
+  .ts-st-frame[data-view] .ts-st-head__title--sec { display: none; }
+  .ts-st-cols { display: grid; grid-template-columns: 200px /* typed: category pane, design 3.1; no token */ minmax(0, 1fr); align-items: start; }
+  .ts-st-frame[data-view] .ts-st-cats { display: block; }
+  .ts-st-frame[data-view] .ts-st-detail { display: block; }
+  .ts-st-frame[data-view] .ts-st-detail__title { display: block; }
+  .ts-st-cats { border-inline-end: 1px solid var(--ts-divider); padding-inline-end: var(--ts-space-3); }
+  .ts-st-detail { max-width: none; padding-inline-start: var(--ts-space-5); margin-inline: 0; }
+  .ts-st-detail > * { max-width: 760px /* typed: the Feed's standard column; Stash's own panel is about 770; no token */; }
+  .ts-st-cat { min-height: 40px /* typed: category row, design 3.1 */; padding-block: 0; }
+  .ts-st-cat__end { display: none; }
+  .ts-st-cat.is-current { background-color: var(--ts-accent-wash); }
+  .ts-st-cat.is-current .ts-st-cat__icon { color: var(--ts-text); }
+  .ts-st-cat.is-current .ts-st-cat__label { font-weight: var(--ts-weight-semibold); }
+}
+@container ts-st-host (min-width: 66rem) {
+  .ts-st-cols { grid-template-columns: 240px /* typed: category pane from 66rem, design 3.1; no token */ minmax(0, 1fr); }
+}
+
+/* ---- look tiles ---- */
+.ts-st-tiles { padding: var(--ts-space-4); }
+.ts-st-tiles > [role="radiogroup"] { display: grid; grid-template-columns: repeat(auto-fill, 148px /* typed: SETTINGS-DESKTOP-DESIGN 3.4 tile */); gap: var(--ts-space-4); justify-content: start; }
+.ts-st-tile { position: relative; display: flex; flex-direction: column; gap: var(--ts-space-1); width: 148px /* typed: tile */; min-height: 92px /* typed: tile */; padding: 0; border: 2px solid transparent; border-radius: var(--ts-radius-sm); background: transparent; color: var(--ts-text); text-align: start; cursor: pointer; font: var(--ts-body-sm); }
+.ts-st-tile.is-selected { border-color: var(--ts-accent); }
+.ts-st-tile:focus-visible, .ts-st-tile.is-focus { outline-offset: 2px; }
+.ts-st-tile__preview { position: relative; display: block; width: 100%; height: 60px /* typed: tile preview */; border-radius: var(--ts-radius-sm); background: var(--ts-wall); border: 1px solid var(--ts-outline); overflow: hidden; }
+.ts-st-tile__bar { position: absolute; inset-inline: 12px /* typed: tile bar */; top: 14px /* typed: tile bar */; height: 20px /* typed: tile bar */; border-radius: 4px /* typed: tile bar */; background: var(--ts-surface); }
+.ts-st-tile__dot { position: absolute; inset-inline-start: 12px /* typed: tile dot */; bottom: 8px /* typed: tile dot */; width: 12px /* typed: tile dot */; height: 12px /* typed: tile dot */; border-radius: 50%; background: var(--ts-accent); }
+.ts-st-tile__preview[data-ts-look="toasty"] { --ts-wall: #171614; --ts-surface: #25211D; --ts-outline: #38322B; --ts-accent: #E8B56A; }
+.ts-st-tile__name { padding: 0 var(--ts-space-1) var(--ts-space-1); font: var(--ts-body-sm); overflow-wrap: anywhere; }
+.ts-st-tile.is-selected .ts-st-tile__name { font-weight: var(--ts-weight-semibold); }
+.ts-st-tile__check { position: absolute; top: 4px /* typed: tile check */; inset-inline-end: 4px /* typed: tile check */; padding: 2px /* typed: tile check */; border-radius: 50%; background: var(--ts-accent); color: var(--ts-on-accent, var(--ts-wall)); }
+@media (hover: hover) { .ts-st-tile:not(.is-selected):hover { background-color: var(--ts-hover-layer); } }
+.ts-st-tile:active { background-color: var(--ts-press-layer); }

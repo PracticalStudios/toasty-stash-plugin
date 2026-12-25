@@ -12,10 +12,16 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-state-hover: 0.08;
   --ts-state-focus: 0.10;
   --ts-state-press: 0.12;
-  --ts-media-backdrop: #111111;
+  --ts-placeholder-fill: #333333;       /* app placeholderFill (tokens.dart): pure gray, the same in every look */
+  --ts-placeholder-ink: #E8E8E8;        /* app placeholderInk */
+  --ts-theater-vignette-center: #0C0F12; /* theaterVignetteCenter 0xFF0C0F12 */
+  --ts-theater-vignette-edge: #000000;   /* theaterVignetteEdge 0xFF000000 */
+  --ts-progress-track: rgba(255, 255, 255, 0.18); /* the card's progress bar track */
+  --ts-skeleton-dim: 85%;                /* share of the skeleton color kept in the dim frame of the waiting pulse */
   --ts-overlay-scrim: rgba(0, 0, 0, 0.45);
   --ts-media-buffered: rgba(255, 255, 255, 0.45);
   --ts-media-label-opacity: 0.75;
+  --ts-media-text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);  /* the title shadow the watch and feed-play headers painted through their fallback */
   --ts-slice-crust: #8A5A2B;
   --ts-slice-crumb: #F0C778;
   --ts-slice-face: #3A2A1E;
@@ -23,10 +29,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-roomy-content: 720px;
   --ts-seek-thumb: 14px;
   --ts-dur-theater-open: 380ms;       /* durTheaterOpen (tokens.dart); spec: theater enter */
-  --ts-dur-theater-close: 240ms;      /* durTheaterClose (tokens.dart) */
   --ts-dur-slideshow-fade: 400ms;     /* durSlideshowFade (tokens.dart) */
-  --ts-dur-strip-in: 240ms;           /* durStripIn (tokens.dart) */
-  --ts-dur-strip-out: 200ms;          /* durStripOut (tokens.dart) */
   --ts-dur-press-release-tile: 260ms; /* durPressReleaseTile (tokens.dart) */
   --ts-dur-ceiling: 500ms;            /* durCeiling (tokens.dart); spec: hard ceiling 500 ms */
   --ts-dur-reveal-cap: 500ms;         /* durRevealCap (tokens.dart) */
@@ -70,7 +73,6 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-ease-decel: cubic-bezier(0, 0, 0.2, 1);        /* Cubic(0, 0, 0.2, 1): ReelsLook.ease (reels_chrome.dart:109), AutoHideBarsSpec.curve (auto_hide_bars.dart:49), the Home chip switch-in */
   --ts-ease-out-std: cubic-bezier(0, 0, 0.58, 1);     /* Curves.easeOut = Cubic(0, 0, 0.58, 1) (Flutter) */
   --ts-ease-out-cubic: cubic-bezier(0.215, 0.61, 0.355, 1); /* Curves.easeOutCubic = Cubic(0.215, 0.61, 0.355, 1) (Flutter; player_seek_feedback.dart:268) */
-  --ts-dur-switch-out: 110ms;         /* HomeView.switchOut (home_root_screen.dart:129) */
   --ts-dur-scrub-grow: 150ms;         /* _grow (reels_progress_bar.dart:53) */
   --ts-dur-poster-video: 100ms;       /* _crossfade, poster to video (reels_page.dart:404) */
   --ts-dur-seek-appear: 120ms;        /* SeekFeedback appear (player_seek_feedback.dart:54) */
@@ -85,7 +87,6 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-list-thumb: 64px;           /* listThumbCompact */
   --ts-media-overlay-gap: 4.2px;    /* mediaOverlayGap = 0.3 * webRem(14); was rounded to 4 */
   --ts-toast-travel-in: 20px;      /* toastTravelIn */
-  --ts-dur-open-page: 160ms;       /* durOpenPage */
   --ts-reel-chevron: 18px;         /* chevronSize, filterChevron */
   --ts-weight-regular: 400;        /* body and label medium (tokens.dart 836-845) */
   --ts-measure-field: 12rem;       /* the text column of a settings row before it wraps */

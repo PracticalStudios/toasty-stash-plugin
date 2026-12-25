@@ -1,0 +1,24 @@
+/* family: search (SD-01); block: ts-sd (C-SE50). The Search page before anything is typed (src/search/Discover.tsx; the app's search_discover_view.dart):
+   recent searches, the "Search in" row, your performers, top tags. The buttons, chips and avatars are the kit's; this file is layout only. */
+.ts-search-page__discover { min-width: 0; }
+.ts-sd { max-width: 720px; padding-bottom: var(--ts-space-5); min-width: 0; }
+.ts-sd__sec { min-width: 0; padding-inline: var(--ts-gutter); margin-top: var(--ts-space-3); }
+@media (min-width: 600px) { .ts-sd__sec { padding-inline: var(--ts-gutter-roomy); } }
+.ts-sd__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ts-space-3); min-width: 0; }
+.ts-sd__title { margin: 0; font: var(--ts-title-sm); color: var(--ts-text); min-width: 0; overflow-wrap: anywhere; }
+/* recent searches: a clock, the words (two lines at most), a remove cross */
+.ts-sd__recents { margin: 0; padding: 0; list-style: none; }
+.ts-sd__recent { display: flex; align-items: center; gap: var(--ts-space-1); min-width: 0; }
+.ts-sd__recent-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--ts-space-3); min-height: var(--ts-touch); padding: var(--ts-space-1) 0; border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; cursor: pointer; }
+@media (hover: hover) { .ts-sd__recent-main:hover { background: var(--ts-hover-layer); } }
+.ts-sd__recent-icon { flex: none; width: 1.25rem; height: 1.25rem; color: var(--ts-text-muted); } /* grows with the text size (200 %) */
+.ts-sd__recent-text { min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ts-sd__more { padding-inline-start: var(--ts-space-4); }
+/* your performers: a sideways row of 56 px pictures with the name under each (two lines at most) */
+.ts-sd__people { display: flex; gap: var(--ts-space-1); margin: 0; padding: 0 0 var(--ts-space-1); list-style: none; overflow-x: auto; overscroll-behavior-x: contain; }
+.ts-sd__person { flex: none; width: calc(56px + var(--ts-space-3)); min-width: 0; }
+.ts-sd__person-main { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-2); width: 100%; padding: 0; border: 0; background: transparent; color: var(--ts-text); text-decoration: none; cursor: pointer; }
+.ts-sd__person .ts-avatar { width: 56px; height: 56px; }
+.ts-sd__person-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; text-align: center; font: var(--ts-body-sm); overflow-wrap: anywhere; }
+/* top tags: wrapped chips */
+.ts-sd__tags { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); margin-top: var(--ts-space-2); }

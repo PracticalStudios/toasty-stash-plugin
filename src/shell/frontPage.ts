@@ -161,5 +161,7 @@ let installed = false;
 export function installFrontPage(): void {
   if (installed) return;
   installed = true;
-  PluginApi.patch.instead("FrontPage", insteadFrontPage);
+  // The entry script holds the FrontPage patch from the first moment (a gate that draws nothing, so Stash's own front page never mounts behind Home:
+  // REFINE-A 6); it is handed Home here. The entry script and the shell are one build, so there is no other way to register the patch (a test sets window._tsf).
+  (window as unknown as { _tsf?: (f: (...a: unknown[]) => unknown) => void })._tsf?.(insteadFrontPage);
 }

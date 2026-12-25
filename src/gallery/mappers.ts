@@ -5,6 +5,7 @@
  * empty, a flag false, a count 0), never undefined.
  */
 
+import { galleryFallbackName } from "../core/galleryTitle";
 import type { FindGalleryDetailResult, FindImagesCardsResult, GalleryDetailFields, ImageCardFields, PerformerRefFields,
   TagRefFields } from "../core/contract";
 import type { GalleryChapter, GalleryDetailView, GalleryImageItem, GalleryPersonRef, GalleryScene, GalleryStudioRef,
@@ -74,7 +75,7 @@ export function mapGalleryDetail(result: FindGalleryDetailResult, url: MediaUrl)
   const scenes = list(g.scenes as unknown as DetailScene[]);
   const firstVisual = list(g.cover?.visual_files)[0] ?? null;
   const folderPath = g.folder?.path ?? files[0]?.path ?? null;
-  const fallbackName = lastPathSegment(g.folder?.path) ?? files[0]?.basename ?? null;
+  const fallbackName = galleryFallbackName(files, g.folder?.path);
   return {
     id: g.id,
     title: g.title ?? null,

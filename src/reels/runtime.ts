@@ -67,13 +67,25 @@ import { feedPostOfScene } from "../foryou/pool";
 import type { PlayableScene, PlayerEvent, PlayerPhase, PlayTracker, SoundState } from "../player/api";
 import { reelsIntentOfAction } from "./intents";
 import { reelsSlotFor } from "./pool";
-import { readReelsPrefs, reelsPrefsEdit } from "./prefs";
+import { readReelsPrefs, reelsPrefsChangedKeys, reelsPrefsEdit } from "./prefs";
+import type { ReelsPrefKey } from "./prefs";
 import { reelsProgressView } from "./progress";
-import { reelsEffectiveVolume } from "./state";
+import { reelsEffectiveVolume, reelsPrefsOf } from "./state";
 import { reelsIntentOfPlayerEvent } from "./source";
 import type { ReelsController, ReelsEffect, ReelsInputAction, ReelsInputSource, ReelsIntent, ReelsLiveValues,
   ReelsPageRequest, ReelsPrefs, ReelsRuntime, ReelsRuntimeDeps, ReelsSceneDetails, ReelsViewState } from "./types";
 
+/** A first visit with no local copy waits this long for the store's first read, so a healthy store (about 0.3 s on a LAN) still gives the first page its saved
+ *  sort, filter and picks. A slow or silent backend costs this much and no more (the first reel then starts on the defaults and the late answer is applied
+ *  live); an absent backend (read_failed) starts at once. */
+export const REELS_FIRST_PAINT_CAP_MS = 400;
+/** The total wait (from the start of the wait) when the backend's ping has already answered ok when the short cap ends: the store is then alive
+ *  and only slow, so the first reel still gets the saved order (measured: the answer came 0.45 s after the short cap at 150 ms round trip, 1.1 s at 400 ms). */
+export const REELS_FIRST_PAINT_HEALTHY_CAP_MS = 1500;
+/** The longest total wait while the backend's first ping is still in flight when the short cap ends (a loaded or slow link answers it after 0.4 s; the store
+ *  is only read after the ping). A ping that answers ok in that time starts the healthy wait from its answer (REELS_FIRST_PAINT_HEALTHY_CAP_MS - REELS_FIRST_PAINT_CAP_MS
+ *  more); one that does not (a hung backend) costs the first reel this much and no more. */
+export const REELS_PING_WAIT_CAP_MS = 1500;
 /** ReelsRuntime.detailCacheSize (runtime 111): full scenes kept for the settled page and the details. */
 export const REELS_DETAIL_CACHE_SIZE = 8;
 
@@ -404,7 +416,7 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
         }, REELS_RELOAD_SETTLE_MS);
         return;
       case "ReelsPersistPrefs":
-        persist(e.prefs);
+        persist(e.prefs, e.migrate === true);
         return;
       case "ReelsLoadSceneDetail":
         infoMissing = false;
@@ -551,11 +563,26 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
     for (const id of [...cards.keys()]) if (!keep.has(id)) cards.delete(id);
   }
 
-  function persist(prefs: ReelsPrefs): void {
+  /** The preferences as this screen last knew them (read from the store, or written): a write carries only what differs from it. */
+  let known: ReelsPrefs | null = null;
+  const rebase = (): void => { known = reelsPrefsOf(state()); };
+
+  function persist(prefs: ReelsPrefs, migrate: boolean): void {
     try {
+      // One edit of ONLY the keys this screen changed (src/settings/prefs.ts does the same), never the whole set: a screen that started on
+      // default prefs (the store answered after the 3 s cap) or holds an older copy (a Loop saved in the settings meanwhile) must not write
+      // those values back over what is stored. `known` is the copy the changes are measured from.
+      let only: Set<ReelsPrefKey> | undefined;
+      if (known === null) only = migrate ? new Set<ReelsPrefKey>(["picks"]) : undefined;
+      else {
+        only = reelsPrefsChangedKeys(known, prefs);
+        if (migrate) only.add("picks");
+        if (only.size === 0) return;
+      }
+      known = prefs;
       // A deliberate choice of the user (sort, fill, filter, loop, mute), never a passive learning note (BACKEND-CONTRACT 6.7:
       // only interaction, commitPage and seedShown are passive): saved at once, as the Feed's sort and For you's settings are.
-      store.edit(reelsPrefsEdit(prefs, store.newEditId(), platform.clock.nowMs()), { immediate: true });
+      store.edit(reelsPrefsEdit(prefs, store.newEditId(), platform.clock.nowMs(), only), { immediate: true });
     } catch (e) {
       log.warn("[toasty] Reels prefs could not be written", e instanceof Error ? e.message : String(e));
     }
@@ -737,6 +764,7 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
       // D85.2: the like list is known before the first query (the app seeds it as the screen shows).
       dispatch({ type: "ReelsLikesChanged", sceneIds: likedSceneIds() });
       dispatch({ type: "ReelsStart", storedPrefs: doc });
+      rebase();
       if (wantEnter !== null && state().screen === null) doEnter(wantEnter);
     };
     let phase: string;
@@ -750,21 +778,87 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
       return;
     }
     // R-012: the stored prefs are read before the first start; the store's first read is still running.
+    // The wait is capped (a slow or silent backend must not hold the first reel): after REELS_FIRST_PAINT_CAP_MS the screen starts
+    // on the default prefs and the store's late answer is applied to the sound choice and the likes (`late`).
     let waiting = true;
+    let late = false;
+    let capTimer: ReturnType<typeof platform.scheduler.setTimeout> | null = null;
     let unsub: Unsubscribe | null = null;
+    let pingUnsub: Unsubscribe | null = null;
     const stopWaiting = (): void => {
       if (!waiting) return;
       waiting = false;
       waitStop = null;
+      if (capTimer !== null) platform.scheduler.clearTimeout(capTimer);
+      capTimer = null;
+      pingUnsub?.();
+      pingUnsub = null;
       unsub?.();
     };
     waitStop = stopWaiting;
     unsub = store.subscribe((ch: StoreChange) => {
       if (!waiting || ch.kind !== "status" || ch.status.phase === "loading") return;
       stopWaiting();
-      go(ch.status.phase === "read_failed");
+      if (!late) {
+        go(ch.status.phase === "read_failed");
+        return;
+      }
+      if (disposed || ch.status.phase === "read_failed") return;
+      try {
+        const c = readReelsPrefs(store.prefs("reels_prefs"));
+        dispatch({ type: "ReelsLikesChanged", sceneIds: likedSceneIds() });
+        dispatch({ type: "ReelsSoundChoiceRead", muted: c.muted, volume: c.volume, loop: c.loop, autoAdvance: c.autoAdvance });
+        // The saved sort, filter and picks too (the app reads its preferences before it starts); see the controller's lateSaved.
+        dispatch({ type: "ReelsSavedPrefsLate", storedPrefs: store.prefs("reels_prefs") });
+        rebase();
+        pool.applyVolume(reelsEffectiveVolume(state()));
+        deps.sound?.setMuted(state().muted);
+      } catch (e) {
+        log.warn("[toasty] Reels could not apply the late-read prefs", e instanceof Error ? e.message : String(e));
+      }
     });
     if (!waiting) unsub();
+    else {
+      const startLate = (): void => {
+        capTimer = null;
+        pingUnsub?.();
+        pingUnsub = null;
+        if (!waiting || late) return;
+        late = true;
+        go(false);
+      };
+      const healthyExtra = REELS_FIRST_PAINT_HEALTHY_CAP_MS - REELS_FIRST_PAINT_CAP_MS;
+      capTimer = platform.scheduler.setTimeout(() => {
+        capTimer = null;
+        if (!waiting || late) return;
+        let st: string = "none";
+        let pingInFlight = false;
+        try {
+          st = deps.backend?.state() ?? "none";
+          pingInFlight = st === "unknown" && deps.backend?.firstPingFailed?.() !== true;
+        } catch {
+          st = "none";
+        }
+        if (st === "ready") {
+          // The backend answered its ping: it is alive and only slow, wait on for the saved order.
+          capTimer = platform.scheduler.setTimeout(startLate, healthyExtra);
+        } else if (pingInFlight && deps.backend !== undefined) {
+          // The first ping is still on its way: give it a little longer; when it answers ok the store gets the healthy wait from that moment.
+          // No answer in that time (a hung backend) starts the first reel on the defaults.
+          capTimer = platform.scheduler.setTimeout(startLate, REELS_PING_WAIT_CAP_MS - REELS_FIRST_PAINT_CAP_MS);
+          pingUnsub = deps.backend.subscribe((bs) => {
+            pingUnsub?.();
+            pingUnsub = null;
+            if (!waiting || late) return;
+            if (capTimer !== null) platform.scheduler.clearTimeout(capTimer);
+            if (bs === "ready") capTimer = platform.scheduler.setTimeout(startLate, healthyExtra);
+            else startLate();
+          });
+        } else {
+          startLate();
+        }
+      }, REELS_FIRST_PAINT_CAP_MS);
+    }
   }
 
   function doEnter(args: { readonly panelBeside: boolean; readonly panelPushes?: boolean }): void {
@@ -780,7 +874,8 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
     // [desktop] The sound choice is read again on every open: the watch page may have changed it since the last visit. Applied, never saved.
     try {
       const c = readReelsPrefs(store.prefs("reels_prefs"));
-      dispatch({ type: "ReelsSoundChoiceRead", muted: c.muted, volume: c.volume });
+      dispatch({ type: "ReelsSoundChoiceRead", muted: c.muted, volume: c.volume, loop: c.loop, autoAdvance: c.autoAdvance });
+      rebase();
     } catch (e) {
       log.warn("[toasty] Reels could not re-read the sound choice", e instanceof Error ? e.message : String(e));
     }
@@ -819,6 +914,7 @@ export function createReelsRuntime(deps: ReelsRuntimeDeps, controller: ReelsCont
   subs.push(platform.lifecycle.subscribe(onLifecycle));
   subs.push(deps.online.subscribe((online) => {
     if (online && loadFailure !== null && isConnectivityError(loadFailure)) retry();
+    else if (online && state().screen !== null) pool.retryUnread?.();
   }));
   subs.push(likes.subscribe(() => dispatch({ type: "ReelsLikesChanged", sceneIds: likedSceneIds() })));
 

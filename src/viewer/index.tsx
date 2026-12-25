@@ -15,8 +15,12 @@ import * as React from "react";
 import { useLocation } from "react-router-dom";
 import { matchRoute } from "../shell/routes";
 import type { ViewerHost as RealViewerHost, ViewerLayerProps } from "./host";
+import { loadOrReload } from "../ui/staleChunk";
 
 export type { ViewerLayerProps } from "./host";
+
+/** Stash's own gallery page on its Images tab (`/galleries/<id>`): the one Stash page the viewer opens over (host.tsx H1, galleryPage.ts). */
+export const galleryPageId = (pathname: string): string | null => /^\/galleries\/(\d+)(?:\/images)?\/?$/.exec(pathname)?.[1] ?? null;
 
 // ---- the lazy host: host.tsx, open.ts and imageList.ts (the engine) are not start-up code either ---------------------------
 type HostComponent = typeof RealViewerHost;
@@ -25,7 +29,7 @@ let hostLoading: Promise<HostComponent> | null = null;
 function loadHost(): Promise<HostComponent> {
   if (hostLoaded !== null) return Promise.resolve(hostLoaded);
   if (hostLoading === null) {
-    hostLoading = import("./host").then((m) => (hostLoaded = m.ViewerHost));
+    hostLoading = loadOrReload(() => import("./host")).then((m) => (hostLoaded = m.ViewerHost));
     hostLoading.catch(() => {
       hostLoading = null;
     });
@@ -39,7 +43,7 @@ function loadHost(): Promise<HostComponent> {
  */
 export function ViewerHost(): React.ReactElement | null {
   const { pathname } = useLocation();
-  const wanted = matchRoute(pathname) !== null;
+  const wanted = matchRoute(pathname) !== null || galleryPageId(pathname) !== null;
   const [Host, setHost] = React.useState<HostComponent | null>(() => hostLoaded); // lazy form: a component passed bare would be CALLED as the initializer
   React.useEffect(() => {
     if (!wanted || Host !== null) return undefined;
@@ -93,7 +97,7 @@ let loading: Promise<LayerComponent> | null = null;
 function loadLayer(): Promise<LayerComponent> {
   if (loaded !== null) return Promise.resolve(loaded);
   if (loading === null) {
-    loading = import("./Layer").then((m) => {
+    loading = loadOrReload(() => import("./Layer")).then((m) => {
       loaded = m.default;
       return m.default;
     });
@@ -132,6 +136,6 @@ export function LazyViewerLayer(props: ViewerLayerProps): React.ReactElement | n
 
 /** Registers the lazy layer with the host's slot (host.tsx registerViewerLayer); returns the unregister. The shell frame's host gets it as the `layer` prop instead. */
 export async function installViewerLayer(): Promise<() => void> {
-  const { registerViewerLayer } = await import("./host");
+  const { registerViewerLayer } = await loadOrReload(() => import("./host"));
   return registerViewerLayer(LazyViewerLayer);
 }

@@ -21,7 +21,7 @@
   --ivo-link: color-mix(in srgb, var(--ts-media-accent) 8%, var(--ts-media-ink));
   --ivo-star: color-mix(in srgb, var(--ts-media-accent) 75%, var(--ts-media-ink));
   --ivo-pill-h: calc(0.75rem * 1.2 + 10px);               /* the counter pill: 12 px text * 1.2 + 5 + 5 (viewer_counter.dart:164-169) */
-  --iv-zone: calc(var(--ivo-pill-h) + 24px);              /* the counter's zone: its height + the 24 px above the bottom */
+  --iv-zone: calc(var(--ivo-pill-h) + 24px + 68px + 8px);  /* the counter's zone: the pill + the 24 px above the bottom + the line's band 56 + dead strip 12 + 8 (viewer_counter.dart zoneHeight) */
   position: absolute; inset: 0; z-index: 5; color: var(--ts-media-ink); font: var(--ts-body-md); text-shadow: var(--ivo-shadow);
   outline: none; overflow: hidden;
 }
@@ -32,12 +32,12 @@
 
 /* ---- the dim (C-IV06): a frost under a top-to-bottom tint; from 840 px a sideways dim laid over the photo's end edge ---- */
 .ts-ivo__dim {
-  position: absolute; inset: 0; opacity: 0; transition: opacity 320ms var(--ts-ease-sheet);
+  position: absolute; inset: 0; opacity: 0; transition: opacity var(--ts-dur-overlay-in) var(--ts-ease-sheet);
   background: linear-gradient(to bottom, var(--ivo-dim-a), var(--ivo-dim-b));
   -webkit-backdrop-filter: blur(5px); backdrop-filter: blur(5px);
 }
 .ts-ivo.is-in .ts-ivo__dim { opacity: 1; }
-.ts-ivo.is-out .ts-ivo__dim, .ts-ivo.is-out .ts-ivo__sheet { transition-duration: 240ms; }
+.ts-ivo.is-out .ts-ivo__dim, .ts-ivo.is-out .ts-ivo__sheet { transition-duration: var(--ts-dur-overlay-out); }
 .ts-ivo.is-side .ts-ivo__dim {
   inset-inline-start: auto; width: var(--ivo-pane); -webkit-backdrop-filter: none; backdrop-filter: none;
   background: linear-gradient(to right, var(--ivo-pane-0) 0, var(--ivo-pane-a) var(--ivo-pane-stop), var(--ivo-pane-b) 100%);   /* the app: clear, 0x94 at 30 %, 0xB3 at the end */
@@ -50,7 +50,7 @@
 .ts-ivo__sheet {
   position: absolute; inset-inline: 0; inset-block-end: 0; inset-block-start: 64px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain;
   display: flex; justify-content: center; align-items: flex-start; opacity: 0; transform: translateY(24px);
-  transition: opacity 320ms var(--ts-ease-sheet), transform 320ms var(--ts-ease-sheet);
+  transition: opacity var(--ts-dur-overlay-in) var(--ts-ease-sheet), transform var(--ts-dur-overlay-in) var(--ts-ease-sheet);
   -webkit-mask-image: linear-gradient(to bottom, transparent 0, var(--ts-media-bg)16px, var(--ts-media-bg)calc(100% - var(--iv-zone) - 24px), transparent calc(100% - var(--iv-zone)));
   mask-image: linear-gradient(to bottom, transparent 0, var(--ts-media-bg)16px, var(--ts-media-bg)calc(100% - var(--iv-zone) - 24px), transparent calc(100% - var(--iv-zone)));
 }
@@ -71,7 +71,7 @@
 .ts-ivo__pin {
   position: absolute; z-index: 7; top: 16px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
   background: var(--ts-media-pill); color: var(--ts-media-ink); box-shadow: 0 0 0 1px var(--ivo-ring);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity 320ms var(--ts-ease-sheet), background var(--ts-dur-micro);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); opacity: 0; transition: opacity var(--ts-dur-overlay-in) var(--ts-ease-sheet), background var(--ts-dur-micro);
   text-shadow: none;
 }
 .ts-ivo.is-in .ts-ivo__pin { opacity: 1; }
@@ -157,19 +157,31 @@ a.ts-ivo__chip-main, a.ts-ivo__studio { color: inherit; text-decoration: none; }
 .ts-ivo__fileinfo { margin-top: var(--ts-space-3); min-width: 0; }
 .ts-ivo__fi-toggle { display: inline-flex !important; align-items: center; gap: var(--ts-space-1); min-height: 34px; max-width: 100%; border-radius: var(--ts-radius-sm); font: var(--ts-body-md); font-weight: 600; color: var(--ivo-muted); position: relative; }
 .ts-ivo__fi-toggle::before { content: ""; position: absolute; inset-inline: 0; inset-block: -7px; }
-.ts-ivo__fi-toggle .ts-icon { width: 20px; height: 20px; flex: none; transition: transform 200ms var(--ts-ease-emphasized); }
-.ts-ivo__fileinfo.is-open .ts-ivo__fi-toggle .ts-icon { transform: rotate(180deg); transition-duration: 340ms; }
-.ts-ivo__fi-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows 200ms var(--ts-ease-emphasized), visibility 0s linear 200ms; }
-.ts-ivo__fileinfo.is-open .ts-ivo__fi-body { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows 340ms var(--ts-ease-emphasized), visibility 0s; }
+.ts-ivo__fi-toggle .ts-icon { width: 20px; height: 20px; flex: none; transition: transform var(--ts-dur-accordion-close) var(--ts-ease-emphasized); }
+.ts-ivo__fileinfo.is-open .ts-ivo__fi-toggle .ts-icon { transform: rotate(180deg); transition-duration: var(--ts-dur-accordion-open); }
+.ts-ivo__fi-body { display: grid; grid-template-rows: 0fr; visibility: hidden; transition: grid-template-rows var(--ts-dur-accordion-close) var(--ts-ease-emphasized), visibility 0s linear var(--ts-dur-accordion-close); }
+.ts-ivo__fileinfo.is-open .ts-ivo__fi-body { grid-template-rows: 1fr; visibility: visible; transition: grid-template-rows var(--ts-dur-accordion-open) var(--ts-ease-emphasized), visibility 0s; }
 .ts-ivo__fi-body > div { overflow: hidden; min-height: 0; }
 
-/* ---- the counter pill (C-IV14, static): "n / total", centred beside the pane ---- */
-.ts-ivc { position: absolute; z-index: 6; inset-inline: 0; bottom: 24px; display: flex; justify-content: center; pointer-events: none; transition: opacity var(--ts-dur-state) var(--ts-ease-sheet), visibility 0s linear 0s; color: var(--ts-media-ink); }
+/* ---- the counter (C-IV14): the gallery line above the "n / total" pill, centred beside the pane ---- */
+.ts-ivc { --ivc-pill-h: calc(0.75rem * 1.2 + 10px); position: absolute; z-index: 6; inset-inline: 0; bottom: 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; transition: opacity var(--ts-dur-state) var(--ts-ease-sheet), visibility 0s linear 0s; color: var(--ts-media-ink); }
 .ts-ivc.is-side-open { inset-inline-end: var(--ivo-pane, 440px); }
 .ts-ivc.is-hidden { opacity: 0; visibility: hidden; transition: opacity var(--ts-dur-state) var(--ts-ease-sheet), visibility 0s linear var(--ts-dur-state); }
 .ts-ivc__pill { box-sizing: border-box; height: calc(0.75rem * 1.2 + 10px); padding: 5px 10px; border-radius: var(--ts-radius-pill); background: var(--ts-media-pill); font-size: 0.75rem; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--ts-font); }
+/* the line (viewer_counter_line.dart): a 48 px row, segments pinned to its bottom edge (they grow upward from a fixed bottom); 12 x 6 px, 3 px gap */
+.ts-ivc__line { position: relative; flex: none; align-self: stretch; height: 48px; margin-inline: 16px; }
+.ts-ivc__strip { position: absolute; bottom: 0; left: 50%; translate: -50% 0; overflow: hidden; }
+.ts-ivc__seg { position: absolute; display: block; background: color-mix(in srgb, var(--ts-media-ink) 35%, transparent); box-shadow: 0 0 2px color-mix(in srgb, var(--ts-media-bg) 35%, transparent); }
+.ts-ivc__seg.is-on { background: var(--ts-media-ink); }
+/* the touch band: the counter area's full width, 56 px from the pill's top (never over the pill); the dead strip above it takes no input */
+.ts-ivc__band { position: absolute; inset-inline: 0; bottom: var(--ivc-pill-h); height: 56px; pointer-events: auto; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.ts-ivc__dead { position: absolute; inset-inline: 0; pointer-events: auto; }
+/* the scrub photo: the chosen photo over the stage (beside the pane when it is open) */
+.ts-ivc__scrub { position: absolute; z-index: 4; inset: 0; width: 100%; height: 100%; object-fit: contain; background: color-mix(in srgb, var(--ts-media-bg) 100%, transparent); opacity: 0; pointer-events: none; transition: opacity 260ms var(--ts-ease-sheet); }
+.ts-ivc__scrub.is-on { opacity: 1; transition: none; }
+.ts-ivc__scrub.is-side-open { inset-inline-end: var(--ivo-pane, 440px); width: auto; }
 
 @media (prefers-reduced-motion: reduce) {
-  .ts-ivo__dim, .ts-ivo__sheet, .ts-ivo__pin, .ts-ivo__fi-body, .ts-ivo__fi-toggle .ts-icon, .ts-ivc, .ts-ivc.is-hidden { transition: none !important; }
+  .ts-ivo__dim, .ts-ivo__sheet, .ts-ivo__pin, .ts-ivo__fi-body, .ts-ivo__fi-toggle .ts-icon, .ts-ivc, .ts-ivc.is-hidden, .ts-ivc__scrub { transition: none !important; }
   .ts-ivo__sheet { transform: none; }
 }

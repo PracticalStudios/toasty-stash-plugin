@@ -14,7 +14,7 @@
 .ts-rfe-saved__main:focus-visible, .ts-rfe-saved__main.is-focus { outline-offset: -2px; }
 .ts-rfe-saved__radio { flex: none; display: inline-grid; place-items: center; width: var(--ts-icon-md); height: var(--ts-icon-md); }
 .ts-rfe-saved__actions { flex: none; display: inline-flex; align-items: center; margin-inline-end: calc(-1 * var(--ts-space-2)); }
-.ts-rfe-saved__active { color: var(--ts-text); /* colour audit 9: text on the soft accent row is --ts-text */ }
+.ts-rfe-saved__active { color: var(--ts-link-on-tint); /* see ui-05.css .ts-window-row.is-active */ }
 .ts-rfe-saved .ts-window-row__text { min-width: 0; }
 /* the row takes the hover layer on the whole box; the drawing's markup is one element, ours is two buttons beside the name */
 .ts-rfe-saved.is-hover { background-color: var(--ts-hover-layer); }

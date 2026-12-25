@@ -23,6 +23,7 @@
  * paused (MousetrapPause, A-38) from mount to unmount. The edge buttons and every chrome button (VIEWER_CHROME_SELECTOR) keep the
  * stage's keys after a pointer click (IV-F06).
  */
+import { CLIP_SELECTOR } from "./clipClasses";
 import * as React from "react";
 import { IconButton } from "../ui/IconButton";
 import { Toast } from "../ui/Toast";
@@ -66,8 +67,11 @@ export interface ViewerPagerProps {
   readonly renderPage: (index: number, info: { readonly current: boolean }) => React.ReactNode;
   /** The photo is zoomed (IV-09): keys pan and zoom instead of paging, the wheel pans, the edge buttons hide. */
   readonly zoomed?: boolean;
-  /** The details overlay is open (IV-10): only Escape acts, the wheel is eaten, the edge buttons hide. */
+  /** The details overlay is open (IV-10): only Escape acts, the wheel is eaten, the edge buttons hide (unless `pageWhileOverlay`). */
   readonly overlayOpen?: boolean;
+  /** Owner 2026-11-19 (item 1): the overlay is the side pane and the photo stays in view beside it: the keys, the wheel over the photo and the
+   *  edge buttons keep paging while it is open, and the pane follows the photo. Escape still hides the pane first. */
+  readonly pageWhileOverlay?: boolean;
   /** Hide the edge buttons for another reason (the slideshow plays). */
   readonly hideEdges?: boolean;
   /** The layer is closing, or the grid is up: no key, no wheel. */
@@ -80,7 +84,11 @@ export interface ViewerPagerProps {
   readonly wheelMode?: ViewerWheelMode;
   /** A key's action other than a page move (pan, zoom, hold zoom, reset, show or hide the overlay, close). The key's default is prevented. */
   readonly onKey?: (action: ViewerKeyAction, event: KeyboardEvent) => void;
-  /** A wheel event the zoom layer answers ("zoom": Ctrl + wheel, pinch, or the wheel in the other mode; "pan": the wheel while zoomed). */
+  /** A page-move intent (a previous, next, first or last key, a wheel that pages, an edge button) happened, whether or not the index changes (the layer ends its click wait). */
+  readonly onMoveKey?: () => void;
+  /** The shown page changed (also once at mount, with false): true when the pager slid to it, false for a jump. Runs before the layer's own effects. */
+  readonly onPageChange?: (slid: boolean) => void;
+  /** A wheel event the zoom layer answers ("zoom": Ctrl + wheel, pinch, or the wheel in the other mode; "pan": the wheel while zoomed). Never sent for a clip page. */
   readonly onWheel?: (kind: "zoom" | "pan", event: WheelEvent) => void;
   /** The photo shown changed (at the start of a slide, and once for the first photo): feed it to the layer's `settled(index, imageId)`. */
   readonly onSettled?: (index: number, imageId: string) => void;
@@ -128,6 +136,8 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
   const shownRef = React.useRef(shown);
   const slideAsked = React.useRef(false);
   const instantRef = React.useRef(false);
+  /** The last change of the shown page: true when the pager slid to it, false for an instant jump (told to the layer by onPageChange). */
+  const changeSlid = React.useRef(false);
   const keys = React.useRef(createViewerKeys());
   const wheel = React.useRef(createViewerWheel());
   const [, setTick] = React.useState(0);
@@ -143,10 +153,13 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
   if (shownRef.current !== shown) {
     const prev = shownRef.current;
     shownRef.current = shown;
-    if (!(slideAsked.current && Math.abs(shown - prev) === 1 && !reducedMotion())) instantRef.current = true;
+    const slid = slideAsked.current && Math.abs(shown - prev) === 1 && !reducedMotion();
+    changeSlid.current = slid;
+    if (!slid) instantRef.current = true;
     slideAsked.current = false;
   }
   const instant = instantRef.current;
+  React.useLayoutEffect(() => { propsRef.current.onPageChange?.(changeSlid.current); }, [shown]);
   React.useLayoutEffect(() => {
     if (!instantRef.current) return;
     // the new offsets were applied with transitions off: flush the style, then switch transitions back on
@@ -256,7 +269,7 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
         return;
       }
       const vertical = e.key === "ArrowUp" || e.key === "ArrowDown";
-      const raw = keys.current.handle(sampleOf(e), { zoomed: p.zoomed === true, overlay: p.overlayOpen === true });
+      const raw = keys.current.handle(sampleOf(e), { zoomed: p.zoomed === true, overlay: p.overlayOpen === true && p.pageWhileOverlay !== true });
       // an Up or Down press is ours (the page never scrolls under the viewer) even when it acts only at its release
       const ours = raw !== "none" || (vertical && !p.overlayOpen && !(e.ctrlKey || e.altKey || e.metaKey));
       if (!ours) return; // unhandled keys keep their normal job (IV-211)
@@ -265,50 +278,77 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
       if (raw === "none") return;
       wake();
       const a = mirrorForDirection(raw, dirOf());
+      if (a === "previous" || a === "next" || a === "first" || a === "last") p.onMoveKey?.();
       if (a === "previous" || a === "next") {
         step(a === "next" ? 1 : -1);
+        return;
+      }
+      if (a === "first" || a === "last") {
+        // Home / End: the first or the last photo of the list (a jump to an index; a list read in pages loads the page it lands on)
+        const ctl = p.controller;
+        const len = ctl.images.length;
+        const target = a === "first" ? 0 : len - 1;
+        if (len > 0 && target !== ctl.index && !p.disabled) {
+          slideAsked.current = true;
+          wheel.current.noteMove(now(), reducedMotion() ? 0 : VIEWER_SLIDE_MS);
+          ctl.settle(target);
+          void Promise.resolve().then(() => { slideAsked.current = false; });
+        }
         return;
       }
       p.onKey?.(a, e);
     };
     const onBlur = (): void => keys.current.reset();
-    document.addEventListener("keydown", handle);
-    document.addEventListener("keyup", handle);
+    window.addEventListener("keydown", handle, true);
+    window.addEventListener("keyup", handle, true);
     window.addEventListener("blur", onBlur);
     return () => {
-      document.removeEventListener("keydown", handle);
-      document.removeEventListener("keyup", handle);
+      window.removeEventListener("keydown", handle, true);
+      window.removeEventListener("keyup", handle, true);
       window.removeEventListener("blur", onBlur);
       keys.current.reset();
     };
   }, [focusStage, step, wake]);
 
-  // ---- the wheel: a native listener on the stage (passive: false) so preventDefault stops the page's scroll and zoom (E12) ---
+  // ---- the wheel: a native listener on the viewer's layer (passive: false) so preventDefault stops the page's scroll and zoom (E12) ---
+  // The layer, not only the stage: with the side pane open the pane's dim lies over the photo, so a wheel over the photo lands on it
+  // (owner 2026-11-19, item 1). Not ours: a panel that scrolls by itself (the pane's text, a window, the top bar's chips).
   React.useEffect(() => {
     const el = rootRef.current;
     if (el === null) return undefined;
+    const host: HTMLElement = layerRoot() ?? el;
     const onWheel = (e: WheelEvent): void => {
       const p = propsRef.current;
       if (p.disabled || e.defaultPrevented) return;
       const t = e.target as Element | null;
-      if (t !== null && t.closest && t.closest(".ts-sheet, .ts-window, .ts-menu") !== null) return; // panels scroll by themselves
+      if (t !== null && t.closest && t.closest(".ts-sheet, .ts-window, .ts-menu, .ts-ivo__sheet, .ts-ivbar") !== null) return; // panels scroll by themselves
       const reduced = reducedMotion();
-      const d = wheel.current.decide(e, {
-        zoomed: p.zoomed === true,
-        blocked: p.overlayOpen === true,
+      // A video card does not zoom (IV-067): Ctrl + wheel and a pinch are eaten and ignored (E12: the browser's page zoom never moves under the
+      // viewer; with the overlay up they are eaten too, so the blocked rule gives the same result); any other wheel pages one photo (the one
+      // action that means something there), Shift or not; Shift's Windows deltaX-only reading counts as the wheel's own movement.
+      const clip = host.querySelector(".ts-iv-pager__page[data-current]")?.querySelector(CLIP_SELECTOR) != null;
+      if (clip && e.ctrlKey) { e.preventDefault(); return; }
+      const sideways = clip && e.shiftKey && e.deltaY === 0;
+      const sample = clip
+        ? { deltaX: sideways ? 0 : e.deltaX, deltaY: sideways ? e.deltaX : e.deltaY, deltaMode: e.deltaMode, ctrlKey: false, shiftKey: false, timeStamp: e.timeStamp }
+        : e;
+      const d = wheel.current.decide(sample, {
+        zoomed: !clip && p.zoomed === true,
+        blocked: p.overlayOpen === true && p.pageWhileOverlay !== true,
         rtl: p.rtl ?? getComputedStyle(el).direction === "rtl",
-        mode: p.wheelMode,
+        mode: clip ? "page" : p.wheelMode,
         slideMs: reduced ? 0 : VIEWER_SLIDE_MS,
       });
       if (d === "pass") return;
       e.preventDefault();
       if (d === "next" || d === "previous") {
         wake();
+        p.onMoveKey?.();
         step(d === "next" ? 1 : -1);
       } else if (d === "zoom" || d === "pan") p.onWheel?.(d, e);
     };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
+    host.addEventListener("wheel", onWheel, { passive: false });
+    return () => host.removeEventListener("wheel", onWheel);
   }, [step, wake]);
 
   // ---- IV-F06: a pointer click on a chrome button keeps (or returns) the stage's keys ---------------------------------------
@@ -363,7 +403,8 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
   const pages: number[] = [];
   for (let i = lo; i <= hi; i++) pages.push(i);
 
-  const edges = props.overlayOpen === true || props.zoomed === true || props.hideEdges === true ? "off" : (props.chromeShown ?? awake) ? "on" : "rest";
+  const overlayHides = props.overlayOpen === true && props.pageWhileOverlay !== true;
+  const edges = overlayHides || props.zoomed === true || props.hideEdges === true ? "off" : (props.chromeShown ?? awake) ? "on" : "rest";
 
   return (
     <div
@@ -372,6 +413,7 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
       data-component="C-IV03"
       data-dir={rtl ? "rtl" : "ltr"}
       data-edges={edges}
+      data-overlay-beside={props.overlayOpen === true && props.pageWhileOverlay === true ? "true" : undefined}
       data-at-start={atStart ? "true" : undefined}
       data-at-end={atEnd ? "true" : undefined}
       tabIndex={-1}
@@ -401,7 +443,7 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
         variant="onMedia"
        
         label={webText("webViewerPrevious")}
-        onPress={() => void step(-1)}
+        onPress={() => { props.onMoveKey?.(); void step(-1); }}
       />
       <IconButton
         className="ts-iv-pager__next"
@@ -409,7 +451,7 @@ export const ViewerPager = React.forwardRef<ViewerPagerHandle, ViewerPagerProps>
         variant="onMedia"
        
         label={webText("webViewerNext")}
-        onPress={() => void step(1)}
+        onPress={() => { props.onMoveKey?.(); void step(1); }}
       />
       {props.children}
       {toast !== null ? (

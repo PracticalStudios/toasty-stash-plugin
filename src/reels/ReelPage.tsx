@@ -7,7 +7,7 @@
  * The frame's size and place are CSS (src/ui/reels-desktop/rl-04.css): this file gives it the video's shape as the number `--rl-a` and
  * nothing else about the layout. The shape is the server's file size; where the server has none, the poster picture's own size once it has
  * loaded; then the video's own size once the browser has read it; the browser's shape also replaces a shape more than 1 % apart
- * (fit.ts reelsShapeOf), and the frame then goes to the new size around its middle in 240 ms (class is-reshape). While no shape is
+ * (fit.ts reelsShapeOf), and the frame then goes to the new size in 240 ms (a FLIP transform). While no shape is
  * known the frame is not drawn: the stage shows the wall and the loading ring at the room's middle (decision 1f).
  *
  * Hand-over from poster to video (R-051): the poster (a plain <img>) stays in the frame UNDER the video for the page's whole life,
@@ -30,6 +30,8 @@ import { BufferingIndicator } from "../ui/Spinner";
 import { backoffMs } from "../ui/Picture";
 import { resolveText, text } from "../ui/text";
 import { aspectOfSize, reelsShapeOf } from "./fit";
+import { frameFlight, frameSnap } from "./frameFlight";
+import type { FrameSnap } from "./frameFlight";
 import { reelsEffectiveVolume } from "./state";
 
 /** Local extras on ReelPageProps (interface line wanted): the video's shape, for the frame. */
@@ -49,8 +51,6 @@ export type ReelPageViewProps = ReelPageProps & {
 
 const HAVE_CURRENT_DATA = 2;
 const ELEMENT_EVENTS = ["loadeddata", "canplay", "playing", "seeked", "timeupdate", "emptied", "loadstart", "resize", "abort", "loadedmetadata", "volumechange"] as const;
-/** --ts-dur-state: how long the frame takes to its new shape (decision 1h); the class stays this long plus a little. */
-const RESHAPE_MS = 300;
 /** How long the settled page waits for a shape (server size, poster size or video size, in that order) before the room shows the title and its
  *  line on the wall instead of only the ring (Z6). The server's size is known before the page is drawn in almost every case and the video's own
  *  size arrives with its first metadata (well under a second on the local network), so 3 s is a real failure, not a slow start. */
@@ -134,15 +134,26 @@ export function ReelPage(props: ReelPageViewProps): React.ReactElement {
 
   // Decision 1h: a frame that changes from one known shape to another goes there in 240 ms (never on its first drawing).
   const lastShape = React.useRef<number | null>(null);
-  const [reshaping, setReshaping] = React.useState(false);
+  // L2: the move is frameFlight.ts (240 ms --ts-dur-state on --ts-ease-sheet; WAAPI transform + clip-path, the picture scaled uniformly, never stretched). The rect it starts
+  // from is read while this render is built, when the page still shows the old layout (a flight in progress is read where it is); the layout effect plays
+  // it once the new layout is in place, before paint. Fill or fit is the same move.
+  const frameRef = React.useRef<HTMLDivElement>(null);
+  const firstRect = React.useRef<FrameSnap | null>(null);
+  const lastFill = React.useRef(fill);
+  const firstFill = React.useRef(fill);
+  if (lastShape.current !== null && shape !== null && (lastShape.current !== shape || lastFill.current !== fill) && frameRef.current !== null) {
+    firstRect.current = frameSnap(frameRef.current);
+    firstFill.current = lastFill.current;
+  }
   React.useLayoutEffect(() => {
-    const before = lastShape.current;
     lastShape.current = shape;
-    if (before === null || shape === null || before === shape) return undefined;
-    setReshaping(true);
-    const id = window.setTimeout(() => setReshaping(false), RESHAPE_MS);
-    return () => window.clearTimeout(id);
-  }, [shape]);
+    lastFill.current = fill;
+    const first = firstRect.current;
+    firstRect.current = null;
+    const frame = frameRef.current;
+    if (first === null || frame === null || shape === null) return;
+    frameFlight(frame, first, shape, firstFill.current, fill);
+  }, [shape, fill]);
 
   // Decision 1f: no frame until a shape is known, also with Fill on (then the frame is the room and the picture covers it, but only once the shape is known,
   // so nothing room-sized flashes before the first shape).
@@ -185,14 +196,14 @@ export function ReelPage(props: ReelPageViewProps): React.ReactElement {
   }, [waiting]);
   React.useEffect(() => { if (known) setWaitStarted(false); }, [known]);
   const cls = ["ts-reel-page__body", paused ? "is-paused" : ""].filter(Boolean).join(" ");
-  const frameCls = ["ts-reel-frame", known ? "" : "is-unknown", fill ? "is-cover" : "", reshaping ? "is-reshape" : "", ready ? "is-ready" : ""].filter(Boolean).join(" ");
+  const frameCls = ["ts-reel-frame", known ? "" : "is-unknown", fill ? "is-cover" : "", ready ? "is-ready" : ""].filter(Boolean).join(" ");
   const style = { ["--rl-pp" as string]: roomOpen ? "1" : "0" } as React.CSSProperties;
   const frameStyle = shape !== null ? ({ ["--rl-a" as string]: String(shape) } as React.CSSProperties) : undefined;
   return (
     <div className={cls} data-component="C-R02" data-fit={fill ? "cover" : "contain"} data-ready={ready ? "true" : "false"}
       data-paused={paused ? "true" : undefined} data-known={known ? "true" : "false"}
       role={paused ? "group" : undefined} aria-label={paused ? resolveText(text("reelsPaused")) : undefined} style={style}>
-      <div className={frameCls} style={frameStyle}>
+      <div ref={frameRef} className={frameCls} style={frameStyle}>
         <Poster src={posterUrl} onShape={setPosterShape} />
         <div ref={media} className={ready ? "ts-reel-page__media is-ready" : "ts-reel-page__media"} />
         {known && buffering !== null ? <BufferingIndicator shown kind={buffering} /> : null}

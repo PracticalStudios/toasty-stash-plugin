@@ -13,10 +13,10 @@
 import * as React from "react";
 import { useHistory } from "react-router-dom";
 import { Pressable } from "../ui/Pressable";
-import { resolveText, webText } from "../ui/text";
+import { loadOrReload, resolveText, webText } from "../ui/text";
 import type { RouteName, ShellFrameProps, StashNavItem } from "./api";
 import type { ShellChromeProps } from "./mount";
-import { markShellFailed, shellFailed, stashMarkup, useShellActive } from "./mount";
+import { holdShell, stashMarkup, useShellActive } from "./mount";
 import { SIDE_PANEL_ID, disposeSidePanel, sidePanel, useSidePanel } from "./Drawer";
 import { SideNav, baseHref, useStashNav } from "./SideNav";
 import { frontPageShowsStash, onFrontPageShowsStash } from "./frontPage";
@@ -49,6 +49,7 @@ function screenNameOf(route: ShellChromeProps["route"]): string | null {
     case "home": case "homePage": return resolveText(webText("webNavHome"));
     case "reels": return resolveText(webText("webNavReels"));
     case "feed": return resolveText(webText("webNavFeed"));
+    case "saved": case "savedList": return resolveText(webText("webNavSaved"));
     default: return null;
   }
 }
@@ -93,21 +94,23 @@ function useFrontPageShowsStash(): boolean {
   return frontPageShowsStash();
 }
 
-/** How long Stash's own entries may be missing on a page Stash has laid out before the plugin turns off. */
+/** How long Stash's own entries may be missing on a page Stash has laid out before ONE line is logged. */
 export const NAV_READY_WAIT_MS = 3000;
 /** Stash's own entries could not be found (review nav-1 B2): our navigation is not marked ready, so the mount keeps
- *  Stash's bar; if it stays so on a page Stash has laid out, the plugin turns off for this page load with ONE line.
- *  (A page Stash has not laid out is the mount's own case, with its own line.) */
-function useNotReadyTurnsOff(ready: boolean): void {
+ *  Stash's bar (for now, never for the page load). While not ready, Stash's bar is read again every second (`recheck`
+ *  redraws the frame, and useStashNav reads after every commit): a link that is back turns our navigation on again by
+ *  itself. From NAV_READY_WAIT_MS on, on a page Stash has laid out: one line (holdShell logs once). */
+function useNotReadyTurnsOff(ready: boolean, recheck: () => void): void {
   React.useEffect(() => {
     if (ready) return;
-    const t = setTimeout(() => {
-      if (shellFailed() || stashMarkup() !== "ok") return;
-      markShellFailed();
-      console.warn("[toasty] Stash's own entries could not be read; Stash's top bar stays");
-    }, NAV_READY_WAIT_MS);
-    return () => clearTimeout(t);
-  }, [ready]);
+    let n = 0;
+    const t = setInterval(() => {
+      // from NAV_READY_WAIT_MS (3 s) on a page Stash has laid out: one line (holdShell logs once)
+      if (++n > 2 && stashMarkup() === "ok") holdShell("Stash's own entries could not be read");
+      recheck();
+    }, 1000);
+    return () => clearInterval(t);
+  }, [ready]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
 /** Home pressed while Home is shown (the logo, the Home row of the panel, the Home item of the rail; mouse or Enter; no navigation, no
@@ -131,25 +134,30 @@ function currentIdOf(route: ShellChromeProps["route"], pathname: string, stash: 
   const name = route?.name;
   if (name === "home" || name === "homePage") return "home";
   if (name === "reels" || name === "feed") return name;
+  if (name === "saved" || name === "savedList") return "saved";
   // Nested addresses too (at most one entry: stashItemCurrent leaves out a shorter section).
-  const ours = /^\/plugins\/toasty\/(reels|feed)(\/|$)/.exec(pathname);
+  const ours = /^\/plugins\/toasty\/(reels|feed|saved)(\/|$)/.exec(pathname);
   if (ours) return ours[1];
   const base = baseHref();
   const hit = stash.find((i) => "href" in i.target && stashItemCurrent(i.target.href, pathname, base));
   return hit ? hit.id : null;
 }
 
+/** An address under /plugins/toasty/ that no route of ours matches (REFINE-A 3): the not-found block, loaded on first need (never at start-up). */
+const LazyNotFound = React.lazy(() => loadOrReload(() => import("./NotFound")));
+
 export function ShellFrame(props: ShellChromeProps): React.ReactElement {
   const { route, pathname } = props;
   const panel = sidePanel();
   const side = useSidePanel(panel);
   // S2: a viewing page has no rail; read the form again whenever the address changes (before paint; the router's changes, Stash's included).
-  React.useLayoutEffect(() => { panel.refresh(); }, [panel, pathname]);
+  React.useLayoutEffect(() => { panel.refresh(); panel.closeDrawer({ restoreFocus: false }); }, [panel, pathname]); // a page change (Back too) closes the drawer
   const router = useHistory();
   const { items: stash, ready } = useStashNav(pathname);
   const active = useShellActive();
   const frontIsStash = useFrontPageShowsStash();
-  useNotReadyTurnsOff(ready);
+  const [, bump] = React.useState(0);
+  useNotReadyTurnsOff(ready, () => bump((n) => n + 1));
   useTabIcon(active);
   // Our tab title only while the plugin is on, and not while Stash's own front page stands in for Home (m3).
   const homeIsStash = frontIsStash && pathname === "/" && (route?.name === "home" || route?.name === "homePage" || route === null);
@@ -199,6 +207,7 @@ export function ShellFrame(props: ShellChromeProps): React.ReactElement {
       {children}
       <SideNav {...nav} onCloseDrawer={panel.closeDrawer} header={header} ready={ready} form={side.form} />
       <ViewerHost />
+      {route === null && pathname.startsWith("/plugins/toasty/") ? <React.Suspense fallback={null}><LazyNotFound onHome={() => router.push("/")} /></React.Suspense> : null}
     </>
   );
 }

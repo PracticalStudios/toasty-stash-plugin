@@ -67,7 +67,19 @@ export async function addSceneO(gql: GqlClient, sceneId: string, opts?: RequestO
   return ok(stored.count);
 }
 
-/** Ids per FindSceneCardsByIds / FeedGalleryCardsByIds request (a window of known ids; per_page = the window size). */
+/** Take the newest O off a scene (the Undo of the card menu's "O-counter +1"; app: scene_detail_source.dart OCountChange.decrement): answers the
+ *  count the server holds after the write. A write to the user's Stash: never retried. */
+export async function deleteSceneO(gql: GqlClient, sceneId: string, opts?: RequestOptions): Promise<Result<number>> {
+  const r = await gql.request("SceneDeleteO", { id: sceneId }, opts);
+  if (!r.ok) return fail(r.error);
+  const stored = r.value.sceneDeleteO;
+  if (stored === null || stored === undefined) {
+    return fail(toastyError("unknown", "sceneDeleteO returned nothing", { operation: "SceneDeleteO" }));
+  }
+  return ok(stored.count);
+}
+
+/** Ids per FindSceneCardsByIds /FeedGalleryCardsByIds request (a window of known ids; per_page = the window size). */
 export const IDS_WINDOW = 100;
 
 /** DATA-CONTRACT rule 6: the first path segment of a Stash media URL. */
@@ -318,7 +330,7 @@ export function createStashData(gql: GqlClientInternal, platform: Platform): Sta
 
 interface Pending {
   hasSave: boolean;
-  resume: number;
+  resume: number | null;
   duration: number;
   plays: number;
 }
@@ -384,7 +396,7 @@ export function createPlayActivitySender(stash: StashData, backend: BackendClien
         );
         if (!r.ok) {
           if (blocked("SceneSaveActivity", r.error)) {
-            if (!p.hasSave) { p.hasSave = true; p.resume = resume; } // a newer resume point merged meanwhile wins
+            if (!p.hasSave || p.resume === null) { p.hasSave = true; p.resume = resume; } // a newer resume point merged meanwhile wins
             p.duration += duration; // playing times add up
             armTimer();
             return;
@@ -434,8 +446,8 @@ export function createPlayActivitySender(stash: StashData, backend: BackendClien
         if (allowed !== undefined && !allowed()) return Promise.resolve();
         let p = pending.get(save.sceneId);
         if (!p) { p = { hasSave: false, resume: 0, duration: 0, plays: 0 }; pending.set(save.sceneId, p); }
+        if (save.resumeTimeSec !== null || !p.hasSave) p.resume = save.resumeTimeSec; // null never takes over an unsent resume point
         p.hasSave = true;
-        p.resume = save.resumeTimeSec;
         p.duration += save.playDurationSec ?? 0;
         if (save.addPlay) p.plays++;
         clearTimer();

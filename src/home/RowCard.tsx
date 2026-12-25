@@ -10,6 +10,7 @@ import type { HomeCardProps } from "../ui/props";
 import { Pressable, classes } from "../ui/Pressable";
 import { Picture } from "../ui/Picture";
 import { PreviewHover } from "../ui/PreviewHover";
+import { galleryDisplayTitle } from "./galleryTitle";
 import { IconButton } from "../ui/IconButton";
 import { Fold } from "../ui/Fold";
 import { Avatar } from "../ui/Performer";
@@ -158,7 +159,7 @@ export function rowViewOf(item: BrowseItem, sortKey: string | null | undefined):
       // The app's portrait gallery card (browse_card.dart:224-278): no performer names or circle, no sort value, no count badge;
       // the line under the title is "N images" (BrowseStrings.cardLead); the studio name is drawn on the cover.
       return {
-        ...empty, title: titleOf(c.title, c.files), cover: c.paths.cover ? c.paths.cover : null, shape: "portrait",
+        ...empty, title: galleryDisplayTitle(c), cover: c.paths.cover ? c.paths.cover : null, shape: "portrait",
         studio: c.studio ? c.studio.name : null, studioId: c.studio ? c.studio.id : null, count: null, performers: [], value: null,
         lead: countOf(c.image_count),
       };
@@ -223,10 +224,15 @@ export function RowCard(props: HomeCardProps & RowCardExtras): React.ReactElemen
   const extra = v.performers.length > 2 ? v.performers.length - 2 : 0;
   const cls = classes("ts-card", pin === "hover" && "is-hover", pin === "pressed" && "is-pressed");
 
+  // The Organized mark sits beside the specs at the bottom end of the picture (the app's mediaBadge in the bottom-end group).
+  const organized = props.organizedBadge && (item.card as { readonly organized?: boolean | null }).organized === true;
   const overlays = (
     <React.Fragment>
-      {v.specs !== null ? (
-        <span className="ts-thumb__specs">{v.specs.res !== null ? <b>{v.specs.res}</b> : null}{" " + v.specs.dur}</span>
+      {v.specs !== null || organized ? (
+        <span className="ts-thumb__specs">
+          {v.specs !== null ? <React.Fragment>{v.specs.res !== null ? <b>{v.specs.res}</b> : null}{" " + v.specs.dur}</React.Fragment> : null}
+          {organized ? <span className="ts-thumb__organized" role="img" aria-label={resolveText(text("browseOrganized"))}><Icon name="check" /></span> : null}
+        </span>
       ) : null}
       {v.progress !== null ? (
         <span className="ts-thumb__progress" aria-hidden="true" style={{ ["--ts-progress" as string]: String(v.progress) } as React.CSSProperties} />

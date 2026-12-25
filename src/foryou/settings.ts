@@ -34,11 +34,21 @@ import {
 } from "../engine/knobs";
 import type { HomeForYouContent } from "../engine/knobs";
 import type { ForYouKnobs } from "../engine/knobs";
-import { FeedSettings } from "../engine/settings";
+import { FeedFilterMode, FeedSettings } from "../engine/settings";
 import type { FeedAlgorithmState } from "../engine/state";
 import { ForYouOwnStyle, hasStyle, nextOwnId, valuesOf } from "../engine/styles";
 import type { ForYouSettings, ForYouSettingsView } from "./api";
 import { forYouKnobsOp, forYouRankingChanged } from "./edits";
+
+/** The settings a Home row sorted by For you ranks with (consumer "homeRow"): Home's saved settings, with the mode and the scene / gallery
+ *  mix forced to the row's one kind (the list holds nothing else, so the mix must not starve it). */
+export function homeRowSettings(feed: FeedSettings, kind: "scene" | "gallery"): FeedSettings {
+  return feed.copyWith({
+    filterMode: kind === "scene" ? FeedFilterMode.scenes : FeedFilterMode.galleries,
+    sceneMix: kind === "scene" ? 100 : 0,
+    galleryMix: kind === "scene" ? 0 : 100,
+  });
+}
 
 /** The view plus `loading`: true while the store has no state yet or its last read failed (YS-099, D150: the page waits
  *  and shows no defaults as if they were the user's). The interface's view has no such field (see the hand-back). */

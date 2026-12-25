@@ -476,7 +476,7 @@ export function ReelsMainList(props: ReelsMainListProps): React.ReactElement {
           p.length !== null && !(p.length.under == null && p.length.min == null && p.length.max == null))}
         {row("orientation", REELS_FILTER_ICONS.orientation, text("browseCritOrientation"), p.orientation !== null)}
         <SwitchRow form="row" componentId="C-RF22" icon={REELS_FILTER_ICONS.favorites} text={text("reelsQuickFavorites")}
-          sub={text("reelsFilterFavoritesSub")} on={p.favorites} onChange={(on) => onPicks({ ...p, favorites: on })} />
+          on={p.favorites} onChange={(on) => onPicks({ ...p, favorites: on })} />
         <SwitchRow form="row" componentId="C-RF22" icon={REELS_FILTER_ICONS.unwatched} text={text("reelsQuickUnwatched")}
           on={p.unwatched} onChange={(on) => onPicks({ ...p, unwatched: on })} />
         {row("recent", REELS_FILTER_ICONS.recent, text("reelsQuickRecentName"), p.recentDays !== null)}

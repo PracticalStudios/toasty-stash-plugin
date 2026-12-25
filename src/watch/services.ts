@@ -11,11 +11,15 @@ import type { AutoplayState } from "./autoplayPrefs";
 import { createTheaterState } from "./theaterPrefs";
 import type { TheaterState } from "./theaterPrefs";
 
-/** How long the page waits for the store's first read before it plays with the default sound (Reels waits for it without a limit). */
-const SOUND_READ_WAIT_MS = 1500;
+/** The page never waits for the store's first read: the video starts on the sound choice kept in this browser's local copy (the default
+ *  when there is none) and the stored choice, when it comes, is applied live (soundPrefs.ts whenSoundChoiceKnown). Nothing the backend
+ *  does may hold the stream request. */
+const SOUND_READ_WAIT_MS = 0;
 import type { PlayTracker, SoundState } from "../player/api";
 import { screenServices } from "../shell/screenServices";
+import { hideBlockedInUpNext } from "./upNextFeed";
 import type { ScreenServices } from "../shell/screenServices";
+import { wireSettingsConsumers } from "../settings/consumers";
 
 export interface WatchServices {
   readonly services: ScreenServices;
@@ -34,7 +38,7 @@ export interface WatchServices {
   readonly theater?: TheaterState;
   /** The gate, read NOW: the app's "Save play history" (constant) and Stash's trackActivity (only once a read succeeded). */
   gate(): PlayGate;
-  makeTracker(sceneId: string, durationSec: number | null): PlayTracker;
+  makeTracker(sceneId: string, durationSec: number | null, keepResumeSec?: number | null): PlayTracker;
 }
 
 let built: WatchServices | null = null;
@@ -74,6 +78,13 @@ export function watchServices(): WatchServices {
     const st = s.screenSettings.get();
     return { savePlayHistory: st.savePlayHistory, serverTrackActivity: st.stashSettingsKnown && st.trackActivity, markerQueue: false };
   };
+  if (s.settingsPrefs !== undefined) wireSettingsConsumers(s.settingsPrefs); // Settings > Playback: default speed, Partly watched videos, Captions on (the watch page's own chunk, not the start-up bundle)
+  // The saved state (Never show, hidden) arriving after Up next was listed without it: those scenes leave the list.
+  s.forYou.subscribeBlocked?.((keys) => {
+    const ids = new Set<string>();
+    for (const k of keys) if (k.startsWith("scene-")) ids.add(k.substring(6));
+    if (ids.size > 0) hideBlockedInUpNext(ids);
+  });
   built = {
     services: s, platform, sound, soundReady,
     refreshSoundChoice: () => {
@@ -82,10 +93,10 @@ export function watchServices(): WatchServices {
       try { sound.setVolume(c.volume); sound.setMuted(c.muted); } finally { applying.on = false; }
     },
     gate, autoplay: createAutoplayState(s.store, () => platform.clock.nowMs()), theater: createTheaterState(s.store, () => platform.clock.nowMs()),
-    makeTracker: (sceneId, durationSec) => {
+    makeTracker: (sceneId, durationSec, keepResumeSec) => {
       const st = s.screenSettings.get();
       return createPlayTracker({
-        sceneId, durationSec, gate: gate(), sender, platform,
+        sceneId, durationSec, keepResumeSec, gate: gate(), sender, platform,
         policy: { trackActivity: st.stashSettingsKnown && st.trackActivity, minimumPlayPercent: st.minimumPlayPercent,
           resumeClearPercent: st.resumeClearPercent },
       });

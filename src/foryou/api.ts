@@ -37,7 +37,7 @@ import type {
   Unsubscribe,
   UserStore,
 } from "../core/api";
-import type { SceneFilterType } from "../core/contract";
+import type { GalleryFilterType, SceneFilterType } from "../core/contract";
 import type {
   FeedPost,
   FeedSettings,
@@ -67,6 +67,14 @@ export interface ForYouScope {
   readonly sceneFilter: SceneFilterType | null;
   /** Only these scene ids (Favorites), or null. */
   readonly ids: ReadonlyArray<string> | null;
+  /** A Home row sorted by For you (consumer "homeRow"): the one kind the list holds. Set, the scope is always active, even with no filter. */
+  readonly kind?: "scene" | "gallery" | null;
+  /** That row's gallery criteria (GalleryFilterType), for a gallery row. */
+  readonly galleryFilter?: GalleryFilterType | null;
+  /** That row's text query. */
+  readonly q?: string | null;
+  /** That row's identity (position and content key): two rows with the same filter and text each keep their own run. */
+  readonly rowKey?: string | null;
 }
 export const FOR_YOU_SCOPE_NONE: ForYouScope = { sceneFilter: null, ids: null };
 /** Built (E-07 run.ts): scopeActive(s): boolean; scopeMatchesNothing(s): boolean (Favorites with no liked scene:
@@ -98,6 +106,13 @@ export interface ForYouService {
   /** Whether Home's last page was a plain pick (D195; the "not personalized yet" label). Synchronous. */
   homePlain(): boolean;
   subscribeHomePlain(listener: (plain: boolean) => void): Unsubscribe;
+  /** The saved state arrived AFTER pages were served without it (the backend was slow or missing and the browser had no local copy): the keys
+   *  of those served posts that the saved state hides or blocks (Never show), so each screen can drop them from the positions the reader has not
+   *  reached. Optional: a service without it never serves without the saved state. */
+  subscribeBlocked?(listener: (keys: ReadonlySet<string>) => void): Unsubscribe;
+  /** A screen painted cards the service did not serve (Home's own saved page): while the saved state is missing they count as served, so the
+   *  late state removes the blocked ones too (subscribeBlocked). Optional. */
+  noteShownCards?(cards: ReadonlyArray<{ readonly kind: string; readonly card: unknown }>): void;
   /** The session shared by every screen (FD-01 reads othersOf("feed") for the -0.35 penalty, YS-025). */
   readonly session: ForYouSession;
   /** The favorites as last read for the session (ForYouFavorites.none until the first read answers or when it failed):

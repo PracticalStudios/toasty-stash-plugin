@@ -14,6 +14,7 @@
 // App: lib/features/player/ui/player_layout.dart (wide: a column + 24 gap + the 360 side panel; the 72 % / 75 % shares are kept as FLOORS in the function).
 // THEATER (P5): index.tsx sets the attribute `data-theater` on this root (present = on); only the side form can draw it (P >= 1024).
 import * as React from "react";
+import { flipRun } from "../ui/flip";
 import { WatchDescriptionContext } from "./Description";
 import { computeWatchLayout, WATCH_FALLBACK, type WatchForm, type WatchLayoutBox } from "./layout";
 
@@ -154,6 +155,14 @@ export function WatchShell(props: WatchShellProps): React.ReactElement {
   }, []);
   const [contHost, setContHost] = React.useState<HTMLElement | null>(null);
   const theaterChosen = attrs !== undefined && attrs["data-theater"] !== undefined && attrs["data-theater"] !== "false";
+  // P1 (TRANSITIONS.md): the theater toggle morphs the stage (one 280 ms transform, the app's fullscreen morph curve) and fades the information and Up next in.
+  // Only the user's own toggle plays it: index.tsx remembers the stage's rect (flipBegin) just before it flips the choice; a size-driven change of form never
+  // does, so there is nothing remembered and nothing moves (D91.1). Runs before paint, in the same commit as the new layout.
+  React.useLayoutEffect(() => {
+    const root = rootRef.current;
+    if (root === null) return;
+    flipRun(root, root.querySelector<HTMLElement>(".ts-watch-stage"), Array.from(root.querySelectorAll(".ts-watch__info, .ts-watch-upnext, .ts-watch__cont")));
+  }, [theaterChosen]);
   // The video's shape does not enter the layout (owner 2026-11-16): every video gets the 16:9 box; the player fits the video inside it.
   const liveBox = React.useMemo(
     () => computeWatchLayout({ pageW: env.pageW, breakW: env.breakW, windowH: env.windowH, stripH: env.stripH, rem: env.rem, theater: theaterChosen }),

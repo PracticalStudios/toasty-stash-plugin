@@ -7,6 +7,7 @@
    in the turn-off path (markShellFailed in src/shell/mount.ts) and SafeBoundary sets it, and nothing removes it. If our script never
    loads while this stylesheet did, Stash stays themed (colors only) and fully working: accepted. `.toasty-active` (the marker "our
    navigation is on", set by mount.ts) now guards only what is not color (top bar, offsets, navigation: src/ui/nav/*.shell.css).
+   The ground paints from the stylesheet's first frame (a gate on the script made every default, switch-off user see Stash's ground first: reverted). Known: a switch-ON load whose stylesheet beats the script can show our ground for a frame (CSS cannot read the localStorage hint).
    Specificity is kept: `&:not(.toasty-theme-off)` and the doubled :not() in the light-look rule stand where `.toasty-active` stood.
    Lengths (.2rem rings) are Stash's own for its 14 px root: tools/remPlugin.cjs does NOT scale this file by 16/14.
    Our own roots (.ts-root: side panel, strip, screens) are
@@ -19,12 +20,12 @@ body:not(.toasty-theme-off){--W:var(--ts-wall);--S:var(--ts-surface);--R:var(--t
 :where(body:not(.toasty-theme-off)){
 &:not(.toasty-theme-off){color:var(--T);background-color:var(--W)}
 & a:where(:not(.ts-root *)),& a:where(:not(.ts-root *)):hover{color:var(--L)}
-& caption:where(:not(.ts-root *)),& .form-control::placeholder,& .form-check-input[disabled]~.form-check-label,& .form-check-input:disabled~.form-check-label{color:var(--M)}
+& caption:where(:not(.ts-root *)),& .form-control::placeholder,& .form-check-input:is([disabled],:disabled)~.form-check-label{color:var(--M)}
 & hr:where(:not(.ts-root *)),& .dropdown-divider{border-top-color:var(--V)}
 & mark:where(:not(.ts-root *)){background-color:var(--Z)}
 & code:where(:not(.ts-root *)){color:var(--L)}
 & kbd:where(:not(.ts-root *)){color:var(--T);background-color:var(--Y)}
-& pre:where(:not(.ts-root *)),& .table,& a.minimal,& button.minimal{color:var(--T)}
+& pre:where(:not(.ts-root *)),& .table,& :is(a,button).minimal{color:var(--T)}
 & .edit-filter-dialog .filter-tags,& .scraper-menu .dropdown-menu .dropdown-divider,& .sidebar-section:first-child .collapse-header{border-top-color:var(--O)}
 & .table th,& .table td,& .table tbody+tbody{border-top-color:var(--ts-border)}
 & .nav-tabs{border-bottom-color:var(--O)}
@@ -32,70 +33,71 @@ body:not(.toasty-theme-off){--W:var(--ts-wall);--S:var(--ts-surface);--R:var(--t
 & .table-bordered,& .table-bordered th,& .table-bordered td,& .table td{border-color:var(--ts-border)}
 & .table-bordered th,& .table-bordered td{border-left-color:transparent;border-right-color:transparent}
 & .table-striped tbody tr:nth-of-type(odd){background-color:var(--H)}
-& .form-control{color:var(--T);background-color:var(--X);border-color:var(--J)}
+& .form-control{color:var(--T);background-color:var(--X);border-color:var(--M)}
 & .form-control:focus{color:var(--T);background-color:var(--X);border-color:var(--A);box-shadow:0 0 0 2px var(--Fr)}
-& .form-control:disabled,& .form-control[readonly]{background-color:var(--F)}
+& .form-control:is(:disabled,[readonly]){background-color:var(--F)}
 & .btn,& .btn:hover{color:var(--T)}
-& .btn:focus,& .btn.focus,& .btn-primary:not(:disabled):not(.disabled):active:focus,& .btn-primary:not(:disabled):not(.disabled).active:focus,& .show>.btn-primary.dropdown-toggle:focus,& .btn-secondary:not(:disabled):not(.disabled):active:focus,& .btn-secondary:not(:disabled):not(.disabled).active:focus,& .show>.btn-secondary.dropdown-toggle:focus,& .btn-success:not(:disabled):not(.disabled):active:focus,& .btn-success:not(:disabled):not(.disabled).active:focus,& .show>.btn-success.dropdown-toggle:focus,& .btn-danger:not(:disabled):not(.disabled):active:focus,& .btn-danger:not(:disabled):not(.disabled).active:focus,& .show>.btn-danger.dropdown-toggle:focus,& .custom-control-input:focus~.custom-control-label:before{box-shadow:0 0 0 2px var(--Fr)}
-& .btn-primary{color:var(--ts-on-primary-fill);background-color:var(--ts-primary-fill);border-color:var(--ts-primary-fill)}
-& .btn-primary:hover,& .btn-primary:not(:disabled):not(.disabled):active,& .btn-primary:not(:disabled):not(.disabled).active,& .show>.btn-primary.dropdown-toggle{color:var(--ts-on-primary-fill);background-color:var(--ts-primary-fill);background-image:linear-gradient(var(--ts-inverse-hover-layer),var(--ts-inverse-hover-layer));border-color:var(--ts-primary-fill)}
-& .btn-primary:focus,& .btn-primary.focus{color:var(--ts-on-primary-fill);background-color:var(--ts-primary-fill);border-color:var(--ts-primary-fill);box-shadow:0 0 0 2px var(--Fr)}
-& .btn-primary.disabled,& .btn-primary:disabled{color:var(--ts-on-primary-fill);background-color:var(--ts-primary-fill);border-color:var(--ts-primary-fill)}
+& .btn:is(:focus,.focus),& :is(.btn-primary,.btn-secondary,.btn-success,.btn-danger):not(:disabled):not(.disabled):is(:active,.active):focus,& .show>:is(.btn-primary,.btn-secondary,.btn-success,.btn-danger).dropdown-toggle:focus,& .custom-control-input:focus~.custom-control-label:before{box-shadow:0 0 0 2px var(--Fr)}
+& .btn-primary{color:var(--E);background-color:var(--A);border-color:var(--A)}
+& .btn-primary:hover,& .btn-primary:not(:disabled):not(.disabled):is(:active,.active),& .show>.btn-primary.dropdown-toggle{color:var(--E);background-color:var(--A);background-image:linear-gradient(var(--H),var(--H));border-color:var(--A)}
+& .btn-primary:is(:focus,.focus){color:var(--E);background-color:var(--A);background-image:linear-gradient(var(--H),var(--H));border-color:var(--A);box-shadow:0 0 0 2px var(--Fr)}
+& .btn-primary:is(.disabled,:disabled){color:var(--E);background-color:var(--A);border-color:var(--A)}
 & .btn-secondary{color:var(--T);background-color:var(--X);border-color:var(--O)}
-& .btn-secondary:hover,& .btn-secondary:not(:disabled):not(.disabled):active,& .btn-secondary:not(:disabled):not(.disabled).active,& .show>.btn-secondary.dropdown-toggle{color:var(--T);background-color:var(--Y);border-color:var(--O)}
-& .btn-secondary:focus,& .btn-secondary.focus{color:var(--T);background-color:var(--Y);border-color:var(--O);box-shadow:0 0 0 2px var(--Fr)}
-& .btn-secondary.disabled,& .btn-secondary:disabled{color:var(--T);background-color:var(--X);border-color:var(--O)}
-& .btn-success,& .btn-success:hover,& .btn-success:not(:disabled):not(.disabled):active,& .btn-success:not(:disabled):not(.disabled).active,& .show>.btn-success.dropdown-toggle{color:var(--G);background-color:var(--U);border-color:var(--U)}
-& .btn-success:focus,& .btn-success.focus{color:var(--G);background-color:var(--U);border-color:var(--U);box-shadow:0 0 0 2px var(--Fr)}
-& .btn-success.disabled,& .btn-success:disabled{color:var(--G);background-color:var(--U);border-color:var(--U)}
+& .btn-secondary:hover,& .btn-secondary:not(:disabled):not(.disabled):is(:active,.active),& .show>.btn-secondary.dropdown-toggle{color:var(--T);background-color:var(--Y);border-color:var(--O)}
+& .btn-secondary:is(:focus,.focus){color:var(--T);background-color:var(--Y);border-color:var(--O);box-shadow:0 0 0 2px var(--Fr)}
+& .btn-secondary:is(.disabled,:disabled){color:var(--T);background-color:var(--X);border-color:var(--O)}
+& .btn-success,& .btn-success:hover,& .btn-success:not(:disabled):not(.disabled):is(:active,.active),& .show>.btn-success.dropdown-toggle{color:var(--G);background-color:var(--U);border-color:var(--U)}
+& .btn-success:is(:focus,.focus){color:var(--G);background-color:var(--U);border-color:var(--U);box-shadow:0 0 0 2px var(--Fr)}
+& .btn-success:is(.disabled,:disabled){color:var(--G);background-color:var(--U);border-color:var(--U)}
 & .btn-danger{color:var(--D);background-color:var(--X);border-color:var(--D)}
-& .btn-danger:focus,& .btn-danger.focus{color:var(--D);background-color:var(--X);border-color:var(--D);box-shadow:0 0 0 2px var(--Fr)}
-& .btn-danger:hover,& .btn-danger:not(:disabled):not(.disabled):active,& .btn-danger:not(:disabled):not(.disabled).active,& .show>.btn-danger.dropdown-toggle{color:var(--G);background-color:var(--D);border-color:var(--D)}
-& .btn-danger.disabled,& .btn-danger:disabled{color:var(--D);background-color:var(--X);border-color:var(--D)}
+& .btn-danger:is(:focus,.focus){color:var(--D);background-color:var(--X);border-color:var(--D);box-shadow:0 0 0 2px var(--Fr)}
+& .btn-danger:hover,& .btn-danger:not(:disabled):not(.disabled):is(:active,.active),& .show>.btn-danger.dropdown-toggle{color:var(--G);background-color:var(--D);border-color:var(--D)}
+& .btn-danger:is(.disabled,:disabled){color:var(--D);background-color:var(--X);border-color:var(--D)}
 & .btn-link,& .btn-link:hover{color:var(--L)}
-& .btn-link:disabled,& .btn-link.disabled,& .custom-control-input[disabled]~.custom-control-label,& .custom-control-input:disabled~.custom-control-label,& .nav-tabs .nav-link.disabled{color:var(--M)}
+& .btn-link:is(:disabled,.disabled),& .custom-control-input:is([disabled],:disabled)~.custom-control-label,& .nav-tabs .nav-link.disabled{color:var(--M)}
 & .dropdown-menu{color:var(--T);background-color:var(--R);border-color:var(--V)}
 & .dropdown-item{color:var(--T)}
-& .dropdown-item:hover,& .dropdown-item:focus{color:var(--T);background-color:var(--F)}
-& .dropdown-item.active,& .dropdown-item:active{color:var(--ts-on-neutral-fill);background-color:var(--ts-neutral-fill)}
-& .dropdown-item.disabled,& .dropdown-item:disabled{color:var(--N)}
+& .dropdown-item:is(:hover,:focus){color:var(--T);background-color:var(--F)}
+& .dropdown-item:is(.active,:active){color:var(--E);background-color:var(--A)}
+& .dropdown-item:is(.disabled,:disabled){color:var(--N)}
 & .dropdown-header{color:var(--M)}
 & .custom-control-input:checked~.custom-control-label:before{color:var(--E);border-color:var(--A);background-color:var(--A)}
 & .custom-control-input:focus:not(:checked)~.custom-control-label:before{border-color:var(--A)}
 & .custom-control-input:not(:disabled):active~.custom-control-label:before{color:var(--G);background-color:var(--P);border-color:var(--P)}
-& .custom-control-input[disabled]~.custom-control-label:before,& .custom-control-input:disabled~.custom-control-label:before{background-color:var(--F)}
+& .custom-control-input:is([disabled],:disabled)~.custom-control-label:before{background-color:var(--F)}
 & .custom-control-label:before{background-color:var(--X);border-color:var(--J)}
 & .custom-switch .custom-control-label:before{background-color:var(--J)}
 & .custom-checkbox .custom-control-input:indeterminate~.custom-control-label:before{border-color:var(--A);background-color:var(--A)}
-& .custom-checkbox .custom-control-input:disabled:checked~.custom-control-label:before,& .custom-checkbox .custom-control-input:disabled:indeterminate~.custom-control-label:before,& .custom-radio .custom-control-input:disabled:checked~.custom-control-label:before,& .custom-switch .custom-control-input:disabled:checked~.custom-control-label:before{background-color:var(--Q)}
+& :is(.custom-checkbox .custom-control-input:disabled:is(:checked,:indeterminate),:is(.custom-radio,.custom-switch) .custom-control-input:disabled:checked)~.custom-control-label:before{background-color:var(--Q)}
 & .custom-switch .custom-control-label:after{background-color:var(--T)}
 & .custom-switch .custom-control-input:checked~.custom-control-label:after,& #scrubber-current-position{background-color:var(--X)}
-& .custom-select{color:var(--T);border-color:var(--J)}
+& .custom-select{color:var(--T);border-color:var(--M)}
 & .custom-select:focus{border-color:var(--A);box-shadow:0 0 0 2px var(--Fr)}
 & .custom-select:disabled{color:var(--M);background-color:var(--F)}
 & .nav-link.disabled{color:var(--M)}
-& .nav-tabs .nav-link:hover,& .nav-tabs .nav-link:focus{border-color:var(--V) var(--V) var(--O)}
+& .nav-tabs .nav-link:is(:hover,:focus){border-color:var(--V) var(--V) var(--O)}
 & .nav-tabs .nav-link.active,& .nav-tabs .nav-item.show .nav-link{color:var(--T);background-color:var(--W);border-color:var(--O) var(--O) var(--W)}
 & .nav-pills .nav-link.active,& .nav-pills .show>.nav-link{color:var(--T);background-color:var(--Y)}
-& .navbar-dark .navbar-brand,& .navbar-dark .navbar-brand:hover,& .navbar-dark .navbar-brand:focus,& .navbar-dark .navbar-nav .nav-link,& .navbar-dark .navbar-nav .nav-link:hover,& .navbar-dark .navbar-nav .nav-link:focus{color:var(--T)}
+& .navbar-dark .navbar-brand,& .navbar-dark .navbar-brand:is(:hover,:focus),& .navbar-dark .navbar-nav .nav-link,& .navbar-dark .navbar-nav .nav-link:is(:hover,:focus){color:var(--T)}
 & .navbar-dark .navbar-nav .nav-link.disabled{color:var(--N)}
-& .navbar-dark .navbar-nav .show>.nav-link,& .navbar-dark .navbar-nav .active>.nav-link,& .navbar-dark .navbar-nav .nav-link.show,& .navbar-dark .navbar-nav .nav-link.active{color:var(--T)}
+& .navbar-dark .navbar-nav :is(.show,.active)>.nav-link,& .navbar-dark .navbar-nav .nav-link:is(.show,.active){color:var(--T)}
 & .navbar-dark .navbar-toggler{color:var(--T);border-color:var(--V)}
 & .card{background-color:var(--S);border-color:var(--V)}
+& .video-section.thumbnail-section,& :is(.image-card,.gallery-card) .thumbnail-section{background-color:var(--ts-media-backdrop,#111)}
 & .card-header{background-color:var(--H);border-bottom-color:var(--V)}
 & .card-footer{background-color:var(--H);border-top-color:var(--V)}
 & .page-link{color:var(--L);background-color:var(--S);border-color:var(--O)}
 & .page-link:hover{color:var(--L);background-color:var(--F);border-color:var(--O)}
 & .page-link:focus{box-shadow:0 0 0 2px var(--Fr)}
-& .page-item.active .page-link{color:var(--ts-on-neutral-fill);background-color:var(--ts-neutral-fill);border-color:var(--ts-neutral-fill)}
+& .page-item.active .page-link{color:var(--E);background-color:var(--A);border-color:var(--A)}
 & .page-item.disabled .page-link{color:var(--M);background-color:var(--S);border-color:var(--O)}
 & .badge-secondary{color:var(--T);background-color:var(--X)}
 & .badge-danger{color:var(--G);background-color:var(--D)}
 & .progress{background-color:var(--F)}
 & .progress-bar{color:var(--E);background-color:var(--A)}
 & .list-group-item{background-color:var(--S);border-color:var(--V)}
-& .list-group-item.disabled,& .list-group-item:disabled{color:var(--M);background-color:var(--S)}
-& .list-group-item.active{color:var(--ts-on-neutral-fill);background-color:var(--ts-neutral-fill);border-color:var(--ts-neutral-fill)}
+& .list-group-item:is(.disabled,:disabled){color:var(--M);background-color:var(--S)}
+& .list-group-item.active{color:var(--E);background-color:var(--A);border-color:var(--A)}
 & .close,& .close:hover,& .nav-tabs .nav-link{color:var(--T)}
 & .toast{background-color:var(--R);border-color:var(--V);box-shadow:0 .25rem .75rem var(--B)}
 & .toast-header{color:var(--M);background-color:var(--R);border-bottom-color:var(--V)}
@@ -113,8 +115,9 @@ body:not(.toasty-theme-off){--W:var(--ts-wall);--S:var(--ts-surface);--R:var(--t
 & .text-danger{color:var(--D)!important}
 & .text-dark,& .text-muted{color:var(--M)!important}
 & .btn.active:not(.disabled),& .btn.active.minimal:not(.disabled){background-color:var(--Q);color:var(--T)}
-& a.minimal:hover:not(:disabled),& button.minimal:hover:not(:disabled){background-color:var(--H);color:var(--T)}
-& a.minimal:active:not(:disabled),& button.minimal:active:not(:disabled){background-color:var(--Q);color:var(--T)}
+& :is(.filtered-list-toolbar,.pagination) .btn-secondary.active:not(:disabled):not(.disabled):not(.minimal){color:var(--W);background-color:var(--L);border-color:var(--L)}
+& :is(a,button).minimal:hover:not(:disabled){background-color:var(--H);color:var(--T)}
+& :is(a,button).minimal:active:not(:disabled){background-color:var(--Q);color:var(--T)}
 & .nav-link,& .table,& .popover-body,& .popover-body .btn,& .modal,& .modal .close{color:var(--T)}
 & .nav-tabs .nav-link.active{color:var(--L)}
 & .nav-tabs .nav-link.active:hover{border-bottom-color:var(--A)}
@@ -126,7 +129,7 @@ body:not(.toasty-theme-off){--W:var(--ts-wall);--S:var(--ts-surface);--R:var(--t
 & input:where(:not(.ts-root *))[type=range]:focus::-webkit-slider-runnable-track{background-color:var(--A)}
 & input:where(:not(.ts-root *))[type=range]::-moz-range-track{background-color:var(--A)}
 & input:where(:not(.ts-root *))[type=range]::-moz-range-thumb{background-color:var(--X)}
-& *:where(:not(.ts-root *))::selection,& textarea:where(:not(.ts-root *))::selection,& input:where(:not(.ts-root *))::selection{background-color:var(--C);color:var(--W)}
+& *:where(:not(.ts-root *))::selection,& :is(textarea,input):where(:not(.ts-root *))::selection{background-color:var(--C);color:var(--T)}
 & ::-webkit-scrollbar-track{background-color:var(--F)}
 & ::-webkit-scrollbar-thumb{background-color:var(--F)}
 & ::-webkit-scrollbar-thumb:window-inactive{background-color:var(--F)}
@@ -138,98 +141,105 @@ body:not(.toasty-theme-off){--W:var(--ts-wall);--S:var(--ts-surface);--R:var(--t
 & .pagination .btn{border-left-color:var(--W);border-right-color:var(--W)}
 & .display-mode-menu .dropdown-item,& .saved-filter-list .dropdown-item-container .dropdown-item,& .table-list a,& #queue-viewer a{color:var(--T)}
 & .display-mode-menu .dropdown-item:hover{background-color:var(--H)}
-& .display-mode-menu .zoom-slider::-webkit-slider-thumb{background-color:var(--A)}
-& .display-mode-menu .zoom-slider::-webkit-slider-runnable-track{background-color:var(--J)}
-& .display-mode-menu .zoom-slider:focus::-webkit-slider-runnable-track{background-color:var(--Y)}
-& .display-mode-menu .zoom-slider::-moz-range-thumb{background-color:var(--A)}
-& .display-mode-menu .zoom-slider::-moz-range-track{background-color:var(--J)}
-& .display-mode-menu .zoom-slider:focus::-moz-range-track{background-color:var(--Y)}
+& input[type=range].zoom-slider::-webkit-slider-thumb{background-color:var(--L)}
+& input[type=range].zoom-slider::-webkit-slider-runnable-track{background-color:var(--J)}
+& input[type=range].zoom-slider:focus::-webkit-slider-runnable-track{background-color:var(--J)}
+& input[type=range].zoom-slider::-moz-range-thumb{background-color:var(--L)}
+& input[type=range].zoom-slider::-moz-range-track{background-color:var(--J)}
+& input[type=range].zoom-slider:focus::-moz-range-track{background-color:var(--J)}
+& input[type=range].zoom-slider::-moz-range-progress{background-color:var(--L)}
 & .query-text-field-clear{background-color:var(--X);color:var(--M)}
-& .query-text-field-clear:hover,& .query-text-field-clear:focus,& .query-text-field-clear:active,& .query-text-field-clear:not(:disabled):not(.disabled):active,& .query-text-field-clear:not(:disabled):not(.disabled):active:focus,& .modifier-options .modifier-option{background-color:var(--X)}
-& .saved-filter-list .dropdown-item-container .dropdown-item:focus,& .saved-filter-list .dropdown-item-container .dropdown-item:hover{background-color:var(--H)}
+& .query-text-field-clear:is(:hover,:focus,:active),& .query-text-field-clear:not(:disabled):not(.disabled):active,& .query-text-field-clear:not(:disabled):not(.disabled):active:focus,& .modifier-options .modifier-option{background-color:var(--X)}
+& .saved-filter-list .dropdown-item-container .dropdown-item:is(:focus,:hover){background-color:var(--H)}
 & .saved-filter-list .dropdown-item-container .delete-button{color:var(--D)}
-& .edit-filter-dialog .criterion-list .card,& .duration-label-input:hover,& .age-label-input:hover,& .selected-items-info{border-color:var(--O)}
+& .edit-filter-dialog .criterion-list .card,& :is(.duration-label-input,.age-label-input):hover,& .selected-items-info{border-color:var(--O)}
 & .edit-filter-dialog .criterion-list .card .filter-item-header{background-color:var(--H);border-bottom-color:var(--V)}
 & .edit-filter-dialog .criterion-list .card .filter-item-header:focus{border-color:var(--A);box-shadow:inset 0 0 0 .1rem var(--A)}
 & .edit-filter-dialog .criterion-list .pin-criterion-button,& .duration-label-input,& .age-label-input{color:var(--T)}
 & .scene-interactive-speed-overlay{color:var(--ts-media-ink);text-shadow:var(--ts-media-shadow),var(--ts-media-shadow)}
 & .scene-specs-overlay{color:var(--ts-media-ink);background-color:transparent;text-shadow:var(--ts-media-shadow),var(--ts-media-shadow)}
-& .modifier-options .modifier-option.selected{color:var(--ts-on-neutral-fill);background-color:var(--ts-neutral-fill)}
+& .modifier-options .modifier-option.selected{color:var(--E);background-color:var(--A)}
+& .modifier-options .modifier-option:not(.selected){color:var(--T)}
 & .table-list table thead,& .filtered-list-toolbar,& .sidebar .sidebar-footer,& #scene-edit-details .edit-buttons-container,& #queue-viewer .queue-controls{background-color:var(--W)}
 & .table-list .comma-list.overflowable:hover{background-color:var(--F);border-color:var(--O);box-shadow:0 2px 4px var(--B)}
 & .table-list tbody tr:hover{background-color:var(--F)}
 & .pagination-footer .pagination.btn-group,& #more-criteria-popover{box-shadow:0 8px 10px 2px var(--B)}
 & .pagination-footer .pagination .btn:disabled{color:var(--N)}
-& .duration-label-input:focus,& .age-label-input:focus{border-color:var(--A)}
+& :is(.duration-label-input,.age-label-input):focus{border-color:var(--A)}
 & .related-group-popover-button .related-group-count .fa-icon,& .scene-subheader .date,& .group-table .group-scene-number-header{color:var(--M)}
 & .performer-table .age-data span{border-bottom-color:var(--M)}
 & input[type=range].contrast-slider::-webkit-slider-runnable-track{background-color:var(--J)}
 & input[type=range].contrast-slider::-moz-range-track{background-color:var(--J)}
 & .organized-button.organized{color:var(--L)}
 & .organized-button.not-organized{color:var(--N)}
-& .play-history .add-date-button,& .o-history .add-date-button{color:var(--U)}
-& .play-history .remove-date-button,& .o-history .remove-date-button{color:var(--D)}
+& :is(.play-history,.o-history) .add-date-button{color:var(--U)}
+& :is(.play-history,.o-history) .remove-date-button{color:var(--D)}
 & .scrubber-button{color:var(--L)}
 @media (min-width: 1200px){& .scene-divider button{color:var(--L)}}
-& .setting-section .setting:not(:last-child),& .setting-section .setting-group:not(:last-child),& .detail-body nav{border-bottom-color:var(--V)}
+& .setting-section :is(.setting,.setting-group):not(:last-child),& .detail-body nav{border-bottom-color:var(--V)}
 & .setting-section .setting-group .setting-group-collapse-button,& .empty-queue-message{color:var(--M)}
 @media (min-width: 576px) and (min-height: 600px){& #tasks-panel .tasks-panel-queue{background-color:var(--W)}}
-& .logs .info,& button.collapse-button.btn-primary:not(:disabled):not(.disabled):hover,& button.collapse-button.btn-primary:not(:disabled):not(.disabled):focus,& button.collapse-button.btn-primary:not(:disabled):not(.disabled):active,& .grid-card a .card-section-title,& .package-manager .package-source .source-collapse .btn{color:var(--T)}
+& .logs .info,& button.collapse-button.btn-primary:not(:disabled):not(.disabled):is(:hover,:focus,:active),& .grid-card a .card-section-title,& .package-manager .package-source .source-collapse .btn{color:var(--T)}
 & .logs .debug{color:var(--U)}
 & .logs .warning{color:var(--K)}
 & .logs .error{color:var(--D)}
 & .scraper-table tr{border-top-color:var(--V)}
 & .scraper-table tr:nth-child(2n){background-color:var(--F)}
-& .scraper-table th,& .scraper-table td{border-color:var(--V)}
+& .scraper-table :is(th,td){border-color:var(--V)}
 & .job-table.card,& .package-manager table thead{background-color:var(--S)}
 & .advanced-switch .form-label{color:var(--M)}
-& #performer-page .performer-head .name-icons .not-favorite,& #studio-page .studio-head .name-icons .not-favorite,& button.btn.favorite-button.not-favorite,& #tag-page .tag-head .name-icons .not-favorite{color:var(--J)}
-& .folder-list-item .btn,& .count-button button.count-icon:hover,& .count-button.increment-only button.count-value:hover,& .count-button button.btn-secondary.count-icon:focus,& .count-button button.btn-secondary.count-value:focus{color:var(--T)}
+& :is(#performer-page .performer-head,#studio-page .studio-head,#tag-page .tag-head) .name-icons .not-favorite,& button.btn.favorite-button.not-favorite{color:var(--M)}
+& .folder-list-item .btn,& .count-button button.count-icon:hover,& .count-button.increment-only button.count-value:hover,& .count-button button.btn-secondary:is(.count-icon,.count-value):focus{color:var(--T)}
 & .grid-card .progress-bar{background-color:var(--O)}
 & .grid-card .progress-indicator{background-color:var(--A)}
-& .grid-card a,& div.react-select__control .react-select__single-value,& div.react-select__control .react-select__input-container{color:var(--T)}
-& .clearable-text-field,& .clearable-text-field:active,& .clearable-text-field:focus{background-color:var(--X);border-color:var(--J);color:var(--T)}
-& .clearable-text-field:not(:focus){box-shadow:inset 0 0 0 1px var(--J)}
+& .grid-card a,& div.react-select__control :is(.react-select__single-value,.react-select__input-container){color:var(--T)}
+& .clearable-text-field,& .clearable-text-field:is(:active,:focus){background-color:var(--X);border-color:var(--J);color:var(--T)}
+& .clearable-text-field:not(:focus){border-color:var(--M);box-shadow:inset 0 0 0 1px var(--M)}
 & .clearable-text-field-clear{background-color:var(--X);color:var(--M)}
-& .clearable-text-field-clear:hover,& .clearable-text-field-clear:focus,& .clearable-text-field-clear:active,& .clearable-text-field-clear:not(:disabled):not(.disabled):active,& .clearable-text-field-clear:not(:disabled):not(.disabled):active:focus{background-color:var(--X)}
-& .stash-id-pill span{color:var(--ts-on-neutral-fill);background-color:var(--ts-neutral-fill)}
+& .clearable-text-field-clear:is(:hover,:focus,:active),& .clearable-text-field-clear:not(:disabled):not(.disabled):active,& .clearable-text-field-clear:not(:disabled):not(.disabled):active:focus{background-color:var(--X)}
+& .stash-id-pill span{color:var(--E);background-color:var(--A)}
 & .stash-id-pill a{background-color:var(--X)}
 & .count-button:hover{background-color:var(--H);color:var(--T)}
 & .scraper-menu .dropdown-menu .scraper-filter-container{background-color:var(--R);border-bottom-color:var(--O)}
 & .scraper-menu .dropdown-menu .scraper-filter-container .clearable-text-field,& .text-input+.input-group-append .btn.minimal{background-color:var(--F)}
 & .sidebar-pane .sidebar{background-color:var(--W);border-right-color:var(--O)}
-& .sidebar-toggle-button-container .sidebar-toggle-button{border-bottom-color:var(--O);border-right-color:var(--O);border-top-color:var(--O)}
+& .sidebar-toggle-button-container .sidebar-toggle-button{color:var(--M);border-bottom-color:var(--O);border-right-color:var(--O);border-top-color:var(--O)}
+& .sidebar-toggle-button-container .sidebar-toggle-button:hover{color:var(--T)}
+& :is(.sidebar-list-filter ul,ul.selectable-list,.selectable-filter ul) .unselected-object .unselected-object-label{color:color-mix(in srgb,var(--T) 80%,transparent)}
+& :is(.sidebar-list-filter ul,ul.selectable-list,.selectable-filter ul) .modifier-object :is(.selected-object-label,.unselected-object-label){color:var(--M)}
 & .sidebar-section{border-bottom-color:var(--O)}
-& .double-range-slider::-webkit-slider-thumb{background-color:var(--A);border-color:var(--A);box-shadow:0 2px 4px var(--B)}
-& .double-range-slider::-moz-range-thumb{background-color:var(--A);border-color:var(--A);box-shadow:0 2px 4px var(--B)}
+& input[type=range].double-range-slider::-webkit-slider-thumb{background-color:var(--L);border-color:var(--L);box-shadow:0 2px 4px var(--B)}
+& input[type=range].double-range-slider::-moz-range-thumb{background-color:var(--L);border-color:var(--L);box-shadow:0 2px 4px var(--B)}
+& input[type=range].double-range-slider-min::-moz-range-track{background-color:var(--L)}
 & .studio-logo .studio-name{color:var(--T)}
-& .rating-stars .setting,& .rating-stars .set{color:var(--1)}
+& .rating-stars :is(.setting,.set){color:var(--1)}
 & .package-manager-no-results{color:var(--M)}
 & .tag-card button.btn.favorite-button.not-favorite{color:var(--J)}
-& .tag-item .icon-wrapper,& .tag-item .tag-icon{color:var(--W)}
+& .tag-item :is(.icon-wrapper,.tag-icon){color:var(--W)}
 & .tagger-container .scene-card-preview,& .scene-link,&:not(.toasty-theme-off){color:var(--T)}
 & .search-item,& .search-result:hover{background-color:var(--Y)}
 & .search-result{background-color:var(--H)}
-& .detail-expand-collapse .btn-primary:focus,& .detail-expand-collapse .btn-primary.focus,& .detail-expand-collapse .btn-primary:not(:disabled):not(.disabled):active,& .detail-expand-collapse .btn-primary:not(:disabled):not(.disabled).active,& .detail-expand-collapse .show>.btn-primary.dropdown-toggle,& .detail-expand-collapse .btn-primary:hover{background-color:var(--H);background-color:var(--H);border-color:var(--V);color:var(--T)}
+& .detail-expand-collapse .btn-primary:is(:focus,.focus,:hover),& .detail-expand-collapse .btn-primary:not(:disabled):not(.disabled):is(:active,.active),& .detail-expand-collapse .show>.btn-primary.dropdown-toggle{background-color:var(--H);background-color:var(--H);border-color:var(--V);color:var(--T)}
 & .detail-header{background-color:var(--W)}
 & .detail-header .alias-head,& .detail-item-title{color:var(--M)}
-& .btn.link,& .btn.link:hover:not(:disabled),& .btn.link:active:not(:disabled){color:var(--L)}
+& .btn.link,& .btn.link:is(:hover,:active):not(:disabled){color:var(--L)}
 & .input-control,& .text-input{box-shadow:0 0 rgba(19,124,189,0),0 0 rgba(19,124,189,0),0 0 rgba(19,124,189,0),inset 0 0 0 1px var(--J),inset 0 1px 1px var(--J);color:var(--T)}
-& .input-control:focus,& .text-input:focus{box-shadow:0 0 0 2px var(--Fr);color:var(--T)}
-& .input-control,& .input-control:focus,& .input-control:disabled{background-color:var(--X)}
-& .text-input,& .text-input:focus,& .text-input[readonly],& .text-input:disabled{background-color:var(--F)}
+& :is(.input-control,.text-input):focus{box-shadow:0 0 0 2px var(--Fr);color:var(--T)}
+& .input-control,& .input-control:is(:focus,:disabled){background-color:var(--X)}
+& .text-input,& .text-input:is(:focus,[readonly],:disabled){background-color:var(--F)}
 & .border-row{background-color:var(--V)}
 & .preview-button .fa-icon,& .toast-container .toast-header .close{color:var(--T)}
 & div.react-select__control{background-color:var(--X);border-color:var(--J);color:var(--T)}
-& div.react-select__control .react-select__multi-value{background-color:var(--M);color:var(--T)}
+& div.react-select__control .react-select__multi-value{background-color:var(--ts-fill-strong);color:var(--T)}
 & div.react-select__menu,& div.dropdown-menu{background-color:var(--R);color:var(--T)}
-& div.react-select__menu .react-select__option,& div.react-select__menu .dropdown-item,& div.dropdown-menu .react-select__option,& div.dropdown-menu .dropdown-item{color:var(--T)}
-& div.react-select__menu .react-select__option--is-focused,& div.react-select__menu .dropdown-item:focus,& div.react-select__menu .dropdown-item:hover,& div.dropdown-menu .react-select__option--is-focused,& div.dropdown-menu .dropdown-item:focus,& div.dropdown-menu .dropdown-item:hover{background-color:var(--H)}
+& div:is(.react-select__menu,.dropdown-menu) :is(.react-select__option,.dropdown-item){color:var(--T)}
+& div:is(.react-select__menu,.dropdown-menu) .react-select__option--is-focused,& div:is(.react-select__menu,.dropdown-menu) .dropdown-item:is(:focus,:hover){background-color:var(--H)}
+& div:is(.react-select__menu,.dropdown-menu) .dropdown-item:is(.active,:active){color:var(--E);background-color:var(--A)}
 & .tag-item{background-color:var(--M);color:var(--W)}
 & .tag-item .btn{color:var(--W)}
 & .rating-banner,& .toast-container .toast-header{color:var(--T)}
 & .card{background-color:var(--S);box-shadow:0 0 0 1px var(--O),0 0 rgba(16,22,26,0),0 0 rgba(16,22,26,0)}
-& #performer-page .performer-head .name-icons .favorite,& #studio-page .studio-head .name-icons .favorite,& #tag-page .tag-head .name-icons .favorite,& .favourite-data .favorite{color:var(--I)}
+& :is(#performer-page .performer-head,#studio-page .studio-head,#tag-page .tag-head) .name-icons .favorite,& .favourite-data .favorite{color:var(--I)}
 & .favorite-button.not-favorite svg{overflow:visible}
 & .favorite-button.not-favorite svg path{fill:none;stroke:currentColor;stroke-width:44}
 & .thumbnail-section button.btn.favorite-button.not-favorite{color:var(--ts-media-ink);background-color:transparent;filter:drop-shadow(var(--ts-media-shadow)) drop-shadow(var(--ts-media-shadow))}
@@ -238,75 +248,90 @@ body:not(.toasty-theme-off){--W:var(--ts-wall);--S:var(--ts-surface);--R:var(--t
 & .Lightbox,& .Lightbox-footer a{color:var(--ts-media-ink)}
 & .rating-banner{color:var(--ts-media-ink)}
 & :is(input,textarea,select).text-white{color:var(--ts-text)!important}
+& .dropdown-menu:is(.bg-secondary,.text-white){color:var(--T)!important;background-color:var(--R)!important;border-color:var(--ts-border)}
+& .dropdown-menu .dropdown-item:is(.bg-secondary,.text-white){color:var(--T)!important;background-color:transparent!important}
+& .dropdown-menu .dropdown-item:is(.bg-secondary,.text-white):is(:hover,:focus,.active){background-color:var(--H)!important}
+& .sort-by-select .dropdown-menu .sort-by-filter-container{background-color:var(--R);border-bottom-color:var(--ts-border)}
+& .sort-by-select .dropdown-menu .sort-by-filter-container .clearable-text-field{background-color:var(--X)}
+& .sort-by-select .dropdown-menu .sort-by-option .pin-sort-by-button{color:var(--T)}
+& .sort-by-select .dropdown-menu .dropdown-divider{border-top-color:var(--ts-border)}
 & div.react-select__dropdown-indicator,& div.react-select__clear-indicator{color:var(--M)}
-& div.react-select__dropdown-indicator:hover,& div.react-select__clear-indicator:hover{color:var(--T)}
+& div:is(.react-select__dropdown-indicator,.react-select__clear-indicator):hover{color:var(--T)}
 & span.react-select__indicator-separator{background-color:var(--O)}
 & .CheckBoxSelect [class*=indicatorContainer]{color:var(--T)}
 & .bs-popover-bottom>.arrow:after{border-bottom-color:var(--O)}
-& ul.selectable-list .selected-object a:hover,& ul.selectable-list .selected-object a:focus-visible,& ul.selectable-list .unselected-object a:hover,& ul.selectable-list .unselected-object a:focus-visible,& .sidebar-list-filter ul .selected-object a:hover,& .sidebar-list-filter ul .selected-object a:focus-visible,& .sidebar-list-filter ul .unselected-object a:hover,& .sidebar-list-filter ul .unselected-object a:focus-visible{background-color:var(--H)}
+& :is(ul.selectable-list,.sidebar-list-filter ul) :is(.selected-object,.unselected-object) a:is(:hover,:focus-visible){background-color:var(--H)}
 & .alert-danger{color:var(--T);background-color:color-mix(in srgb,var(--D) 20%,transparent);border-color:var(--O)}
 & .text-success{color:var(--U)!important}
-& ul.selectable-list .selected-object .exclude-button .exclude-button-text,& ul.selectable-list .unselected-object .exclude-button .exclude-button-text{color:var(--D)}
-& ul.selectable-list .selected-object .include-button,& ul.selectable-list .unselected-object .include-button{color:var(--U)}
-& ul.selectable-list .selected-object .exclude-icon,& ul.selectable-list .unselected-object .exclude-icon{color:var(--D)}
-& ul.selectable-list .selected-object:hover .include-button,& ul.selectable-list .selected-object:hover .exclude-icon,& ul.selectable-list .selected-object a:focus-visible .include-button,& ul.selectable-list .selected-object a:focus-visible .exclude-icon{color:var(--E)}
-& .sidebar-list-filter ul .selected-object .include-button,& .sidebar-list-filter ul .unselected-object .include-button{color:var(--U)}
-& .sidebar-list-filter ul .selected-object .exclude-icon,& .sidebar-list-filter ul .unselected-object .exclude-icon,& .sidebar-list-filter ul .selected-object .exclude-button .exclude-button-text,& .sidebar-list-filter ul .unselected-object .exclude-button .exclude-button-text{color:var(--D)}
-& .sidebar-list-filter ul .selected-object:hover .include-button,& .sidebar-list-filter ul .selected-object:hover .exclude-icon,& .sidebar-list-filter ul .selected-object a:focus-visible .include-button,& .sidebar-list-filter ul .selected-object a:focus-visible .exclude-icon{color:var(--E)}
+& ul.selectable-list :is(.selected-object,.unselected-object) .exclude-button .exclude-button-text{color:var(--D)}
+& ul.selectable-list :is(.selected-object,.unselected-object) .include-button{color:var(--U)}
+& ul.selectable-list :is(.selected-object,.unselected-object) .exclude-icon{color:var(--D)}
+& ul.selectable-list .selected-object:hover :is(.include-button,.exclude-icon),& ul.selectable-list .selected-object a:focus-visible :is(.include-button,.exclude-icon){color:var(--T)}
+& .sidebar-list-filter ul :is(.selected-object,.unselected-object) .include-button{color:var(--U)}
+& .sidebar-list-filter ul :is(.selected-object,.unselected-object) .exclude-icon,& .sidebar-list-filter ul :is(.selected-object,.unselected-object) .exclude-button .exclude-button-text{color:var(--D)}
+& .sidebar-list-filter ul .selected-object:hover :is(.include-button,.exclude-icon),& .sidebar-list-filter ul .selected-object a:focus-visible :is(.include-button,.exclude-icon){color:var(--T)}
 & .scrape-dialog .column-label{color:var(--M)}
 & .ErrorMessage .fa-icon{color:var(--K)}
 & .ErrorMessage{border-color:var(--D);color:var(--T)}
 & .double-range-input-labels{color:var(--T)}
-& .badge-info{color:var(--ts-on-neutral-fill);background-color:var(--ts-neutral-fill)}
+& .badge-info{color:var(--E);background-color:var(--A)}
 & div.react-select__placeholder{color:var(--M)}
 & .changelog-version-header{color:var(--T)}
 & .gallery-select-option .gallery-select-row .gallery-select-image{background-color:var(--W)}
-& .gallery-select-option .gallery-select-row .gallery-select-details .gallery-select-date,& .gallery-select-option .gallery-select-row .gallery-select-details .gallery-select-studio,& .gallery-select-option .gallery-select-row .gallery-select-details .gallery-select-code{color:var(--M)}
+& .gallery-select-option .gallery-select-row .gallery-select-details :is(.gallery-select-date,.gallery-select-studio,.gallery-select-code){color:var(--M)}
 & .manual,& .manual .close{color:var(--T)}
 & .job-table.card .finished{color:var(--M)}
 & .job-table.card .stop:not(:disabled){color:var(--D)}
-& .job-table.card .running .fa-icon,& .job-table.card .finished .fa-icon{color:var(--U)}
+& .job-table.card :is(.running,.finished) .fa-icon{color:var(--U)}
 & .job-table.card .ready .fa-icon,& .package-manager .source-error>.fa-icon{color:var(--K)}
-& .package-manager .package-id,& .package-manager .package-date{color:var(--M)}
+& .package-manager :is(.package-id,.package-date){color:var(--M)}
 & .toast-container .success{background-color:var(--U)}
 & input[type=file]::file-selector-button{color:var(--T);background-color:var(--Y);border-color:var(--O)}
 & div.react-select__control.react-select__control--is-focused{border-color:var(--A);box-shadow:0 0 0 1px var(--A)}
-& .markdown code,& .markdown blockquote,& .markdown pre,& .migration-notes>div{background-color:var(--F)}
+& .markdown :is(code,blockquote,pre),& .migration-notes>div{background-color:var(--F)}
 & .markdown code{color:var(--T)}
-& div.react-select__multi-value__label,& div.react-select__multi-value__remove{color:var(--W)}
+& div.react-select__multi-value__label,& div.react-select__multi-value__remove{color:var(--T)}
 }
 :where(body:not(.toasty-theme-off)):not(#th){
 & div.react-datepicker .react-datepicker__day.react-datepicker__day--disabled{color:var(--M)}
 & div.react-datepicker{background-color:var(--W);border-color:var(--O);color:var(--T)}
 & div.react-datepicker .react-datepicker__header{background-color:var(--R);color:var(--T)}
-& div.react-datepicker .react-datepicker__day,& div.react-datepicker .react-datepicker__day-name{color:var(--T)}
+& div.react-datepicker :is(.react-datepicker__day,.react-datepicker__day-name){color:var(--T)}
 & div.react-datepicker .react-datepicker__day:hover{background-color:var(--H)}
 & .react-datepicker__day:hover{background-color:var(--F)}
 & .react-datepicker{background-color:var(--X);color:var(--T);border-color:var(--O)}
 & .react-datepicker__header{background-color:var(--F);border-bottom-color:var(--O)}
 & .react-datepicker__time-container{border-left-color:var(--O)}
 & .react-datepicker__day-name,& .react-datepicker__day{color:var(--T)}
-& .react-datepicker__day--selected{background-color:var(--ts-neutral-fill);color:var(--ts-on-neutral-fill)}
-& .react-datepicker__day--selected:hover{background-color:var(--ts-neutral-fill)}
-& .react-datepicker__day--keyboard-selected:hover{background-color:var(--P)}
+& .react-datepicker__day--selected{background-color:var(--A);color:var(--E)}
+& .react-datepicker__day--selected:hover{background-color:var(--A)}
+& .react-datepicker__day--keyboard-selected:hover{background-color:var(--A)}
 & .react-datepicker__day--keyboard-selected{background-color:var(--Q);color:var(--T)}
 & .react-datepicker__day--disabled{color:var(--N)}
-& .react-datepicker-popper[data-placement^=top] .react-datepicker__triangle:before,& .react-datepicker__year-read-view:hover .react-datepicker__year-read-view--down-arrow,& .react-datepicker__year-read-view:hover .react-datepicker__month-read-view--down-arrow,& .react-datepicker__month-read-view:hover .react-datepicker__year-read-view--down-arrow,& .react-datepicker__month-read-view:hover .react-datepicker__month-read-view--down-arrow{border-top-color:var(--O)}
-& .react-datepicker-popper[data-placement^=top] .react-datepicker__triangle:before,& .react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle:before{border-bottom-color:var(--O)}
+& .react-datepicker-popper[data-placement^=top] .react-datepicker__triangle:before,& :is(.react-datepicker__year-read-view,.react-datepicker__month-read-view):hover :is(.react-datepicker__year-read-view--down-arrow,.react-datepicker__month-read-view--down-arrow){border-top-color:var(--O)}
+& .react-datepicker-popper:is([data-placement^=top],[data-placement^=bottom]) .react-datepicker__triangle:before{border-bottom-color:var(--O)}
 & .react-datepicker__year-read-view--down-arrow,& .react-datepicker__month-read-view--down-arrow,& .react-datepicker__navigation-icon:before,& .react-datepicker__navigation:hover *:before{border-color:var(--O)}
 & .react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle:before,& .react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle:after{border-bottom-color:var(--F)}
 & .react-datepicker-popper[data-placement^=bottom] .react-datepicker__triangle:before{border-bottom-color:var(--O)}
 & .react-datepicker__current-month{color:var(--T)}
 & .react-datepicker__navigation-icon:before,& .react-datepicker__navigation:hover *:before{border-color:var(--M)}
 & .react-datepicker__day--keyboard-selected,& .react-datepicker__month-text--keyboard-selected,& .react-datepicker__quarter-text--keyboard-selected,& .react-datepicker__year-text--keyboard-selected{background-color:var(--Q);color:var(--T)}
-& .react-datepicker__day--selected:hover{color:var(--ts-on-neutral-fill)}
-& .react-datepicker__day--keyboard-selected:hover{color:var(--G)}
-& div.react-datepicker .react-datepicker__day--selected,& div.react-datepicker .react-datepicker__month-text--selected,& div.react-datepicker .react-datepicker__quarter-text--selected,& div.react-datepicker .react-datepicker__year-text--selected{color:var(--ts-on-neutral-fill)}
-& div.react-datepicker .react-datepicker__day--selected:hover{color:var(--ts-on-neutral-fill)}
+& .react-datepicker__day--selected:hover{color:var(--E)}
+& .react-datepicker__day--keyboard-selected:hover{color:var(--E)}
+& div.react-datepicker :is(.react-datepicker__day--selected,.react-datepicker__month-text--selected,.react-datepicker__quarter-text--selected,.react-datepicker__year-text--selected){color:var(--E)}
+& div.react-datepicker :is(.react-datepicker__day--selected,.react-datepicker__day--keyboard-selected):hover{color:var(--E);background-color:var(--A);background-image:linear-gradient(var(--H),var(--H))}
 }
-[data-ts-look=light] body:not(.toasty-theme-off):not(.toasty-theme-off) :is(.table-striped tbody tr:nth-of-type(odd),.table-striped tr:nth-child(odd) td){background-color:var(--R)}
-[data-ts-look=light] body:not(.toasty-theme-off):not(.toasty-theme-off) .gender-icon{color:var(--M)}
-[data-ts-look=light] body:not(.toasty-theme-off):not(.toasty-theme-off) .Lightbox :is(.btn-link,.btn-secondary,.minimal,.rating-stars svg){color:var(--ts-media-ink)}
-[data-ts-look=light] body:not(.toasty-theme-off):not(.toasty-theme-off) .Lightbox .text-muted{color:var(--ts-media-ink-muted)!important}
-[data-ts-look=light] body:not(.toasty-theme-off):not(.toasty-theme-off) .Lightbox .popover :is(.popover-header,label,.form-label,.col-form-label,.form-control,select,.btn-link,.btn-secondary,.minimal){color:var(--T)}
-[data-ts-look=light] body:not(.toasty-theme-off):not(.toasty-theme-off) .Lightbox .popover .text-muted{color:var(--M)!important}
+[data-ts-light] body:not(.toasty-theme-off):not(.toasty-theme-off){
+--Fr:var(--ts-link);
+& .rating-stars :is(.setting,.set,.filled-star),& .rating-stars .filled-star svg{color:var(--L)}
+& .grid-card .progress-indicator{background-color:var(--L)}
+& .grid-card .progress-bar{background-color:var(--S)}
+& :is(.form-control,.clearable-text-field):focus{border-color:var(--L)}
+& .table-striped tbody tr:nth-of-type(odd){background-color:var(--H)}
+& .table-striped tr:nth-child(odd) td{background-color:transparent}
+& .gender-icon{color:var(--M)}
+& .Lightbox :is(.btn-link,.btn-secondary,.minimal,.rating-stars svg){color:var(--ts-media-ink)}
+& .Lightbox .text-muted{color:var(--ts-media-ink-muted)!important}
+& .Lightbox .popover :is(.popover-header,label,.form-label,.col-form-label,.form-control,select,.btn-link,.btn-secondary,.minimal){color:var(--T)}
+& .Lightbox .popover .text-muted{color:var(--M)!important}
+}

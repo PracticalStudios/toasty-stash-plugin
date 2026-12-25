@@ -7,24 +7,20 @@
  * Addresses are built under the page's base (DATA-CONTRACT rule 1) the way src/home/itemOpen.ts and src/watch/address.ts do:
  * the relative path is resolved against `baseHref` (default document.baseURI) and the result is path + query + hash.
  */
-import type { FindFilterType, SceneFilterType } from "../core/contract";
 import { SEARCH_MIN_CHARS, searchHref, searchRouteOf, underBase } from "./address";
 import type { SearchEntity, SearchEntityKind, SearchRoute } from "./api";
 
 // The address rules (searchRouteOf, searchHref) and the minimum live in ./address (the start-up script needs only those; see there).
 export { SEARCH_MIN_CHARS, searchHref, searchRouteOf };
+export { SEARCH_NAME_READ_SIZE, SEARCH_PAGE_SIZE, SEARCH_TOP_SCENES_SHOWN, searchEntityCriterion, searchNameFind, searchScenesWithFilter, searchTextFind, searchUnionFilter,
+  searchUnionFind, SEARCH_SCENE_SORT } from "./finds";
 
 // =====================================================================================================================
 // Constants
 // =====================================================================================================================
 
-/** Cards per results page: the app's page size (APP_DEFAULTS.pageSize = 24; kept as a literal here so this file stays a leaf;
- *  a test compares it with APP_DEFAULTS). */
-export const SEARCH_PAGE_SIZE = 24;
 /** The first page has been loading this long: the stalled line (search_state.dart:42, 4 s). */
 export const SEARCH_STALL_MS = 4000;
-/** Names read per kind for the name-to-scenes pick (search_state.dart searchGroupSize = 8). */
-export const SEARCH_NAME_READ_SIZE = 8;
 /** The kinds of the links row, in order (DATA-CONTRACT "Search (item 10)"; Stash 0.31.1 routes). Scenes are the results page
  *  itself. "markers" is Stash's /scenes/markers (G-SHELL-011). */
 export const SEARCH_LINK_KINDS = ["performers", "studios", "tags", "galleries", "images", "groups", "markers"] as const;
@@ -94,58 +90,22 @@ export function searchTopPick(byKind: Partial<Readonly<Record<SearchEntityKind, 
   return best;
 }
 
-/** The scene criterion "linked to entity": performers / studios / tags / groups INCLUDES its id; studio, tag and group at
- *  depth 0 (only that one), as their pages' default (search_rank.dart:79-94). */
-export function searchEntityCriterion(entity: SearchEntity): SceneFilterType {
-  const value = [entity.id];
-  switch (entity.kind) {
-    case "performer": return { performers: { value, modifier: "INCLUDES" } };
-    case "studio": return { studios: { value, modifier: "INCLUDES", depth: 0 } };
-    case "tag": return { tags: { value, modifier: "INCLUDES", depth: 0 } };
-    case "group": return { groups: { value, modifier: "INCLUDES", depth: 0 } };
-  }
+/** `items` with the names matching `q` first (exact, then prefix, then a later word's prefix), the rest after them; the server's order is
+ *  kept inside each band (search_rank.dart:44-54). */
+export function searchRanked<T extends { readonly name: string }>(items: ReadonlyArray<T>, q: string): T[] {
+  return items.map((it, i) => ({ it, i, r: searchNameRank(it.name, q) ?? 3 })).sort((a, b) => (a.r !== b.r ? a.r - b.r : a.i - b.i)).map((x) => x.it);
 }
 
-/** "Scenes with X": the entity's scenes read by id (search_rank.dart:102-108). */
-export function searchScenesWithFilter(entity: SearchEntity): SceneFilterType {
-  return searchEntityCriterion(entity);
-}
-
-/** The union (search_rank.dart:124-163): scenes whose title has the word(s) of `q`, or that are linked to `entity`.
- *  One word: title INCLUDES word OR path INCLUDES word OR the entity. More words: the entity OR the title having EVERY word
- *  (each word its own INCLUDES, ANDed; Stash's INCLUDES matches ANY word of one value, and a level cannot carry both AND and
- *  OR, so the plain text read's "title or path has all words" is not part of the multi-word union). */
-export function searchUnionFilter(q: string, entity: SearchEntity): SceneFilterType {
-  const words = q.trim().split(/\s+/).filter((w) => w !== "");
-  const text = (field: "title" | "path", value: string): SceneFilterType =>
-    ({ [field]: { value, modifier: "INCLUDES" } } as SceneFilterType);
-  if (words.length < 2) {
-    const word = words.length === 0 ? q.trim() : words[0]!;
-    return { ...text("title", word), OR: { ...text("path", word), OR: searchEntityCriterion(entity) } };
-  }
-  const titleAllWords = (i: number): SceneFilterType =>
-    i + 1 < words.length ? { ...text("title", words[i]!), AND: titleAllWords(i + 1) } : text("title", words[i]!);
-  return { ...searchEntityCriterion(entity), OR: titleAllWords(0) };
+/** The names band under the top result (search_results.dart:157-169): the performers, then the studios, groups and tags as one list, each
+ *  ranked by the words; the top result itself is left out. */
+export function searchBandNames(answers: Partial<Readonly<Record<SearchEntityKind, ReadonlyArray<SearchEntity>>>>, q: string, top: SearchEntity | null):
+  { readonly performers: ReadonlyArray<SearchEntity>; readonly others: ReadonlyArray<SearchEntity> } {
+  const names = (k: SearchEntityKind): SearchEntity[] =>
+    searchRanked(answers[k] ?? [], q).filter((e) => !(top !== null && top.kind === k && top.id === e.id));
+  return { performers: names("performer"), others: [...names("studio"), ...names("group"), ...names("tag")] };
 }
 
 // =====================================================================================================================
 // The reads' filters (G-SHELL-005: newest first)
 // =====================================================================================================================
 
-/** The scenes' order in search: newest first, `date desc` (search_rank.dart:97). */
-export const SEARCH_SCENE_SORT = { sort: "date", direction: "DESC" } as const;
-
-/** The text read of scenes: Stash's `q`, newest first. Page from 1. */
-export function searchTextFind(q: string, page: number): FindFilterType {
-  return { q: q.trim(), page, per_page: SEARCH_PAGE_SIZE, ...SEARCH_SCENE_SORT };
-}
-
-/** The union read (and "Scenes with X"): no `q`, the filter carries the words, newest first. */
-export function searchUnionFind(page: number): FindFilterType {
-  return { page, per_page: SEARCH_PAGE_SIZE, ...SEARCH_SCENE_SORT };
-}
-
-/** The name read of one kind: the server's `q`, most scenes first (search_rank.dart:168-174), a small first page. */
-export function searchNameFind(q: string): FindFilterType {
-  return { q: q.trim(), page: 1, per_page: SEARCH_NAME_READ_SIZE, sort: "scenes_count", direction: "DESC" };
-}

@@ -20,6 +20,8 @@ import { ScenePageLink } from "./scenePageLink";
 import { Chip } from "../ui/Chip";
 import { SceneMoreButton } from "./SceneMore";
 import { LikeButton } from "../ui/LikeButton";
+import { SaveButton } from "../ui/SaveButton";
+import { useSaveSlot } from "../ui/useSaveSlot";
 import { text } from "../ui/text";
 import type { ToastHost } from "../ui/props";
 
@@ -65,6 +67,20 @@ export function WatchLike(props: { readonly detail: SceneCardFields; readonly li
   );
 }
 
+/** P5a: the Save pill (the app's second pill: like, save, oCount): "Save" / "Saved" with playlist_add / playlist_add_check. A click saves to the last list used and
+ *  shows "Saved to ... Change"; right-click (or Change, or a click on a video that is already in a list) opens the Save to window. */
+export function WatchSave(props: { readonly detail: SceneCardFields }): React.ReactElement | null {
+  const { detail } = props;
+  const groups = React.useMemo(() => (detail as { groups?: ReadonlyArray<{ group: { id: string } }> }).groups?.map((g) => g.group.id) ?? [], [detail]);
+  const slot = useSaveSlot(detail.id, groups);
+  if (slot === null) return null;
+  return (
+    <span data-testid="watch-save">
+      <SaveButton look="pill" saved={slot.saved} busy={slot.busy} onSave={slot.onSave} onSaveTo={slot.onSaveTo} />
+    </span>
+  );
+}
+
 export function WatchActionRow(props: WatchActionRowProps): React.ReactElement {
   const { detail, likes, gql, toasts } = props;
   const id = detail.id;
@@ -74,7 +90,7 @@ export function WatchActionRow(props: WatchActionRowProps): React.ReactElement {
   return (
     <div className="ts-wa" data-testid="watch-actions">
       <WatchLike detail={detail} likes={likes} />
-      {/* Save (on hold): sits here, between the O-count and Like. Not built. */}
+      <WatchSave detail={detail} />
       <OCount sceneId={id} count={detail.o_counter ?? 0} gql={gql} toasts={toasts} />
       {/* Chapters (only with markers) sits here, between the O-count and Details. Not built. */}
       {inPage ? null : <Chip icon="info" label={text("playerSceneDetails")} onPress={props.onDetails} disabled={props.onDetails === undefined} />}

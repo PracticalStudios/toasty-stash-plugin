@@ -94,6 +94,6 @@ export function whenSoundChoiceKnown(store: Pick<UserStore, "status" | "subscrib
     };
     unsub = store.subscribe((ch: StoreChange) => { if (ch.kind === "status" && ch.status.phase !== "loading") arrived(); });
     // The wait ends at the timeout, but the subscription stays: a late first read is still applied.
-    timer = window.setTimeout(settle, timeoutMs);
+    if (timeoutMs <= 0) settle(); else timer = window.setTimeout(settle, timeoutMs);
   });
 }

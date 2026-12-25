@@ -19,7 +19,7 @@
 
 import type {
   ReelsController, ReelsDestination, ReelsEffect, ReelsFilter, ReelsIntent, ReelsOverlay, ReelsPageRequest,
-  ReelsPicks, ReelsScreen, ReelsState,
+  ReelsPicks, ReelsScreen, ReelsSkipAmounts, ReelsState,
 } from "./types";
 import {
   REELS_ALL_SCENES, REELS_FILTER_DEFAULT_NAME, REELS_LOAD_MORE_THRESHOLD, REELS_PAGE_SIZE, REELS_PICKS_NONE,
@@ -119,6 +119,8 @@ export function createReelsController(deps: {
   readonly initial?: ReelsState;
   /** True: a sort / filter / picks change asks the runtime to wait (ReelsReloadSoon -> ReelsReloadDue) instead of reloading at once. */
   readonly settleReloads?: boolean;
+  /** The skip amounts asked at every open of Reels (Settings > Feed & Reels); default REELS_SKIP_AMOUNTS. */
+  readonly skip?: () => ReelsSkipAmounts;
 }): ReelsController {
   const { now, nextSeed } = deps;
   let s: ReelsState = deps.initial ?? initialReelsState();
@@ -209,10 +211,56 @@ export function createReelsController(deps: {
       fillScreen: prefs.fillScreen, filter, pendingFilterName: pending, picks: prefs.picks,
       volume: prefs.volume, muted: prefs.muted,
     });
-    if (prefs.migratedQuickFilters && pending === null) persist();
+    startedOn = { sort: JSON.stringify(s.sort), filter: JSON.stringify(s.filter), picks: JSON.stringify(s.picks) };
+    if (prefs.migratedQuickFilters && pending === null) emit({ type: "ReelsPersistPrefs", prefs: reelsPrefsOf(s), migrate: true });
     readSavedFilters();
     loadScenes();
   };
+
+  /** What start() read, as text: lateSaved only replaces a value that still equals it (the reader has not changed it since). */
+  let startedOn: { readonly sort: string; readonly filter: string; readonly picks: string } | null = null;
+
+  /** The store answered after the runtime's 3 s cap, so start() ran on the default prefs. The app reads its preferences before it starts
+   *  (R-012); here the saved sort, filter and picks are taken in when the answer comes, unless the reader changed that setting meanwhile
+   *  (the change already went to the store as its own key). A saved filter that is only a name (before D17) is left as it is.
+   *  The list is read again in the saved form at once. Reels already on screen are NOT thrown away: the reel on screen (and any
+   *  passed, or being swiped to) keeps its place and its video, the saved order follows it (onScenesLoaded). The chips show the saved values at once.
+   *  Nothing is written back: the values come from the store. */
+  const lateSaved = (stored: ReelsPrefsDoc): void => {
+    const was = startedOn;
+    startedOn = null;
+    if (!s.started || was === null) return;
+    const prefs = readReelsPrefs(stored);
+    let changed = false;
+    if (JSON.stringify(s.sort) === was.sort && JSON.stringify(prefs.sort) !== was.sort) {
+      set({ sort: prefs.sort });
+      changed = true;
+    }
+    if (prefs.filterCriteriaJson !== null && JSON.stringify(s.filter) === was.filter) {
+      const f = reelsFilterFromStored({ name: prefs.filterName, id: prefs.filterId, criteriaJson: prefs.filterCriteriaJson });
+      if (JSON.stringify(f) !== was.filter) {
+        set({ filter: f });
+        changed = true;
+      }
+    }
+    if (JSON.stringify(s.picks) === was.picks && JSON.stringify(prefs.picks) !== was.picks) {
+      set({ picks: prefs.picks });
+      changed = true;
+    }
+    if (!changed) return;
+    set({ resolvedSort: null });
+    // The list is read again in the saved form at once. Reels already on screen stay: the reel being watched (and any passed) keeps
+    // its place and the saved order follows it (onScenesLoaded), so the chip and the list agree without a jump.
+    lateArmed = true;
+    if (s.sceneIds.length === 0) reloadSoon();
+    else requestReload();
+  };
+  /** A late saved sort/filter/picks was taken in: the next full list read keeps the reels up to the one on screen. */
+  let lateArmed = false;
+  /** The request id of that read (null when none); its answer rebuilds the list behind the on-screen reel instead of replacing it. */
+  let keepReqId: number | null = null;
+  /** The list was rebuilt behind the on-screen reel: a later page drops ids already in the list. */
+  let dedupeAppend = false;
 
   /** list 52-66 (RD-013, D17 fix 1). */
   const resolvePendingFilter = (): void => {
@@ -242,12 +290,18 @@ export function createReelsController(deps: {
     if (s.isLoading || s.pendingFilterName !== null) return;
     const resolved = reelsSortResolveForLoad(s.sort, nextSeed);
     builtKey = reloadKey();
+    keepReqId = lateArmed ? s.nextRequestId : null;
+    lateArmed = false;
+    dedupeAppend = false;
     const req: ReelsPageRequest = {
       requestId: s.nextRequestId, page: 1, perPage: REELS_PAGE_SIZE, sort: resolved,
       sceneFilter: effectiveSceneFilter(), ids: effectiveSceneIds(), append: false,
     };
     set({
-      isLoading: true, generation: s.generation + 1, loadedPage: 0, hasMore: true, resolvedSort: resolved,
+      isLoading: true,
+      // The late saved-order rebuild (keepReqId) never bumps the generation: the generation step stops every player, scrolls to page 0 and clears the
+      // slots, which would kill the video on screen and throw the reader back. Only the reels after the one on screen change (onScenesLoaded).
+      generation: keepReqId !== null ? s.generation : s.generation + 1, loadedPage: 0, hasMore: true, resolvedSort: resolved,
       inFlight: req, nextRequestId: s.nextRequestId + 1,
     });
     emit({ type: "ReelsFetchScenes", request: req });
@@ -269,19 +323,47 @@ export function createReelsController(deps: {
   const onScenesLoaded = (requestId: number, ids: ReadonlyArray<string>): void => {
     const req = s.inFlight;
     if (req === null || req.requestId !== requestId) return;
+    if (!req.append && req.requestId === keepReqId && reloadKey() !== builtKey) {
+      // The reader changed sort, filter or picks after this rebuild was read: its answer (the saved order) is dropped, never shown
+      // under the reader's chip. The list stays as it is until the reader's own read (already waiting) answers; the reset paging
+      // of that read is held (hasMore false) so nothing is appended meanwhile.
+      keepReqId = null;
+      set({ isLoading: false, inFlight: null, hasMore: false });
+      return;
+    }
     const old = s.sceneIds;
     let list = old;
+    let kept = false;
     if (!req.append) {
-      list = [...ids];
+      const screen = sc();
+      if (req.requestId === keepReqId && screen !== null && old.length > 0) {
+        // The saved sort arrived after the first reels were shown: the reels up to the one on screen (or being swiped to) stay in
+        // place, the saved order follows. A saved filter that excludes the on-screen reel still keeps it on screen, never after it.
+        const at = Math.min(old.length - 1, Math.max(screen.settledPage, screen.targetPage, screen.currentPage, 0));
+        const head = old.slice(0, at + 1);
+        const seen = new Set(head);
+        list = [...head, ...ids.filter((id) => !seen.has(id))];
+        kept = true;
+        dedupeAppend = true;
+      } else {
+        list = [...ids];
+      }
       set({ loadedPage: 1, hasMore: ids.length >= REELS_PAGE_SIZE });
     } else {
       if (ids.length > 0) {
-        list = [...old, ...ids];
+        const seen = dedupeAppend ? new Set(old) : null;
+        const add = seen === null ? ids : ids.filter((id) => !seen.has(id));
+        list = add.length > 0 ? [...old, ...add] : old;
         set({ loadedPage: req.page });
       }
       set({ hasMore: ids.length >= REELS_PAGE_SIZE });
     }
     set({ isLoading: false, inFlight: null, sceneIds: list });
+    if (kept) {
+      // Same reel on screen, same video: only what follows it changed, so nothing restarts (as in ReelsHideLate).
+      if (!sameList(old, list)) refreshPreloadAfterAppend();
+      return;
+    }
     if (sameList(old, list)) {
       if (!req.append) resumeAfterSameReload();
       return;
@@ -435,7 +517,7 @@ export function createReelsController(deps: {
     const startPage = reelsInitialPage(s.currentIndex, s.sceneIds.length);
     detailRequestedFor = null;
     setScreen(newReelsScreen({
-      skip: REELS_SKIP_AMOUNTS, startPage, epoch: nextEpoch++, flowsActive: s.sceneIds.length > 0,
+      skip: deps.skip ? deps.skip() : REELS_SKIP_AMOUNTS, startPage, epoch: nextEpoch++, flowsActive: s.sceneIds.length > 0,
       trackingAllowed, panelBeside, panelPushes,
     }));
   };
@@ -824,6 +906,9 @@ export function createReelsController(deps: {
       case "ReelsStart":
         start(intent.storedPrefs);
         return;
+      case "ReelsSavedPrefsLate":
+        lateSaved(intent.storedPrefs);
+        return;
       case "ReelsSavedFiltersLoaded":
         onSavedFiltersLoaded(intent.filters);
         return;
@@ -1041,6 +1126,16 @@ export function createReelsController(deps: {
         persist();
         reloadSoon();
         return;
+      case "ReelsHideLate": {
+        // Nothing at or before the reel on screen or the one being swiped to is removed: the swipe's target stays the same scene.
+        const screen = sc();
+        const keep = screen === null ? -1 : Math.max(screen.settledPage, screen.targetPage, screen.currentPage);
+        const next = s.sceneIds.filter((id, at) => at <= keep || !intent.sceneIds.has(id));
+        if (next.length === s.sceneIds.length) return;
+        set({ sceneIds: next });
+        refreshPreloadAfterAppend();
+        return;
+      }
       case "ReelsLikesChanged": {
         // controller 393-402 (RD-036).
         if (sameSet(intent.sceneIds, s.likedSceneIds)) return;
@@ -1077,6 +1172,17 @@ export function createReelsController(deps: {
         if (!s.started) return;
         const volume = typeof intent.volume === "number" && Number.isFinite(intent.volume)
           ? Math.min(1, Math.max(REELS_PREFS_MIN_VOLUME, intent.volume)) : s.volume;
+        // Loop and Auto-advance come with it (Settings > Feed & Reels writes them while Reels is closed): applied, never saved.
+        const loop = typeof intent.loop === "boolean" ? intent.loop : s.loop;
+        const autoAdvance = typeof intent.autoAdvance === "boolean" ? intent.autoAdvance : s.autoAdvance;
+        const loopChanged = loop !== s.loop;
+        if (loopChanged || autoAdvance !== s.autoAdvance) set({ loop, autoAdvance });
+        // The prefs can arrive after the first reel was set up with the default (the store was still reading): the reel on screen follows the saved choice now.
+        if (loopChanged && s.sceneIds.length > 0 && s.currentIndex >= 0 && s.currentIndex < s.sceneIds.length) {
+          emit({ type: "ReelsSetRepeat", page: s.currentIndex, repeatOne: loop });
+          const sc0 = sc() as ReelsScreen | null;
+          if (sc0) setScreen({ ...sc0, slotRepeatOne: withSlot(sc0.slotRepeatOne, reelsSlotFor(s.currentIndex), loop) });
+        }
         if (intent.muted === s.muted && volume === s.volume) return;
         set({ muted: intent.muted, volume });
         emit({ type: "ReelsApplyVolume", volume: reelsEffectiveVolume(s) });

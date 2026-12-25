@@ -137,8 +137,9 @@ function PickerBody(props: {
     let cancelled = false;
     setFailed(false);
     const timer = window.setTimeout(() => {
-      void searchRows(gql, kind, query, false).then((r) => {
+      void searchRows(gql, kind, query, false).then((r0) => {
         if (cancelled) return;
+        const r = r0 === null || kind !== "group" ? r0 : r0.filter((x) => !editor.isHiddenGroup(x.id)); // D104 8: playlists are not groups here
         setRowsFor(query.trim());
         if (r === null) { setFailed(true); setRows([]); } else setRows(r);
       }).catch(() => { if (!cancelled) { setRowsFor(query.trim()); setFailed(true); setRows([]); } });
@@ -148,7 +149,7 @@ function PickerBody(props: {
 
   React.useEffect(() => {
     let cancelled = false;
-    void searchRows(gql, kind, "", true).then((r) => { if (!cancelled && r !== null) setTop(r); }, () => undefined);
+    void searchRows(gql, kind, "", true).then((r) => { if (!cancelled && r !== null) setTop(kind === "group" ? r.filter((x) => !editor.isHiddenGroup(x.id)) : r); }, () => undefined);
     return () => { cancelled = true; };
   }, [gql, kind]);
 

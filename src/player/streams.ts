@@ -196,3 +196,25 @@ function withoutStart(url: string): string {
   const pairs = head.slice(q + 1).split("&").filter((p) => p !== "" && p.split("=")[0] !== "start");
   return base + (pairs.length ? "?" + pairs.join("&") : "");
 }
+
+/**
+ * The Direct stream (the original file) of a scene, from any media address of the same scene (`.../scene/<id>/screenshot?t=...`,
+ * `.../preview`, ...): the same address with its last path part replaced by `stream`, keeping only an `apikey` parameter. For the
+ * places that hold a scene card's addresses but not its `sceneStreams` list (the Feed's cards): Stash's `paths.stream` is exactly
+ * this address. The answer must be the "original" kind by `classifyStream` (the one decision above), else null.
+ */
+export function directStreamUrlOf(sceneMediaUrl: string | null | undefined): string | null {
+  if (typeof sceneMediaUrl !== "string" || sceneMediaUrl === "") return null;
+  const cut = sceneMediaUrl.search(/[?#]/);
+  const head = cut < 0 ? sceneMediaUrl : sceneMediaUrl.slice(0, cut);
+  const m = /^(.*\/scene\/[^/]+)\/[^/]+$/.exec(head);
+  if (m === null) return null;
+  let query = "";
+  if (cut >= 0 && sceneMediaUrl[cut] === "?") {
+    const end = sceneMediaUrl.indexOf("#", cut);
+    const key = sceneMediaUrl.slice(cut + 1, end < 0 ? undefined : end).split("&").filter((p) => p.split("=")[0] === "apikey");
+    if (key.length > 0) query = "?" + key.join("&");
+  }
+  const url = m[1] + "/stream" + query;
+  return classifyStream({ url, mime_type: null, label: DIRECT_LABEL }) === "original" ? url : null;
+}

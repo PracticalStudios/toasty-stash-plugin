@@ -14,7 +14,9 @@ import type {
   StashData,
   ToastyError,
 } from "../core/api";
-import type { GalleryCardFields, SceneCardFields, SceneFilterType } from "../core/contract";
+import type { GalleryCardFields, GalleryFilterType, SceneCardFields, SceneFilterType } from "../core/contract";
+import { toastyError } from "../core/errors";
+import { galleryDisplayTitle } from "../core/galleryTitle";
 import { NamedRef, FeedPost, feedItemKey } from "../engine/models";
 import type { FeedItemType } from "../engine/models";
 import { dartUtcIsoOfText } from "../engine/foryou";
@@ -64,16 +66,12 @@ export function feedPostOfScene(s: SceneCardFields): FeedPost {
   });
 }
 
-/** Gallery display mapping: title, else the folder's last segment, else "Gallery {id}". */
+/** Gallery display mapping: title, else the app's displayTitleFrom fallbacks (file names, folder), else "Gallery {id}". */
 export function feedPostOfGallery(g: GalleryCardFields): FeedPost {
-  const title = g.title;
-  const folder = g.folder?.path ?? "";
-  const parts = folder.length === 0 ? [] : folder.split(/[/\\]/).filter((x) => x.length > 0);
-  const last = parts.length === 0 ? "" : parts[parts.length - 1];
   return new FeedPost({
     type: "gallery",
     id: g.id,
-    title: title !== null && title.length > 0 ? title : last.length > 0 ? last : "Gallery " + g.id,
+    title: galleryDisplayTitle(g),
     studio: g.studio === null ? null : new NamedRef(g.studio.id, g.studio.name),
     performers: g.performers.map((p) => new NamedRef(p.id, p.name)),
     tags: g.tags.map((t) => new NamedRef(t.id, t.name)),
@@ -263,6 +261,82 @@ export class ForYouPoolReads {
       }
     }
     return failure;
+  }
+
+  /**
+   * A Home row sorted by For you (consumer "homeRow", scope.kind set): the next server page(s) of the row's own kind, in this run's
+   * random order, with the row's filter and text, into run.pool. The first read of a run is two parallel pages of 120 (a window of up to
+   * 240 matching items, plan 2.3); later reads are one page. Never the index. A short page ends the kind. A failed first page keeps
+   * nothing of its own; the page that read is still used (failure is reported only when every read failed).
+   */
+  async fillRow(
+    run: ForYouRun,
+    skip: ReadonlySet<string>,
+    galleryMin: number,
+    signal?: AbortSignal,
+  ): Promise<ToastyError | null> {
+    const gallery = run.scope.kind === "gallery";
+    if (gallery ? run.galleriesDone : run.scenesDone) return null;
+    const per = ForYouServiceConstants.serverScenePage;
+    const sort = `random_${run.seed}`;
+    const first = (gallery ? run.galleryPage : run.scenePage) + 1;
+    const reads = !run.windowTried && run.pool.length === 0 && first === 1 ? ForYouServiceConstants.rowWindowReads : 1;
+    run.windowTried = true; // a failed page is asked again alone, never as another two-page window
+    const q = run.scope.q ?? null;
+    const find = (page: number): { page: number; per_page: number; sort: string; direction: "DESC"; q?: string } =>
+      q === null || q.trim() === "" ? { page, per_page: per, sort, direction: "DESC" } : { page, per_page: per, sort, direction: "DESC", q };
+    const have = new Set<string>(run.pool.map((p) => p.key));
+    type PageResult = { ok: true; cards: ReadonlyArray<SceneCardFields | GalleryCardFields> } | { ok: false; error: ToastyError };
+    // Every read answers with a result and never rejects (a throw below becomes a failed page), so an abandoned read cannot be unhandled.
+    const launch = (page: number): Promise<PageResult> => {
+      try {
+        const p: Promise<PageResult> = gallery
+          ? this.stash.gql.request("FindGalleriesCards",
+            { filter: find(page), gallery_filter: (run.scope.galleryFilter as GalleryFilterType | null | undefined) ?? null },
+            opts(signal)).then((r): PageResult => (r.ok ? { ok: true, cards: r.value.findGalleries.galleries } : { ok: false, error: r.error }))
+          : this.stash.gql.request("FindScenesCards",
+            { filter: find(page), scene_filter: (run.scope.sceneFilter as SceneFilterType | null) ?? null },
+            opts(signal)).then((r): PageResult => (r.ok ? { ok: true, cards: r.value.findScenes.scenes } : { ok: false, error: r.error }));
+        return p.catch((e: unknown): PageResult => ({ ok: false, error: toastyError("unknown", "For you read failed", { cause: e }) }));
+      } catch (e) {
+        return Promise.resolve<PageResult>({ ok: false, error: toastyError("unknown", "For you read failed", { cause: e }) });
+      }
+    };
+    const results = await Promise.all(Array.from({ length: reads }, (_, i) => launch(first + i)));
+    // Every page that read is merged, even after an earlier one failed. The page counters (and the end of the kind) move only along
+    // the unbroken run of pages that read, so a failed page is asked for again and the repeats of the others are dropped by `have`.
+    let contiguous = true;
+    let failure: ToastyError | null = null;
+    let anyOk = false;
+    for (const r of results) {
+      if (!r.ok) {
+        contiguous = false;
+        failure ??= r.error;
+        continue;
+      }
+      anyOk = true;
+      for (const c of r.cards) {
+        if (gallery) {
+          const g = c as GalleryCardFields;
+          if (g.image_count < galleryMin) continue;
+          const i = feedItemOfGallery(g);
+          this.cards.remember(i);
+          if (!skip.has(i.post.key) && !have.has(i.post.key)) { have.add(i.post.key); run.pool.push(i.post); }
+        } else {
+          const i = feedItemOfScene(c as SceneCardFields);
+          this.cards.remember(i);
+          if (!skip.has(i.post.key) && !have.has(i.post.key)) { have.add(i.post.key); run.pool.push(i.post); }
+        }
+      }
+      if (!contiguous) continue;
+      if (gallery) run.galleryPage++; else run.scenePage++;
+      if (r.cards.length < per) {
+        if (gallery) run.galleriesDone = true; else run.scenesDone = true;
+        contiguous = false; // a short page ends the kind; later pages add nothing to the counters
+      }
+    }
+    // Nothing could be added and a page failed: report it (the row shows its error block with Retry), not an empty row.
+    return failure !== null && (!anyOk || run.pool.length === 0) ? failure : null;
   }
 
   /**

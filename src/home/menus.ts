@@ -8,8 +8,9 @@
 import type { ForYouQuickWindowConnectedProps } from "../foryou/QuickWindow";
 import type { FavoriteState } from "../ui/cardMenus";
 import { entityCardMenuItems, galleryCardMenuItems, imageCardMenuItems, sceneCardMenuItems, withOpenInNewTab } from "../ui/cardMenus";
+import { oPlusRow } from "./oPlus";
 import type { MenuItemSpec, ToastHost } from "../ui/props";
-import { text } from "../ui/text";
+import { text, webText } from "../ui/text";
 import type { BrowseItem, ItemOpenTarget } from "./api";
 import { itemHref, itemOpenTarget, stashHref } from "./itemOpen";
 import { routeUrl } from "../shell/routes";
@@ -43,6 +44,10 @@ export interface HomeMenuDeps {
   /** Where the card sits (a WATCH_LIST value of src/watch/address.ts). The right-click "Open in new tab" link of a scene
    *  carries it, as the card's own link does. Absent = the link has no list. */
   readonly watchList?: string | null;
+  /** True while the plugin is offline: the "Save to" row is then drawn greyed (the app's card_menu.dart). Absent = online. */
+  readonly offline?: () => boolean;
+  /** A video of a list to play (the search results): the first row of its menu, "Play from here". Absent = no row. */
+  readonly playFromHere?: () => void;
 }
 
 /** A card has a "Never show" row only when it has a performer, a studio or a tag (ForYouCardFeedback.choicesOf). */
@@ -80,9 +85,12 @@ export function homeCardMenuItems(item: BrowseItem, d: HomeMenuDeps): MenuItemSp
   const details = (): void => d.navigate(itemOpenTarget(item, "home"));
   switch (item.kind) {
     case "scene": {
-      // Home has no Like (D45.1, home_shelf.dart likes: false). No Rate, Add tag, Save to or O-counter (not built, see hand-back).
+      // Home has no Like (D45.1, home_shelf.dart likes: false). No Rate or Add tag (not built). Save to and O-counter +1 are built (the latter on
+      // Home too by owner 2026-11-19; the app leaves it off Home, card_menu.dart:224).
       const fy = d.forYou ? forYouRows(item, d) : [];
-      return joinGroups([fy, sceneCardMenuItems({ onDetails: details })]);
+      const off = d.offline?.() === true;
+      const from: MenuItemSpec[] = d.playFromHere ? [{ id: "play-from", text: webText("webPlayFromHere"), icon: "play-rounded", onSelect: d.playFromHere }] : [];
+      return joinGroups([from, fy, sceneCardMenuItems({ onDetails: details, saveTo: { sceneId: item.id, disabled: off }, oPlus: oPlusRow(item.id, off) })]);
     }
     case "gallery": {
       // The app gives the For you rows only to a gallery with an id (gallery_card_actions.dart forYou: id.isNotEmpty).

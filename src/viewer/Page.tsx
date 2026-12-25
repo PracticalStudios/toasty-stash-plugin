@@ -47,6 +47,7 @@ import { text } from "../ui/text";
 import { Clip } from "./Clip";
 import type { ViewerClipEvent } from "./Clip";
 import { fitted } from "./zoomMath";
+import { PUSH_MEASURE_EVENT } from "./pushFlight";
 import type { Size, Transform } from "./zoomMath";
 
 /** The full picture's fade (--ts-dur-image-fade) and the extra wait before the stand-in goes (IV-019). */
@@ -102,10 +103,13 @@ function useViewport(ref: React.RefObject<HTMLElement>): Size | null {
       setSize((s) => (s !== null && s.width === w && s.height === h ? s : { width: w, height: h }));
     };
     read();
-    if (typeof ResizeObserver === "undefined") return undefined;
+    // L2: the layer asks for an at-once read (PUSH_MEASURE_EVENT) when the details pane changes the stage's width, so the photo has its new size in the
+    // same frame as the stage (the ResizeObserver below would deliver it a frame later and the push flight could not start from a true rect).
+    el.addEventListener(PUSH_MEASURE_EVENT, read);
+    if (typeof ResizeObserver === "undefined") return () => el.removeEventListener(PUSH_MEASURE_EVENT, read);
     const ro = new ResizeObserver(read);
     ro.observe(el);
-    return () => ro.disconnect();
+    return () => { ro.disconnect(); el.removeEventListener(PUSH_MEASURE_EVENT, read); };
   }, [ref]);
   return size;
 }

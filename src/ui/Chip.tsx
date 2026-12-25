@@ -13,6 +13,8 @@ import { useCutTitle } from "./cutTitle";
 export interface ChipExtras {
   /** Forces a look on the cross (gallery only: the prototype's hover and focus pictures of C-Y32). */
   readonly removePin?: PinnedState;
+  /** Home's chip bar: the chip's id, found by the bar's hold (src/home/chipHold.ts). */
+  readonly holdId?: string;
 }
 
 /** A label that is UI copy (Text) or a server name (string): the string to show. */
@@ -28,7 +30,7 @@ function Icon(props: { readonly name: IconName; readonly className?: string }): 
 export function Chip(props: ChipProps & ChipExtras): React.ReactElement {
   const {
     label, icon, mark, markKind, removePin, variant = "plain", size = "md", iconOnly = false, selected, joining = false, lastAdded = false,
-    excluded = false, disabled = false, onPress, onMenu, onRemove, removeLabel, href, ariaLabel, pin, componentId,
+    excluded = false, disabled = false, onPress, onMenu, onRemove, removeLabel, href, ariaLabel, pin, componentId, holdId,
   } = props;
   const name = labelOf(label);
   // An excluded filter chip says so, in the words of the app: "Not {name}" (seen and spoken).
@@ -78,7 +80,7 @@ export function Chip(props: ChipProps & ChipExtras): React.ReactElement {
     </Pressable>
   );
   const content = <>{markNode}{iconNode}{labelNode}{removeNode}</>;
-  const attrs = { "data-excluded": excluded ? "true" : undefined };
+  const attrs = { "data-excluded": excluded ? "true" : undefined, "data-hold-chip": holdId };
 
   if (isStatic) {
     return <span className={cls} data-component={componentId} {...attrs} aria-label={spoken}>{content}</span>;

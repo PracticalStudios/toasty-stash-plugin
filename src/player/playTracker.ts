@@ -59,6 +59,8 @@ export function createPlayTracker(args: {
   sender: PlayActivitySender;
   platform: Platform;
   carried?: { playedSec: number; counted: boolean };
+  /** The stored resume point to leave alone until the video plays past it (Play all starts it from the beginning). */
+  keepResumeSec?: number | null;
 }): PlayTrackerWithEnd {
   const { sceneId, gate, policy, sender, platform } = args;
   const durationSec = args.durationSec !== null && args.durationSec > 0 && Number.isFinite(args.durationSec) ? args.durationSec : null;
@@ -77,6 +79,7 @@ export function createPlayTracker(args: {
   let timestamp = platform.clock.nowMs();
   let positionMs = 0;
   let timer: number | null = null;
+  let keepMs = (args.keepResumeSec ?? 0) * 1000;
 
   function stopTimer(): void {
     if (timer !== null) {
@@ -90,6 +93,8 @@ export function createPlayTracker(args: {
     const d = durationSec;
     let resume = resumeMs;
     let addPlay = false;
+    const keep = resumeMs < keepMs;
+    if (!keep) keepMs = 0;
     if (d !== null) {
       resume = resumeToSave(resumeMs, d, clearPercent);
       const totalPercent = (totalMs / 1000) / d * 100;
@@ -100,7 +105,7 @@ export function createPlayTracker(args: {
     }
     const save = {
       sceneId,
-      resumeTimeSec: resume / 1000,
+      resumeTimeSec: keep ? null : resume / 1000,
       playDurationSec: durationMs >= 1 ? durationMs / 1000 : null,
       addPlay,
     };

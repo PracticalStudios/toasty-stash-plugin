@@ -1,7 +1,7 @@
 /* WATCH-02A: the watch page's own controls layer over the video (src/watch/Controls.tsx, SeekBar.tsx) and the first-frame cover
    (src/watch/Stage.tsx). The app's values, each with its Dart constant:
    P1 (WATCH-PLAYER-DESKTOP-DESIGN.md): one bottom row 48 px high (buttons 40, glyphs 24, gap 4, side padding 8) 24 px above the stage's edge,
-   a bottom gradient in place of the full dim (1.12), the bar's casing and opaque rail (1.13), one center disc (72 px, the pill color).
+   no shading behind the row (owner 2026-12-08: no gradient; every glyph and text carries the media shadow instead), one center disc (72 px, the pill color).
    Controls fade 100 ms (StashTokens.durControlsFade, token --ts-dur-controls-fade) with the sheet curve in
    and the ease-out curve out (player_stage_controls.dart:48-52, :195-200), rise 6 px (controlsRise), seek rail 2 / 4 / 8 px (seekRestTrack,
    seekTrack, seekTrackActive), thumb 12 / 18 (seekThumb, seekThumbDragging), touch zone 24 / 48 (inlineBarHeight, inlineBarTouchHeight),
@@ -12,10 +12,7 @@
   --ts-wc-btn: 40px;
   --ts-wc-glyph: 24px;
   --ts-wc-disc: 72px;                       /* the app's play size, on the pill color (design 1.6) */
-  /* design 1.12: stops from the stage's bottom edge (black); tokens wanted for these two */
-  --ts-wc-gradient: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.74) 48px, rgba(0, 0, 0, 0.66) 72px, rgba(0, 0, 0, 0.3) 112px, rgba(0, 0, 0, 0) 152px);
-  --ts-wc-casing: linear-gradient(to top, rgba(0, 0, 0, 0.66) 0, rgba(0, 0, 0, 0.66) 3px, rgba(0, 0, 0, 0) 8px); /* design 1.13 */
-  --ts-wc-rail-color: rgba(255, 255, 255, 0.28); /* L3: the app's seek rail (tokens.dart seekRail, white at 28 %); the casing under it carries the contrast over a light frame */
+  --ts-wc-rail-color: rgba(255, 255, 255, 0.28); /* L3: the app's seek rail (tokens.dart seekRail, white at 28 %); its media shadow (watch-seekbar.css) carries the contrast over a light frame */
   --ts-wc-rise: 6px;                        /* controlsRise */
   --ts-wc-rail: 2px;                        /* seekRestTrack */
   --ts-wc-track: var(--ts-seek-track);      /* seekTrack 4 */
@@ -29,11 +26,6 @@
   font: var(--ts-label-lg);
 }
 .ts-wc.is-idle { cursor: none; }
-/* the gradient and the casing: no input; the gradient fades with the controls, the casing is always there (the bar shows at rest) */
-.ts-wc__gradient { position: absolute; left: 0; right: 0; bottom: 0; height: 152px; background: var(--ts-wc-gradient); pointer-events: none; opacity: 0;
-  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out); }
-.ts-wc.is-shown .ts-wc__gradient { opacity: 1; transition-timing-function: var(--ts-wc-in); }
-.ts-wc__casing { position: absolute; left: 0; right: 0; bottom: 0; height: 8px; background: var(--ts-wc-casing); pointer-events: none; }
 
 /* the parts fade (and the panel rises 6 px) with the controls; while the bar is dragged everything but the bar and the time fades */
 .ts-wc__center, .ts-wc__panel { pointer-events: none; opacity: 0;
@@ -78,11 +70,11 @@
 .ts-wc-btn:disabled { cursor: default; opacity: 0.45; }
 .ts-wc-btn .ts-icon { width: var(--ts-wc-glyph); height: var(--ts-wc-glyph); }
 .ts-wc-btn[aria-pressed="true"] .ts-icon { color: var(--ts-media-accent); }
-.ts-wc-btn .ts-icon { filter: drop-shadow(var(--ts-media-shadow)); }
+.ts-wc-btn .ts-icon { filter: drop-shadow(0 0 3.464px #000) drop-shadow(var(--ts-media-shadow)) drop-shadow(var(--ts-media-shadow)); } /* the drop-shadow the top bar's actions use: the plain media shadow (1.7 px) is too faint to hold a white glyph on a white frame now that no gradient sits behind it */
 /* L1: Previous / Play / Next keep the app's round backing (player_stage_preview.dart _CircleButton: mediaShadow, black, at PlayerTokens.transportCircleAlpha 0.35,
    a circle; the glyph has no shadow of its own then). The app's sizes are 56 (glyph 40) and, for Play, 72 (glyph 56); here the row is 48 high: 40 (glyph 24) and 48 (glyph 32). */
-.ts-wc-btn--circle { background: rgba(0, 0, 0, 0.35); }
-.ts-wc-btn--circle:hover:not(:disabled) { background: linear-gradient(var(--ts-media-hover-layer), var(--ts-media-hover-layer)), rgba(0, 0, 0, 0.35); }
+.ts-wc-btn--circle { background: var(--ts-media-pill); }
+.ts-wc-btn--circle:hover:not(:disabled) { background: linear-gradient(var(--ts-media-hover-layer), var(--ts-media-hover-layer)), var(--ts-media-pill); }
 .ts-wc-btn--circle .ts-icon { filter: none; }
 .ts-wc-btn--play { width: 48px; height: 48px; }
 /* W2-9: the glyph fills its circle as the app's do (player_tokens.dart:66-76: Previous / Next 40 in 56 = 0.71, Play 56 in 72 = 0.78): 29 in 40, 37 in 48 */
@@ -94,18 +86,19 @@
 @media (prefers-reduced-motion: reduce) { .ts-wc-btn .ts-icon.is-swap { animation: none; } }
 
 .ts-wc__time { display: inline-flex; align-items: center; flex: none; height: var(--ts-wc-btn); padding: 0 8px; border: 0; border-radius: var(--ts-radius-sm);
-  background: transparent; color: var(--ts-media-ink); font: var(--ts-label-md); font-variant-numeric: tabular-nums; cursor: pointer; text-shadow: var(--ts-media-shadow); }
+  background: transparent; color: var(--ts-media-ink); font: var(--ts-label-md); font-variant-numeric: tabular-nums; cursor: pointer; text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); }
 /* Q5: the last resort of a narrow stage at a large text size: the time in two lines (the position over "/ total"); the grid shrinks each part to its own width */
 .ts-wc__row[data-fold~="stack"] .ts-wc__time { height: auto; min-height: var(--ts-wc-btn); padding: 0 4px; }
 .ts-wc__row[data-fold~="stack"] .ts-wc__time > span { display: grid; justify-items: start; line-height: 1; }
 .ts-wc__time:hover { background: var(--ts-media-hover-layer); }
 .ts-wc__chapter { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0 8px; font: var(--ts-label-md); color: var(--ts-media-ink);
-  text-shadow: var(--ts-media-shadow); }
+  text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); }
 
 /* volume: the mute button; the slider shows on hover and on keyboard focus of the group (desktop form: the app has no volume control) */
 .ts-wc-volume { display: flex; align-items: center; }
 /* the slider's rules (open on hover / keyboard focus, 120 px, media rail) are the shared control's now: src/ui/sound/sound.css (layout "inline") */
-.ts-wc-hint { padding: 0 var(--ts-space-2); font: var(--ts-label-md); color: var(--ts-media-ink); text-shadow: var(--ts-media-shadow); }
+.ts-wc .ts-sound--inline .ts-sound__panel, .ts-wc .ts-wc-autoplay__track { filter: drop-shadow(var(--ts-media-shadow)); } /* no shading behind the row (owner 2026-12-08): the slider and the switch carry the media shadow */
+.ts-wc-hint { padding: 0 var(--ts-space-2); font: var(--ts-label-md); color: var(--ts-media-ink); text-shadow: var(--ts-media-shadow), var(--ts-media-shadow); }
 
 /* the seek bar: on the video's bottom edge, always there */
 .ts-wc-bar { position: absolute; left: 0; right: 0; bottom: 0; cursor: pointer; touch-action: none; outline-offset: -2px;
@@ -125,7 +118,7 @@
 /* reduced motion: the bar moves in steps, the controls change at once (the tokens' duration is 1 ms), the volume slider opens at once */
 @media (prefers-reduced-motion: reduce) {
   .ts-wc-bar__fill, .ts-wc-bar__thumb { transition: none; }
-  .ts-wc__gradient, .ts-wc__center, .ts-wc__panel, .ts-wc__tf, .ts-wc-bar__track { transition-duration: 1ms; }
+  .ts-wc__center, .ts-wc__panel, .ts-wc__tf, .ts-wc-bar__track { transition-duration: 1ms; }
   .ts-wc__panel { transform: none; }
 }
 
@@ -135,31 +128,28 @@
 .ts-wc .ts-wc-autoplay:hover { background: var(--ts-media-hover-layer); }
 /* colour audit 10 / change 11: one switch look, the kit's .ts-switch (off track = the 3:1 rail value, on track solid accent, no inset ring); the media accent stands in for the accent because the player is dark in every look */
 .ts-wc .ts-wc-autoplay__track { background: var(--ts-star-empty); box-shadow: none; }
-.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-media-accent); box-shadow: none; }
-.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__thumb { background: var(--ts-on-accent); color: var(--ts-media-accent); }
+.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__track { background: var(--ts-accent-soft); box-shadow: inset 0 0 0 1px var(--ts-media-accent); }
+.ts-wc .ts-wc-autoplay.is-on .ts-wc-autoplay__thumb { background: var(--ts-media-accent); color: var(--ts-on-accent); }
 
 /* FULL SCREEN (P6, design 5 / acceptance 45): the page's frame `.ts-watch` is full screen and shows the stage alone (watch.css), so these sizes are CSS alone: row 56, buttons 48, glyphs 28, the time and the
-   chapter name one text step up, the bar's zone 28, the gradient 1.2 times as tall (every stop scaled). Previous / Next are 48 circles with a 34 glyph and Play
+   chapter name one text step up, the bar's zone 28. Previous / Next are 48 circles with a 34 glyph and Play
    a 56 circle with a 44 glyph (the app's ratios, 0.71 and 0.78); the center disc is unchanged. The Feed pager's full screen is its own (the pager root). */
-.ts-watch:fullscreen .ts-watch-stage .ts-wc { --ts-wc-row: 56px; --ts-wc-btn: 48px; --ts-wc-glyph: 28px; --ts-wc-zone: 28px;
-  --ts-wc-gradient: linear-gradient(to top, rgba(0, 0, 0, 0.8) 0, rgba(0, 0, 0, 0.74) 58px, rgba(0, 0, 0, 0.66) 86px, rgba(0, 0, 0, 0.3) 134px, rgba(0, 0, 0, 0) 182px); }
-.ts-watch:fullscreen .ts-watch-stage .ts-wc__gradient { height: 182px; }
+.ts-watch:fullscreen .ts-watch-stage .ts-wc { --ts-wc-row: 56px; --ts-wc-btn: 48px; --ts-wc-glyph: 28px; --ts-wc-zone: 28px; }
 .ts-watch:fullscreen .ts-watch-stage .ts-wc-btn--circle .ts-icon { width: 34px; height: 34px; }
 .ts-watch:fullscreen .ts-watch-stage .ts-wc-btn--play { width: 56px; height: 56px; }
 .ts-watch:fullscreen .ts-watch-stage .ts-wc-btn--play .ts-icon { width: 44px; height: 44px; }
 .ts-watch:fullscreen .ts-watch-stage .ts-wc__time, .ts-watch:fullscreen .ts-watch-stage .ts-wc__chapter { font: var(--ts-label-lg); }
 /* D179: entering or leaving full screen changes the controls at once, with no fade (Controls.tsx sets .is-instant for a moment) */
-.ts-wc.is-instant .ts-wc__gradient, .ts-wc.is-instant .ts-wc__center, .ts-wc.is-instant .ts-wc__panel, .ts-wc.is-instant .ts-wc__top, .ts-wc.is-instant .ts-wc-bar__track,
+.ts-wc.is-instant .ts-wc__center, .ts-wc.is-instant .ts-wc__panel, .ts-wc.is-instant .ts-wc__top, .ts-wc.is-instant .ts-wc-bar__track,
 .ts-wc.is-instant .ts-wc-seg { transition: none; }
 /* the top bar (src/watch/TopBar.tsx; app: player_stage_timeline.dart _topBar, `if (full)`): the title (titleMedium, weight 500) and "studio · performers"
-   under it (bodySmall) with the media shadow, a gradient from the top edge, the page's Like and O-count at the end in the on-video form of the Feed pager's actions
+   under it (bodySmall) with the media shadow and no shading behind them, the page's Like and O-count at the end in the on-video form of the Feed pager's actions
    (bare glyph and label, no fill, the media shadow); it fades with the controls like the row */
 .ts-wc__top { position: absolute; top: 0; left: 0; right: 0; display: flex; align-items: flex-start; gap: var(--ts-space-3); box-sizing: border-box;
   padding: var(--ts-space-2) var(--ts-space-3) var(--ts-space-8, 32px); pointer-events: none; opacity: 0;
-  background: linear-gradient(to bottom, rgba(0, 0, 0, 0.7) 0, rgba(0, 0, 0, 0.4) 60%, rgba(0, 0, 0, 0) 100%);
   transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out); }
 .ts-wc.is-shown .ts-wc__top { opacity: 1; transition-timing-function: var(--ts-wc-in); }
-.ts-wc__top-titles { flex: 1 1 0; min-width: 0; padding-top: var(--ts-space-2); text-shadow: var(--ts-media-text-shadow, 0 1px 3px rgb(0 0 0 / 0.6)); }
+.ts-wc__top-titles { flex: 1 1 0; min-width: 0; padding-top: var(--ts-space-2); text-shadow: var(--ts-media-text-shadow); }
 .ts-wc__top-title { font: var(--ts-title-md); font-weight: 500; color: var(--ts-media-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ts-wc__top-sub { font: var(--ts-body-sm); color: var(--ts-media-ink); opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ts-wc__top-acts { flex: none; display: flex; align-items: center; filter: drop-shadow(0 0 3.464px #000); }
@@ -179,7 +169,9 @@
 .ts-watch-cover__img, .ts-watch-cover__hold { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; }
 .ts-watch-cover[data-state="poster"] .ts-watch-cover__hold, .ts-watch-cover[data-state="hold"] .ts-watch-cover__img { display: none; }
 .ts-watch-cover[data-state="open"] { opacity: 0; transition: opacity var(--ts-dur-poster-fade) var(--ts-ease-sheet); }
-.ts-watch-stage:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: calc(var(--ts-focus-ring-w) * -1); }
+.ts-watch-stage:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-media-accent); outline-offset: calc(var(--ts-focus-ring-w) * -1); }
+/* keyboard focus on the controls laid over the video: the media accent and the dark halo (the .ts-on-media rule of ui-01.shell.css); the gear window and the Up next panel are the dark island and keep their own ring, and the seek bar keeps the theme ring because its bottom edge lies on the page below the stage (the media accent measured 1.73:1 there in Toasty Light) */
+.ts-wc :focus-visible:not(.ts-wc__dark *):not(.ts-wc-bar), .ts-wc .is-focus:not(.ts-wc__dark *):not(.ts-wc-bar) { outline-color: var(--ts-media-accent); box-shadow: 0 0 0 var(--ts-focus-ring-offset) var(--ts-media-pill), 0 0 0 calc(var(--ts-focus-ring-offset) + var(--ts-focus-ring-w) + 1px) var(--ts-media-pill); }
 /* a focus the page gave the stage (on open, after a click on the video) paints no ring; Tab clears the mark (Controls.tsx, design 2.14) */
 .ts-watch-stage[data-ts-quiet]:focus-visible { outline: none; }
 /* the plain error line (the quiet retry and failure line are G-WATCH-029): on a pill so it reads on any picture; the picture stays */
@@ -193,7 +185,7 @@
    drawn inside the controls layer (visible in full screen). The window: the app's anchored window (player_settings_menu.dart maxWidth 300, rows 48 / 40, a value in the muted
    small text, a chevron for a list, a back row on a list), grown from the gear's corner; the panel: the app's side panel (player_side_sheet.dart: raised surface, rounded, 400 wide, close at the top end). */
 .ts-wc__dark { color-scheme: dark; --ts-raised: #302A24; --ts-surface: #25211D; --ts-card: #25211D; --ts-wall: #171614; --ts-text: #F4EEE5; --ts-text-muted: #B5AB9F; --ts-text-tertiary: #B1A58F;
-  --ts-outline: #38322B; --ts-outline-variant: #302A24; --ts-accent: #E8B56A; --ts-link: #E8B56A; --ts-on-accent: #171614; --ts-accent-soft: rgba(232, 181, 106, 0.18);
+  --ts-outline: #38322B; --ts-outline-variant: #302A24; --ts-accent: #E8B56A; --ts-link: #E8B56A; --ts-link-on-tint: #E8B56A; --ts-on-accent: #171614; --ts-accent-soft: rgba(232, 181, 106, 0.18);
   --ts-hover-layer: rgba(244, 238, 229, 0.08); --ts-press-layer: rgba(244, 238, 229, 0.12); --ts-fill: #302A24; --ts-fill-strong: #38322B; --ts-fill-raised: #38322B;
   --ts-border: var(--ts-outline); --ts-divider: var(--ts-outline-variant); --ts-control-edge: var(--ts-text-muted); --ts-focus-ring: var(--ts-accent); /* colour audit: the derived tokens follow this window's own dark values */
   --ts-star-empty: #897052; /* P6: the switch's off track and the slider's rail read this; Toasty Light has its own value, so reset it: the window is the same in every look */
@@ -202,11 +194,11 @@
 .ts-wc__win, .ts-wc__up { position: absolute; z-index: 3; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 0 /* colour audit 8: raised fill plus shadow, no line */;
   box-shadow: var(--ts-shadow-window); font: var(--ts-body-md); pointer-events: auto; user-select: none; -webkit-user-select: none; cursor: default; }
 .ts-wc__win { inset-inline-end: var(--ts-wc-win-end, 8px); bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); width: min(max(300px, 18.75rem), calc(100% - 16px));
-  max-height: 60%; border-radius: var(--ts-radius-thumb); transform-origin: bottom right; animation: ts-wc-win-in var(--ts-dur-micro) var(--ts-ease-sheet) both; }
+  max-height: 60%; border-radius: var(--ts-radius-thumb); transform-origin: bottom right; animation: ts-wc-win-in var(--ts-dur-window) var(--ts-ease-sheet) both; }
 [dir="rtl"] .ts-wc__win, .ts-wc__win:dir(rtl) { transform-origin: bottom left; }
 @keyframes ts-wc-win-in { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 .ts-wc-gear__scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--ts-space-2) 0; }
-.ts-wc-gear__page { animation: ts-wc-gear-in 220ms var(--ts-ease-sheet) both; }
+.ts-wc-gear__page { animation: ts-wc-gear-in var(--ts-dur-fade) var(--ts-ease-sheet) both; }
 @keyframes ts-wc-gear-in { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
 [dir="rtl"] .ts-wc-gear__page { animation-name: ts-wc-gear-in-rtl; }
 @keyframes ts-wc-gear-in-rtl { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: none; } }
@@ -257,7 +249,7 @@
 .ts-wc-gear__range .ts-slider__bubble { left: clamp(var(--ts-wc-bw), calc(10px + (100% - 20px) * var(--ts-slider-value)), calc(100% - var(--ts-wc-bw))); background: #F4EEE5; color: #171614; z-index: 1; }
 .ts-wc-gear__range .ts-slider:dir(rtl) .ts-slider__bubble { left: clamp(var(--ts-wc-bw), calc(10px + (100% - 20px) * (1 - var(--ts-slider-value))), calc(100% - var(--ts-wc-bw))); }
 .ts-wc-gear__range .ts-slider.is-keying .ts-slider__bubble, .ts-wc-gear__range .ts-slider.is-dragging .ts-slider__bubble { display: block; transform: translateX(-50%); } /* Q8: not scaled down (the kit's 0.74 made the text about 9 px): the label's own 0.75rem */
-.ts-wc-gear__range .ts-slider:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: 2px; }
+.ts-wc-gear__range .ts-slider:focus-visible { outline: var(--ts-focus-ring-w) solid var(--ts-media-accent); outline-offset: 2px; }
 
 /* P1: the panel never fades: while it is open the controls are held up (Controls.tsx menuOpen), as the app's `_sheetOpen` does, and a full-screen change closes it */
 .ts-wc__up { top: 72px; bottom: calc(var(--ts-wc-zone) + var(--ts-wc-row) + 8px); inset-inline-end: 8px; width: min(400px, calc(100% - 16px)); border-radius: var(--ts-radius-lg, 16px); }

@@ -1,5 +1,5 @@
 // WATCH-02A (G-WATCH-010) + PLAYER P1 (WATCH-PLAYER-DESKTOP-DESIGN.md decisions 1, 9): the watch page's controls layer over the video.
-//  - NO full dim: a bottom gradient (.ts-wc__gradient, 152 px) carries the row; the bar has its own always-on casing (.ts-wc__casing);
+//  - NO full dim: no shading behind the row (owner 2026-12-08): every glyph and text carries the media shadow, and so does the bar's rail;
 //  - NOTHING at the top (the text flash, top center, carries the autoplay hint) and nothing in the center while the video runs or is
 //    paused: one 72 px disc only before the first play of a video that did not start, and at the end ("Play again");
 //  - ONE bottom row (48 px, buttons 40, glyphs 24), 24 px above the stage's bottom edge: Previous, Play / Pause, Next, the sound control
@@ -28,8 +28,10 @@ import type { Text } from "../ui/props";
 import { ReelsFlash } from "../reels/Flash";
 import { ReelsSeekFeedback } from "../reels/SeekFeedback";
 import { ScreenToast } from "../shell/ScreenToast";
+import { holdGearEntry } from "./gearEntry";
 import type { ToastHostStore } from "../ui/toasts";
 import { applyWatchVisitRate, setWatchVisitRate } from "./speed";
+import { watchCaptionsDefault } from "./defaults";
 import { applyWatchVisitLoop, setWatchVisitLoop } from "./loop";
 import type { WatchBus } from "./bus";
 import type { WatchStageHandle, WatchStagePhase } from "./Stage";
@@ -48,6 +50,7 @@ import type { WatchRowFold } from "./rowFold";
 import { watchKeyAction } from "./keys";
 import { previousAction } from "./upNextFeed";
 import type { WatchKeyTarget } from "./keys";
+import { loadOrReload } from "../ui/staleChunk";
 
 export interface WatchControlsProps {
   readonly getHandle: () => WatchStageHandle | null;
@@ -87,16 +90,20 @@ export interface WatchControlsProps {
   readonly upNextPanel?: React.ReactNode;
   /** SO-06 (scene open, piece 6): one extra entry before the gear (the cast button, through the page's `controlRowExtra` seam). Absent or null: none. */
   readonly rowExtra?: React.ReactNode;
+  /** The Feed pager's page that is sliding out (the pager moved on to another video): from the first frame it handles no key, shows no label, starts no hold and cannot act on the video; every key goes to the entering page. */
+  readonly leaving?: boolean;
 }
 
 // P7: the gear window and the Up next panel load on their first open (their code is not in the page's first load).
-const LazyGearWindow = React.lazy(() => import("./GearWindow"));
-const LazyUpNextPanel = React.lazy(() => import("./UpNextPanel"));
+const LazyGearWindow = React.lazy(() => loadOrReload(() => import("./GearWindow")));
+const LazyUpNextPanel = React.lazy(() => loadOrReload(() => import("./UpNextPanel")));
 
 /** What the page tells the controls layer about Up next (player_stage_model.dart autoplayAvailable / autoplayNext; actions next / previous). */
 export interface WatchUpNextControl {
   /** The first Up next scene exists (Next is enabled). */
   readonly hasNext: boolean;
+  /** No next scene is known yet but one will come (a Loop playlist whose list is being read): Next stays usable and its press is kept until the list lands. */
+  readonly canQueue?: boolean;
   /** A scene was played before this one in this visit. */
   readonly hasPrevious: boolean;
   /** The autoplay switch shows: there is an Up next, or one is loading (player_screen_stage.dart:81). */
@@ -149,8 +156,8 @@ const HOLD_SEEK_MS = 500;
 const SKIP_TEXT_MS = 800;
 /** After entering or leaving full screen the controls change without a fade for this long (D179). */
 const INSTANT_MS = 200;
-/** Full screen's wheel step: 5 % a notch (the volume keys' step). */
-const WHEEL_VOLUME_STEP = 0.05;
+/** Full screen's wheel step: 1 % a notch (the volume keys' step). */
+const WHEEL_VOLUME_STEP = 0.01;
 
 function targetKindOf(t: EventTarget | null): WatchKeyTarget | "outside" {
   const el = t instanceof HTMLElement ? t : null;
@@ -173,6 +180,20 @@ const SCENE_MOVE_QUIET_MS = 600;
 const now = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 const volumeFlash = (volume: number): Text => webText("webWatchFlashVolume", { percent: String(Math.round(volume * 100)) });
 
+/** Called during a press: the returned function runs `fn` once the press is over and its click has been handled. */
+function afterRelease(): (fn: () => void) => void {
+  let over = false;
+  let waiting: (() => void) | null = null;
+  const up = (): void => {
+    window.removeEventListener("pointerup", up, true);
+    window.removeEventListener("pointercancel", up, true);
+    window.setTimeout(() => { over = true; waiting?.(); }, 100);
+  };
+  window.addEventListener("pointerup", up, true);
+  window.addEventListener("pointercancel", up, true);
+  return (fn) => { if (over) fn(); else waiting = fn; };
+}
+
 export function WatchControls(props: WatchControlsProps): React.ReactElement {
   const { getHandle, bus, sound, durationSec, hasCaptions, skipForwardSec, skipBackSec, upNext, onRequestFullscreen, markers, sprite } = props;
   const [phase, setPhase] = React.useState<WatchStagePhase>("loading");
@@ -185,7 +206,10 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   const clickMem = React.useRef<WatchClickMemory>(WATCH_CLICK_FRESH);
   const holdRef = React.useRef<{ timer: number | null; readonly x: number; readonly y: number; before: number | null } | null>(null);
   const heldRef = React.useRef(false);                        // a 2x hold ran: the click that ends it does nothing
+  const leavingRef = React.useRef(props.leaving === true);
+  leavingRef.current = props.leaving === true;
   const [fold, setFold] = React.useState<WatchRowFold>({ chapter: false, mini: false, theater: false, autoplay: false, captions: false, upnext: false, skip: false, stack: false });
+  const foldRef = React.useRef<WatchRowFold>(fold); // the fold as last drawn
   const [sliderOpen, setSliderOpen] = React.useState(false);  const rowRef = React.useRef<HTMLDivElement>(null);
   const [pos, setPos] = React.useState(0);
   const [scrubSec, setScrubSec] = React.useState<number | null>(null);
@@ -272,6 +296,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   }, [sound]);
 
   const showSkip = (forward: boolean, seconds: number): void => {
+    if (leavingRef.current) return;
     const m = skipFbRef.current;
     const prev = m.fb;
     const next = prev !== null && prev.forward === forward ? { forward, seconds: prev.seconds + seconds } : { forward, seconds };
@@ -281,6 +306,19 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     m.timer = window.setTimeout(() => { m.timer = null; m.fb = null; setSkipFb(null); }, SKIP_TEXT_MS);
   };
   React.useEffect(() => () => { const t = skipFbRef.current.timer; if (t !== null) window.clearTimeout(t); }, []);
+  // The page starts to slide out: no label, no pending seek, no 2x hold, no key hold of its own (the entering page takes the key).
+  const leaving = props.leaving === true;
+  React.useEffect(() => {
+    if (!leaving) return;
+    const m = skipFbRef.current;
+    if (m.timer !== null) { window.clearTimeout(m.timer); m.timer = null; }
+    m.fb = null;
+    setSkipFb(null);
+    const hs = holdSeek.current;
+    hs.pending = null; hs.active = false; hs.send = null;
+    if (holdOwner === ownerRef.current) holdOwner = null;
+    endHoldRef.current();
+  }, [leaving]);
   const flashNow = (glyph: "play" | "pause"): void => { flashSerial.current += 1; setFlash({ glyph, serial: flashSerial.current }); };
   const cancelFlash = (): void => { flashSerial.current += 1; setFlash(null); };
 
@@ -351,7 +389,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     return prev !== null && t - prev >= 0 && t - prev < SCENE_MOVE_QUIET_MS;
   };
   const goNext = React.useCallback((): void => {
-    if (upNext !== undefined && upNext.hasNext && !moveQuiet("next")) upNext.onNext();
+    if (upNext !== undefined && (upNext.hasNext || upNext.canQueue === true) && !moveQuiet("next")) upNext.onNext();
     vis.poke();
   }, [upNext, vis]);
   const goPrevious = React.useCallback((): void => {
@@ -389,6 +427,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   // The release of the key (or the page losing focus) sends the last second of a hold.
   React.useEffect(() => {
     const flush = (): void => {
+      if (leavingRef.current) return;
       const hs = holdSeek.current;
       const p = hs.pending;
       const send = hs.send;
@@ -427,6 +466,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   React.useEffect(() => {
     let timer: number | null = null;
     const onChange = (): void => {
+      if (leavingRef.current) return;
       // "full screen" = the full-screen element holds this player's stage (it is the page frame, which holds whichever scene's stage is there now)
       const fs = document.fullscreenElement;
       const st = stageEl();
@@ -517,13 +557,31 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   };
   const closeRef = React.useRef(closeOverlays);
   closeRef.current = closeOverlays;
+  // one history entry while the gear window is open, as for every other window (B-BACK): the browser's Back closes it (gearEntry.ts).
+  // A press outside may be on a link or open a window: the entry is given up only after that click. A push that click makes takes the
+  // entry's place, and there is then nothing to take back.
+  const afterPressRef = React.useRef<((fn: () => void) => void) | null>(null);
+  React.useEffect(() => {
+    if (!gearOpen) return undefined;
+    afterPressRef.current = null;
+    const release = holdGearEntry(() => closeRef.current("opener"));
+    return () => {
+      const wait = afterPressRef.current;
+      afterPressRef.current = null;
+      if (wait === null) release();
+      else wait(release);
+    };
+  }, [gearOpen]);
   React.useEffect(() => {
     if (!gearOpen && !upOpen) return undefined;
     // a press outside the window (and its button) closes it; a press on the bare video only closes it (it does not also play / pause)
     const onDown = (e: PointerEvent): void => {
+      if (leavingRef.current) return;
       const t = e.target instanceof Element ? e.target : null;
       if (t !== null && (t.closest(gearOpen ? ".ts-wc__win" : ".ts-wc__up") !== null || t.closest(gearOpen ? "[data-testid=\"watch-settings\"]" : "[data-testid=\"watch-upnext\"]") !== null)) return;
+      if (t !== null && t.closest(".ts-session") !== null) return; // the signed-out notice: its Sign in leaves the page, a back() here could undo that
       const bare = t !== null && t.classList.contains("ts-wc");
+      if (gearOpen) afterPressRef.current = afterRelease();
       closeRef.current(bare ? "stage" : "none");
       if (bare) { swallowClick.current = true; window.setTimeout(() => { swallowClick.current = false; }, 400); }
     };
@@ -548,6 +606,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     toggleFullscreen, toggleTheater, toggleZoom, stepFrame, stepSpeed, jumpChapter, toggleUpNext, pager: props.pager === true, fullscreen: isFull };
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
+      if (leavingRef.current) return; // a page sliding out handles no key (its listener is older than the entering page's and would take it first)
       if (e.key === "Tab") { const s = stageEl(); if (s !== null) s.removeAttribute("data-ts-quiet"); } // the ring shows again for keyboard focus (design 2.14)
       if (e.defaultPrevented) return;
       const kind = targetKindOf(e.target);
@@ -574,13 +633,14 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
       if (e.repeat && a.kind !== "skip" && a.kind !== "volume") return;
       // W2-4: a repeat belongs to the player that saw the key's first press; a scene change mounts a new player and the hold ends there.
       if (!e.repeat) holdOwner = ownerRef.current;
+      else if (holdOwner === null) holdOwner = ownerRef.current; // the page that held the key left (the slide): the hold goes on in the page that entered
       else if (holdOwner !== ownerRef.current) return;
       // Keys do not show the controls while the video plays (design 2.8): every poke inside is silent. (A paused video shows them anyway.)
       quiet.current = true;
       try {
         if (a.kind === "toggle") c.toggle(true);
         else if (a.kind === "mute") c.toggleMute();
-        else if (a.kind === "skip") { const fwd = a.forward; const step = a.big ? (fwd ? c.skipForwardSec : c.skipBackSec) : WATCH_SKIP_SMALL_SEC; const ph = phaseRef.current; if (ph === "playing" || ph === "paused" || ph === "buffering" || ph === "ended") c.showSkip(fwd, step); c.seekHeld(posRef.current + (fwd ? step : -step), e.repeat, (s) => c.skipTo(s, fwd)); }
+        else if (a.kind === "skip") { const fwd = a.forward; const step = a.big ? (fwd ? c.skipForwardSec : c.skipBackSec) : WATCH_SKIP_SMALL_SEC; c.showSkip(fwd, step); /* the label shows in every phase, as the app's _skipWithIndicator does; the seek itself is passed on only when the video is ready (seekHeld) */ c.seekHeld(posRef.current + (fwd ? step : -step), e.repeat, (s) => c.skipTo(s, fwd)); }
         else if (a.kind === "next") { if (!e.repeat) c.goNext(); }          // a held key acts once: a repeat would start a new stream conversion each time
         else if (a.kind === "previous") { if (!e.repeat) c.goPrevious(); }
         else if (a.kind === "jump") { if (!e.repeat && c.durationSec !== null) c.seekTo(c.durationSec * a.percent / 100); } // digits, Home, End
@@ -595,7 +655,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
         else {
           const v = sound.view();
           if (v.muted && a.delta > 0) sound.setMuted(false);
-          sound.setVolume(v.volume + a.delta);
+          sound.setVolume(Math.round((v.volume + a.delta) * 100) / 100);
           c.flashText(volumeFlash(sound.view().volume));
         }
       } finally { quiet.current = false; }
@@ -621,6 +681,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     // picture-in-picture, design 2.13, is a later group with its own button; it takes this line out.)
     const v = stageEl()?.querySelector("video");
     if (v instanceof HTMLVideoElement) { v.disablePictureInPicture = true; if (props.pager !== true) { applyWatchVisitRate(v); applyWatchVisitLoop(v); loopWish.current = v.loop; } } // W2-6: the visit's speed on this scene's element
+    if (props.pager !== true && hasCaptions && watchCaptionsDefault()) { try { getHandle()?.setCaptions(true); } catch { /* a stage that cannot show captions */ } } // Settings > Playback > Captions on: the first caption file, when the scene has one
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   React.useEffect(() => {
@@ -651,6 +712,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   }, []);
 
   // ---- hold = 2x (design 2.6): a press on the bare video held 0.5 s without moving; the release restores the rate and is not a click ----
+  const endHoldRef = React.useRef<() => void>(() => undefined);
   const endHold = React.useCallback((): void => {
     const rec = holdRef.current;
     if (rec === null) return;
@@ -664,9 +726,11 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
       window.setTimeout(() => { heldRef.current = false; }, 60);
     }
   }, [getHandle]);
+  endHoldRef.current = endHold;
   React.useEffect(() => {
     const onMove = (e: PointerEvent): void => {
       const rec = holdRef.current;
+      if (leavingRef.current) return;
       if (rec !== null && rec.timer !== null && watchHoldMoved(e.clientX - rec.x, e.clientY - rec.y)) { window.clearTimeout(rec.timer); holdRef.current = null; }
     };
     window.addEventListener("pointermove", onMove);
@@ -680,13 +744,13 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     };
   }, [endHold]);
   const onRootPointerDown = (e: React.PointerEvent<HTMLDivElement>): void => {
-    if (e.target !== e.currentTarget || e.button !== 0 || phaseRef.current !== "playing") return;
+    if (leavingRef.current || e.target !== e.currentTarget || e.button !== 0 || phaseRef.current !== "playing") return;
     endHold();
     const rec = { timer: null as number | null, x: e.clientX, y: e.clientY, before: null as number | null };
     rec.timer = window.setTimeout(() => {
       rec.timer = null;
       const h = getHandle();
-      if (h === null || h.element === null || phaseRef.current !== "playing") { holdRef.current = null; return; }
+      if (leavingRef.current || h === null || h.element === null || phaseRef.current !== "playing") { holdRef.current = null; return; }
       rec.before = h.element.playbackRate;
       h.element.playbackRate = WATCH_HOLD_RATE;
       heldRef.current = true;
@@ -696,9 +760,9 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
   };
 
   const onRootClick = (e: React.MouseEvent<HTMLDivElement>): void => {
-    // Only a click on the bare video (the layer itself; the gradient, the casing and the idle parts let clicks through) plays or pauses;
+    // Only a click on the bare video (the layer itself; the idle parts let clicks through) plays or pauses;
     // every control handles its own. The first click acts AT ONCE; a second one within the double-click time undoes it and asks for full screen.
-    if (e.target !== e.currentTarget) return;
+    if (leavingRef.current || e.target !== e.currentTarget) return;
     if (swallowClick.current) { swallowClick.current = false; return; } // this press closed the gear window / Up next panel: it only closes it
     const r = watchClickPlan(clickMem.current, { at: now(), endsHold: heldRef.current });
     clickMem.current = r.memory;
@@ -710,13 +774,13 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
       toggleFullscreen();
     }
   };
-  // Full screen (design 2.9): the wheel is the volume, 5 % a notch, with the text flash; elsewhere the page scrolls (the browser's).
+  // Full screen (design 2.9): the wheel is the volume, 1 % a notch, with the text flash; elsewhere the page scrolls (the browser's).
   const onRootWheel = (e: React.WheelEvent<HTMLDivElement>): void => {
-    if (!isFull || e.deltaY === 0) return;
+    if (leavingRef.current || !isFull || e.deltaY === 0) return;
     const v = sound.view();
     const d = e.deltaY < 0 ? WHEEL_VOLUME_STEP : -WHEEL_VOLUME_STEP;
     if (v.muted && d > 0) sound.setMuted(false);
-    sound.setVolume(v.volume + d);
+    sound.setVolume(Math.round((v.volume + d) * 100) / 100);
     flashText(volumeFlash(sound.view().volume));
   };
   const onFocusCapture = (e: React.FocusEvent<HTMLDivElement>): void => {
@@ -764,8 +828,13 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
     const hintWidthNow = hintEl !== null ? Math.ceil(hintEl.getBoundingClientRect().width) : 0;
     const next = watchRowFold({ room: row.clientWidth, timeWidth: parts2 !== null ? parts2.one : t !== null ? t.offsetWidth : 0, timeStackedWidth: parts2 !== null ? parts2.two : undefined, sliderOpen, hintWidth: hintWidthNow, hasChapter, hasMini: false,
       hasTheater: !inPager && layout === "two", hasAutoplay: hasAutoplay && !inPager, hasCaptions, hasUpNext: hasUpNextButton, noSkipButtons: inPager, hasExtra: hasRowExtra });
-    setFold((prev) => (prev.hint === next.hint && prev.chapter === next.chapter && prev.mini === next.mini && prev.theater === next.theater && prev.autoplay === next.autoplay
-      && prev.captions === next.captions && prev.upnext === next.upnext && prev.skip === next.skip && prev.stack === next.stack ? prev : next));
+    // A plain value, and only when it differs from what was last drawn: an updater function called after every render makes React queue a nested render
+    // while an update is pending (the "Maximum update depth exceeded" loop).
+    const prev = foldRef.current;
+    if (prev.hint === next.hint && prev.chapter === next.chapter && prev.mini === next.mini && prev.theater === next.theater && prev.autoplay === next.autoplay
+      && prev.captions === next.captions && prev.upnext === next.upnext && prev.skip === next.skip && prev.stack === next.stack) return;
+    foldRef.current = next;
+    setFold(next);
   }, [sliderOpen, hasChapter, hasAutoplay, hasCaptions, hasUpNextButton, hasRowExtra, inPager, layout]);
   React.useLayoutEffect(() => { measureRow(); });
   React.useEffect(() => {
@@ -827,10 +896,8 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
       + (!shown ? " is-idle" : "") + (instant ? " is-instant" : "") + (isFull ? " is-full" : "")} data-component="C-WATCH-CONTROLS" data-testid="watch-controls" data-shown={shown ? "true" : "false"}
       onPointerDown={onRootPointerDown} onClick={onRootClick} onWheel={onRootWheel}
       onFocusCapture={onFocusCapture} onBlurCapture={onBlurCapture}>
-      <div className="ts-wc__gradient" aria-hidden="true" data-testid="watch-gradient" />
-      <div className="ts-wc__casing" aria-hidden="true" />
       {isFull && props.topBar !== undefined && !inPager ? props.topBar : null}
-      <ReelsSeekFeedback seek={skipFb} rtl={typeof document !== "undefined" && document.dir === "rtl"} />
+      <ReelsSeekFeedback seek={leaving ? null : skipFb} rtl={typeof document !== "undefined" && document.dir === "rtl"} />
       {isFull && props.toasts !== undefined ? <ScreenToast host={props.toasts} /> : null}
       <ReelsFlash flash={flash === null ? null : flash.glyph} serial={flash === null ? undefined : flash.serial} />
       {/* The only things in the middle of the picture: one disc before the first play of a video that did not start, and at the end. */}
@@ -854,7 +921,7 @@ export function WatchControls(props: WatchControlsProps): React.ReactElement {
           {/* Loading: the button waits (disabled) and the ring in the stage speaks for it; it never leaves the row, so nothing jumps. */}
           <Btn icon={ended ? "restart" : running ? "pause" : "play"} circle="play" testId="watch-play" disabled={phase === "loading"}
             label={ended ? text("playerPlayAgain") : running ? text("playerPause") : text("playerPlay")} onPress={() => toggle(false)} />
-          {inPager ? null : <Btn icon="w-skip-next" label={text("playerNext")} circle="transport" disabled={upNext === undefined || !upNext.hasNext} testId="watch-next" onPress={goNext} />}
+          {inPager ? null : <Btn icon="w-skip-next" label={text("playerNext")} circle="transport" disabled={upNext === undefined || !(upNext.hasNext || upNext.canQueue === true)} testId="watch-next" onPress={goNext} />}
           <div className="ts-wc-volume" data-testid="watch-volume" onMouseEnter={() => setSliderOpen(true)} onMouseLeave={() => setSliderOpen(false)}
             onFocus={() => setSliderOpen(true)} onBlur={() => setSliderOpen(false)}>
             {/* The shared sound control (src/ui/SoundControl.tsx, layout "inline"): the button, three icons, the slider 0..100 % (0 mutes), the wheel. */}

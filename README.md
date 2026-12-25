@@ -2,7 +2,13 @@
 
 Toasty Stash's Home, Feed, Reels and For you screens, as a plugin for the web interface of the Stash media server. It runs in desktop browsers.
 
-Status: in development, not released. There is no release package yet, so you build it yourself.
+Download: the [Releases page](https://github.com/PracticalStudios/toasty-stash-plugin/releases/latest).
+
+## Requirements
+
+- A Stash server you run. Tested with Stash v0.31.1 and v0.32.1.
+- Python 3 available to Stash on the machine that runs the server.
+- A desktop browser.
 
 ## What is in this repository
 
@@ -12,7 +18,17 @@ Status: in development, not released. There is no release package yet, so you bu
 - `package.json`, `package-lock.json`, `tsconfig.json`, `esbuild.config.js`, `tools/` the build setup.
 - `NOTICE` third-party material that was copied into the source.
 
-## Build
+## Install
+
+1. From the [Releases page](https://github.com/PracticalStudios/toasty-stash-plugin/releases/latest), download the plugin zip under **Assets** (not "Source code").
+2. Unzip it into Stash's plugins folder, so that the folder `toasty-stash` sits inside it.
+3. In Stash, open Settings > Plugins and reload plugins.
+
+Stash starts the backend with the command `python`, so Python 3 must be available to Stash under that name. If it is not, change the interpreter on the `exec:` line of `toasty-stash/toasty-stash.yml`.
+
+If For you says Python didn't answer, enter the full path to the Python program in Stash's Settings > System (Python executable path), then reload. On Windows, the Microsoft Store shortcut named python is not Python.
+
+## Build from source
 
 You need Node.js and npm.
 
@@ -22,18 +38,11 @@ npm run typecheck
 npm run build
 ```
 
-The build writes `plugin/dist/`. React and the other libraries Stash already provides are not bundled; the plugin reads them from Stash at run time.
+The build writes `plugin/dist/`. React and the other libraries Stash already provides are not bundled; the plugin reads them from Stash at run time. To install a build of your own, create a folder named `toasty-stash` in Stash's plugins folder and copy into it:
 
-## Install
-
-1. In Stash's plugins folder, create a folder named `toasty-stash`.
-2. Copy these into it:
-   - `plugin/toasty-stash.yml` to `toasty-stash/toasty-stash.yml`
-   - the built `plugin/dist/` folder to `toasty-stash/dist/`
-   - the `.py` files of `backend/` to `toasty-stash/backend/`
-3. In Stash, open Settings > Plugins and reload plugins.
-
-Stash starts the backend with the command `python`, so Python 3 must be available to Stash under that name. If it is not, change the interpreter on the `exec:` line of the copied `toasty-stash.yml`.
+- `plugin/toasty-stash.yml` to `toasty-stash/toasty-stash.yml`
+- the built `plugin/dist/` folder to `toasty-stash/dist/`
+- the `.py` files of `backend/` to `toasty-stash/backend/`
 
 ## What it stores
 
@@ -45,3 +54,13 @@ The backend keeps its files in a `data` folder inside the installed plugin folde
 The backend talks only to your Stash server, at the address Stash gives it, and reads your library through Stash's GraphQL interface. It does not contact any other address. In the browser, the plugin also uses the browser's local storage on your computer.
 
 Stash's Settings > Tasks page lists the plugin's tasks, including one that deletes all of the plugin's data.
+
+## Support
+
+Toasty Stash is free. If you want to support its development, you can do it on Patreon: https://www.patreon.com/c/toastystash
+
+## License
+
+Toasty Stash plugin is free software under the GNU General Public License v3.0 (GPL-3.0). See [LICENSE](LICENSE). Third-party material and its licenses are listed in [NOTICE](NOTICE).
+
+Toasty Stash is not affiliated with the [Stash](https://github.com/stashapp/stash) project.

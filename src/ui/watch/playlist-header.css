@@ -1,0 +1,11 @@
+/* family: watch; blocks: ts-watch-plh (piece P8b): the header over Up next while a playlist plays (player_up_next_header.dart). Name (title small,
+   one line), the place "3 / 8" (body small, muted), then the Loop and Shuffle toggles. Pressed = the action colour. */
+.ts-watch-plh { display: flex; align-items: center; gap: var(--ts-space-2); min-width: 0; margin: 0 0 var(--ts-space-3); }
+.ts-watch-plh__text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.ts-watch-plh__name { font: var(--ts-title-sm); color: var(--ts-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-watch-plh__place { font: var(--ts-body-sm); color: var(--ts-text-muted); }
+.ts-watch-plh__btn { flex: none; }
+.ts-watch-plh__btn[aria-pressed="true"] { color: var(--ts-accent); }
+
+/* P5a: the "In Watch later" line of the facts row (the app's identity-strip chip, playlist_play icon): muted, beside the group links */
+.ts-wd__inlist { display: inline-flex; align-items: center; gap: var(--ts-space-1); color: var(--ts-text-muted); font: var(--ts-label-md); }

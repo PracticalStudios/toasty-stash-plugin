@@ -13,6 +13,8 @@ import type { PinnedState, ReelsChromeProps, ReelsNoticesProps } from "../ui/pro
 import { SoundControl } from "../ui/SoundControl";
 import { Icon } from "../ui/Icon";
 import { LikeButton } from "../ui/LikeButton";
+import { SaveButton } from "../ui/SaveButton";
+import type { SaveSlot } from "../ui/props";
 import { Pressable, classes } from "../ui/Pressable";
 import { resolveText, text } from "../ui/text";
 import { RAIL_INFO_BUTTON_ID } from "./Rail";
@@ -40,6 +42,8 @@ export interface ReelsChromeFrameProps extends ReelsChromeProps {
     readonly infoOpen: boolean;
     readonly onInfo: () => void;
     readonly onLike: (liked: boolean) => void;
+    /** P5c: the Save button, left of Like on the phone-width form. Absent = not drawn. */
+    readonly save?: SaveSlot | null;
   };
 }
 
@@ -112,6 +116,7 @@ export function ReelsChrome(props: ReelsChromeFrameProps): React.ReactElement {
               attrs={{ id: RAIL_INFO_BUTTON_ID, "aria-haspopup": "dialog" }} onPress={() => phoneActions.onInfo()}>
               <span className="ts-icon ts-icon--info" aria-hidden="true" />
             </Pressable>
+          {phoneActions.save ? <SaveButton look="onMedia" saved={phoneActions.save.saved} busy={phoneActions.save.busy} disabled={phoneActions.disabled} onSave={phoneActions.save.onSave} onSaveTo={phoneActions.save.onSaveTo} /> : null}
           <LikeButton componentId="C-R17" look="onMedia" liked={phoneActions.liked} onToggle={phoneActions.onLike} />
         </div>
       ) : null}

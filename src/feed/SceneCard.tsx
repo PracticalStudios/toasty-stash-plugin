@@ -5,7 +5,7 @@
 import * as React from "react";
 import { CardHeaderRow, CardFooter } from "./CardParts";
 import type { CardPins, SceneHeaderProps } from "./CardParts";
-import type { PressInfo } from "../ui/props";
+import type { PressInfo, SaveSlot } from "../ui/props";
 
 export interface SceneCardProps {
   /** Title, link address, performers, studio, avatar and the callbacks of the header row (kind is always a scene here). */
@@ -16,13 +16,17 @@ export interface SceneCardProps {
   readonly meh: boolean;
   readonly onLike: (liked: boolean) => void;
   readonly onMeh: (on: boolean) => void;
+  /** The Save button (P5b): absent = not drawn. */
+  readonly save?: SaveSlot | null;
   /** Forced looks for the component gallery only; the live card leaves it out. */
   readonly pins?: CardPins;
 }
 
 export function SceneCard(props: SceneCardProps): React.ReactElement {
-  const { header, media, liked, meh, onLike, onMeh, pins } = props;
+  const { header, media, liked, meh, onLike, onMeh, pins, save } = props;
   const onContextMenu = (e: React.MouseEvent<HTMLElement>): void => {
+    // The Save button answers its own right-click (the Save to window): the card's menu does not open with it.
+    if (e.target instanceof Element && e.target.closest(".ts-save") !== null) return;
     e.preventDefault();
     // A keyboard menu key (or Shift + F10) gives no pointer position: the menu opens at the card, not at a point.
     const keyboard = e.clientX === 0 && e.clientY === 0;
@@ -35,7 +39,7 @@ export function SceneCard(props: SceneCardProps): React.ReactElement {
     <article className="ts-feed-card" data-component="C-F12" onContextMenu={onContextMenu}>
       <CardHeaderRow header={header} pins={pins} />
       {media}
-      <CardFooter liked={liked} meh={meh} onLike={onLike} onMeh={onMeh} pins={pins} />
+      <CardFooter liked={liked} meh={meh} onLike={onLike} onMeh={onMeh} pins={pins} save={save} />
     </article>
   );
 }

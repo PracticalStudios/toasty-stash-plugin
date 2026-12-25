@@ -1,7 +1,9 @@
 /**
  * SR-03 / SR-04: the search results page (G-SHELL-002, 007, 008, 009, 010, 011, 016, 017, 020, 023). Scope correction 1 item 10:
  * the scenes whose title (or whose matched name) has the words, as Home's scene cards in Home's grid, and a row of links to
- * Stash's own list pages of the other kinds with the words. No chips, sections, top-result row, suggestions or recent searches.
+ * Stash's own list pages of the other kinds with the words, and (stage 2) the top result card and the names band above the scenes (src/search/TopResult.tsx).
+ * No chips or per-kind sections yet. The page with no words (or too few)
+ * is the app's before-typing page (Discover.tsx).
  *
  * Glue only: the query is src/search/controller.ts (SR-01), the cards, the grid with its footer-spinner paging and its place
  * are Home's (src/home/ChipList.tsx -> Grid.tsx -> RowCard.tsx), the card's address and click are src/home/itemOpen.ts, the
@@ -23,9 +25,22 @@
 import * as React from "react";
 import { useHistory, useLocation } from "react-router-dom";
 import type { SearchController, SearchEntity, SearchReadKind, SearchState } from "./api";
-import { createSearchController, createSearchSource, SEARCH_LINK_KINDS, SEARCH_MIN_CHARS, searchRouteOf, stashListHref } from "./api";
+import { createSearchController, createSearchSource, SEARCH_LINK_KINDS, SEARCH_MIN_CHARS, searchHref, searchRouteOf, stashListHref } from "./api";
+import Discover from "./Discover";
+import { noteUserSearch } from "./suggest/intent";
+import { ScreenToast } from "../shell/ScreenToast";
 import type { PageView } from "./pageRules";
-import { failedKindKey, isPlainClick, linkKindKey, pageViewOf, routerPathOf, topLineKey } from "./pageRules";
+import { failedKindKey, isPlainClick, linkKindKey, pageViewOf, routerPathOf, SEARCH_TOP_PHONE_CARDS, searchSectionCap, sortLabelKey, topLineKey } from "./pageRules";
+import { rowGridColumns } from "../home/Grid";
+import type { SearchSortPick } from "./sort";
+import { isDefaultSearchSort, sameSearchSort, SEARCH_DEFAULT_SORT, searchSortOf, setSearchSortParams, settledSearchSort } from "./sort";
+import { HomeSortControl } from "../home/SortControl";
+import { shellOverlayHistory } from "../shell/Drawer";
+import { addressHistoryOf } from "../core/history";
+import { NamesBand, ScenesHeading, TextScenesHeading, TopCard } from "./TopResult";
+import { Button } from "../ui/Button";
+import { pictureOf } from "./suggest/rules";
+import { searchIdsKey, searchListHrefOf } from "../watch/searchList";
 import { isConnectivityError } from "../core/errors";
 import { watchSearchState } from "./suggest/session";
 import type { BrowseItem, ItemOpenTarget } from "../home/api";
@@ -40,10 +55,13 @@ import { watchOpenState } from "../watch/shape";
 import { Menu } from "../ui/Menu";
 import { keepFocusClear } from "../ui/keepFocusClear";
 import { QuietLine } from "../ui/QuietLine";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
+import { usePaneKey } from "../ui/usePaneKey";
 import { Skeleton } from "../ui/Skeleton";
 import { StateBlock } from "../ui/StateBlock";
 import { resolveText, text, webText } from "../ui/text";
 import { ensureScreensStylesheet, screenServices } from "../shell/screenServices";
+import { useOnline } from "../ui/useOnline";
 import type { ScreenServices } from "../shell/screenServices";
 import { ScreenFrame } from "../shell/ScreenFrame";
 
@@ -70,6 +88,31 @@ function searchSession(): SearchSession {
   session = { services: s, controller };
   watchSearchState(controller); // SG-01: stores a search that found something (reads the state only)
   return session;
+}
+
+/** The saved-place id of a results list: the words, and the Sort pick when it is not newest first (another order is another list). */
+function listIdOf(q: string, sort: SearchSortPick): string {
+  return "search:" + q + (isDefaultSearchSort(sort) ? "" : "|" + sort.key + "|" + sort.direction + "|" + String(sort.seed));
+}
+
+/** The columns of the media grid at this window (measured on a hidden probe that has the list body's padding, as ChipList measures its own body); 4 until measured. */
+function useGridColumns(ref: React.RefObject<HTMLElement>, active: boolean): number {
+  const [cols, setCols] = React.useState(4);
+  React.useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null || !active) return undefined;
+    const read = (): void => {
+      const cs = window.getComputedStyle(el);
+      const w = el.getBoundingClientRect().width - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+      if (w > 0) setCols(rowGridColumns("media", w));
+    };
+    read();
+    if (typeof ResizeObserver === "undefined") { window.addEventListener("resize", read); return () => window.removeEventListener("resize", read); }
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, active]);
+  return cols;
 }
 
 function useSearchState(c: SearchController): SearchState {
@@ -136,21 +179,20 @@ function LinksRow(props: { readonly q: string; readonly onGo: (href: string) => 
   );
 }
 
-/** The one quiet line that names the entity the scenes belong to ("Scenes with <name>", the app's header of a name's scenes,
- *  search_top_result.dart searchScenesOfTitle); the name is a link to Stash's page of it. */
-function TopLine(props: { readonly top: SearchEntity; readonly onGo: (href: string) => void }): React.ReactElement {
-  const { top } = props;
-  const MARK = "\u0001";
-  const sentence = resolveText(text(topLineKey(top.kind), { name: MARK }));
-  const at = sentence.indexOf(MARK);
-  const before = at < 0 ? sentence : sentence.slice(0, at);
-  const after = at < 0 ? "" : sentence.slice(at + 1);
+/** The row above the scenes: the heading "Scenes with X" when a name is the top result (stage 2; search_top_result.dart searchScenesOfTitle) and the
+ *  Sort pill (stage 1; search_kind_list.dart). Play all is on the top result card (the app has it nowhere else). */
+function SortBar(props: { readonly heading: React.ReactNode; readonly all?: React.ReactNode; readonly pick: SearchSortPick;
+  readonly onPick: (p: SearchSortPick) => void; readonly overlays: ReturnType<typeof shellOverlayHistory>; readonly noSort?: boolean }): React.ReactElement {
+  const { pick, onPick } = props;
   return (
-    <p className="ts-search-top" data-component="C-SE03" data-top-kind={top.kind}>
-      {before}
-      <PageLink className="ts-search-top__name" href={stashHref(top.kind, top.id)} onGo={props.onGo}>{top.name}</PageLink>
-      {after}
-    </p>
+    <div className="ts-search-bar" data-component="C-SE50">
+      {props.heading}
+      {props.all ?? null}
+      {props.noSort === true ? null : (
+        <HomeSortControl kind="scene" pick={{ key: pick.key, direction: pick.direction }} changed={!isDefaultSearchSort(pick)} overlays={props.overlays}
+          chipText={textOfKey(sortLabelKey(pick))} onPick={(p) => onPick(settledSearchSort(p))} onReset={() => onPick(SEARCH_DEFAULT_SORT)} />
+      )}
+    </div>
   );
 }
 
@@ -200,30 +242,112 @@ export default function Search(): React.ReactElement {
   const route = searchRouteOf(location.search);
   const q = route.q;
   const st = useSearchState(c);
+  /** The "history cleared" toast is drawn once the Clear button of the before-typing page was pressed. */
+  const [toastOn, setToastOn] = React.useState(false);
 
   // The address is the truth: every change of the words starts (or keeps) that search. An arrival that is not Back / Forward is
   // a NEW search (`fresh`): it reads again, forgets the saved place and starts at the top. `arrived` is the navigation (its
   // key) already handled; until then the page waits (never a flash of the old list at its old place).
   const arrived = React.useRef<unknown>(UNSEEN);
   const freshArrival = arrived.current !== location.key && router.action !== "POP";
+  // Stage 1 Sort: the pick rides in the address (`sort`, `dir`, `seed`), so Back, a reload and a copied link keep it; an address without it (a new
+  // search) is newest first. A pick made on this page is written into the address with replaceState (the router is not told: the page keeps its
+  // place and the names are not read again) and held here for this entry.
+  const addrSort = React.useMemo(() => searchSortOf(location.search) ?? SEARCH_DEFAULT_SORT, [location.search]);
+  const [picked, setPicked] = React.useState<{ readonly key: unknown; readonly pick: SearchSortPick } | null>(null);
+  const sortPick = picked !== null && picked.key === location.key ? picked.pick : addrSort;
+  const addrSortNow = React.useRef(addrSort);
+  addrSortNow.current = addrSort;
   React.useEffect(() => {
     const fresh = arrived.current !== location.key && router.action !== "POP";
     arrived.current = location.key;
     if (fresh) {
-      s.restore.take("search:" + q);
+      s.restore.take(listIdOf(q, addrSortNow.current));
       window.scrollTo(0, 0);
     }
-    void c.applyRoute({ q }, { fresh });
-  }, [c, s, router, q, location.key]);
+    void c.applyRoute({ q, sort: addrSortNow.current }, { fresh });
+  }, [c, s, router, q, location.key]); // the address's sort is read on ARRIVAL only: the router's `search` lags the picks written with replaceState
+  const overlays = React.useMemo(shellOverlayHistory, []);
+  // The pick is written into the address once the Sort window is closed and its history entry is gone: the window is an overlay entry on the history
+  // stack, and an address written onto it would be popped with it (src/core/history.ts). `wanted` is the pick the address must carry.
+  const wanted = React.useRef<{ readonly path: string; readonly pick: SearchSortPick } | null>(null);
+  const writeAddress = React.useCallback((): void => {
+    const w = wanted.current;
+    if (w === null || overlays.depth() > 0) return;
+    const settled = addressHistoryOf(overlays)?.whenSettled() ?? Promise.resolve();
+    void settled.then(() => {
+      const cur = wanted.current;
+      if (cur === null || overlays.depth() > 0) return;
+      wanted.current = null;
+      try {
+        const u = new URL(window.location.href);
+        if (u.pathname !== cur.path) return; // the reader moved elsewhere meanwhile: nothing of ours is written there
+        setSearchSortParams(u.searchParams, cur.pick);
+        window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+      } catch { /* an address that cannot be written: the pick still applies for this visit */ }
+    });
+  }, [overlays]);
+  React.useEffect(() => overlays.subscribe((depth) => { if (depth === 0) window.setTimeout(writeAddress, 0); }), [overlays, writeAddress]);
+  const onSort = React.useCallback((next: SearchSortPick) => {
+    if (sameSearchSort(next, sortPick)) return;
+    setPicked({ key: location.key, pick: next });
+    wanted.current = { path: window.location.pathname, pick: next };
+    window.setTimeout(writeAddress, 0); // after the window's own close (the pick closes it right after this call)
+    s.restore.take(listIdOf(q, next)); // a new order is a new list (its own saved place) and starts at the top
+    try { window.scrollTo(0, 0); } catch { /* no scrolling in this environment */ }
+    void c.applyRoute({ q, sort: next }, { fresh: false });
+  }, [c, s, q, sortPick, location.key, writeAddress]);
   // Leaving the page: abort the reads still running and drop the Online subscription (the shown list stays for Back).
   React.useEffect(() => () => c.pause(), [c]);
+
+  // Arriving on an empty search page puts the caret in the field (the page exists to type into; the app's search screen autofocuses its field).
+  // At the narrow width the field is folded into the strip's magnifier: that button opens it, and the strip focuses it. Tried for about a second
+  // (the strip may not be drawn yet); never takes the focus from another text field the reader is already in.
+  React.useEffect(() => {
+    if (q !== "") return undefined;
+    let tries = 0;
+    let timer = 0;
+    const attempt = (): void => {
+      const input = document.querySelector<HTMLInputElement>(".ts-search__input");
+      const active = document.activeElement;
+      if (active instanceof HTMLInputElement && active !== input) return;
+      if (input !== null) {
+        // The focus is the page's, not the reader's: the suggestion panel stays shut for it (it would cover the page's own "Recent searches"); a click opens it.
+        input.dataset.tsAuto = String(Date.now());
+        if (input.getClientRects().length > 0) { if (active !== input) input.focus(); return; }
+        const find = input.closest<HTMLElement>("[data-toasty-strip]")?.querySelector<HTMLElement>(".ts-strip__find");
+        if (find) { find.click(); return; }
+      }
+      if (++tries < 20) timer = window.setTimeout(attempt, 50);
+    };
+    attempt();
+    return () => window.clearTimeout(timer);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // The strip's field emptied (the text deleted, or its clear X pressed): the page goes back to the address without `?q=` (the app's discover
+  // view returns when the text is cleared). The field is the strip's (start-up code), so this page listens to it from outside.
+  const wordsNow = React.useRef(q);
+  wordsNow.current = q;
+  React.useEffect(() => {
+    const emptied = (): void => { if (wordsNow.current !== "") router.replace(routerPathOf(searchHref({ q: "" }), document.baseURI)); };
+    const onInput = (e: Event): void => {
+      const t = e.target;
+      if (t instanceof HTMLInputElement && t.classList.contains("ts-search__input") && t.value === "") emptied();
+    };
+    const onClick = (e: MouseEvent): void => {
+      if (e.target instanceof Element && e.target.closest(".ts-search__clear") !== null) emptied();
+    };
+    document.addEventListener("input", onInput, true);
+    document.addEventListener("click", onClick, true);
+    return () => { document.removeEventListener("input", onInput, true); document.removeEventListener("click", onClick, true); };
+  }, [router]);
 
   const read = pageViewOf(q, st, (x) => x.failure !== null && isConnectivityError(x.failure));
   const view: PageView = freshArrival && read.kind !== "idle" && read.kind !== "tooShort" ? { kind: "waiting", stalled: false } : read;
 
-  // One reveal: only a page that was waiting in this mount fades in (a Back to a list already there appears at once).
-  const waited = React.useRef(false);
-  if (view.kind === "waiting") waited.current = true;
+  // One fade: the data region's own 220 ms reveal is off; a change of what the region shows (waiting / error / empty / results / the before-typing page)
+  // crossfades 150 ms through PaneCrossfade (a Back to a list already there appears at once, a first render never animates).
+  const regionKey = usePaneKey(view.kind === "idle" || view.kind === "tooShort" ? "discover" : view.kind);
 
   // ---- opening (rule H6, as Home does it) ----
   const go = React.useCallback((href: string) => router.push(routerPathOf(href, document.baseURI)), [router]);
@@ -240,6 +364,30 @@ export default function Search(): React.ReactElement {
   const open = React.useCallback((item: BrowseItem, _info: PressInfo) => openTarget(itemOpenTarget(item, "search"), item), [openTarget]);
   const hrefOf = React.useCallback((item: BrowseItem) => itemHref(item, undefined, watchList), [watchList]);
 
+  const probeRef = React.useRef<HTMLDivElement>(null);
+  const columns = useGridColumns(probeRef, view.kind === "ready" || view.kind === "empty");
+  /** "Scenes with X": whole rows of the grid, as the app caps it (searchSectionCap(columns, 4)). */
+  const topItems = React.useMemo(() => st.topScenes.slice(0, searchSectionCap(columns, SEARCH_TOP_PHONE_CARDS)), [st.topScenes, columns]);
+
+  // The text matches under "Scenes" leave out the scenes already shown under "Scenes with X" (search_results.dart `shown`).
+  const textItems = React.useMemo(() => {
+    if (topItems.length === 0) return st.items;
+    const shown = new Set(topItems.map((i) => i.id));
+    return st.items.filter((i) => !shown.has(i.id));
+  }, [st.items, topItems]);
+  // ---- Play all (stage 1; on the top result card since stage 2):the first shown scene on the watch page as a list: the results in the shown order are its Up next ----
+  const playList = React.useCallback((item: BrowseItem | undefined, top: SearchEntity | null, pos: number, skip?: ReadonlyArray<string>) => {
+    if (item === undefined || st.reordering) return;
+    const target = itemOpenTarget(item, "search");
+    if (target.kind !== "watch_page") return;
+    const list = { q, sort: st.sort, top: top === null ? null : { kind: top.kind, id: top.id, name: top.name }, skip };
+    try { sessionStorage.removeItem(searchIdsKey(list)); } catch { /* no storage */ }
+    const href = searchListHrefOf(target.href, list, pos);
+    router.push(routerPathOf(href, document.baseURI), watchOpenState(target.poster));
+  }, [st.reordering, st.sort, q, router]);
+  // The top name's OWN scenes are the queue (the app's top.scenesQuery): the first of them starts it; none = nothing to play.
+  const playAll = React.useCallback(() => { if (st.top !== null) playList(st.topScenes[0], st.top, 0); }, [st.top, st.topScenes, playList]);
+
   // ---- the card menu (row 017): the button, the Menu key and a right click (which also offers "Open in new tab") ----
   const [menu, setMenu] = React.useState<{ readonly item: BrowseItem; readonly anchor: HTMLElement | { x: number; y: number } | null;
     readonly rightClick: boolean } | null>(null);
@@ -249,18 +397,26 @@ export default function Search(): React.ReactElement {
     rightClick.current = false;
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setMenu({ item, anchor: info.at ?? active, rightClick: rc });
+    if (item.kind === "scene") setToastOn(true); // the "O-counter +1" row answers with a toast (and its Undo)
   }, []);
   const onBodyContextMenu = React.useCallback((e: React.MouseEvent<HTMLElement>) => {
     const target = e.target instanceof Element ? e.target : null;
     rightClick.current = target !== null && target.closest(".ts-card, .ts-tile") !== null;
     window.setTimeout(() => { rightClick.current = false; }, 0);
   }, []);
+  const isOnline = useOnline(screenServices().online);
   const menuItems = React.useMemo<MenuItemSpec[]>(() => {
     if (menu === null) return [];
     // Search has no For you rows (the app's search card menu is Details only): forYou false, no feedback.
-    const deps: HomeMenuDeps = { navigate: (t) => openTarget(t, menu.item), forYou: false, watchList };
+    // "Play from here": the section the card stands in, as shown ("Scenes with X", else "Scenes", which leaves out the ones above), from that card.
+    const same = (i: BrowseItem): boolean => i.id === menu.item.id;
+    const ofTop = st.top !== null && topItems.some(same);
+    const list = ofTop ? st.topScenes : textItems;
+    const at = list.findIndex(same);
+    const playFromHere = menu.item.kind === "scene" && at >= 0 && !st.reordering ? () => playList(list[at], ofTop ? st.top : null, at, ofTop ? undefined : topItems.map((i) => i.id)) : undefined;
+    const deps: HomeMenuDeps = { navigate: (t) => openTarget(t, menu.item), forYou: false, watchList, offline: () => !isOnline, playFromHere };
     return menu.rightClick ? homeCardMenuForRightClick(menu.item, deps) : homeCardMenuItems(menu.item, deps);
-  }, [menu, openTarget, watchList]);
+  }, [menu, openTarget, watchList, isOnline, st.top, st.topScenes, st.reordering, textItems, topItems, playList]);
   React.useEffect(() => {
     if (menu !== null && menuItems.length === 0) setMenu(null);
   }, [menu, menuItems]);
@@ -272,9 +428,14 @@ export default function Search(): React.ReactElement {
   const folds = React.useCallback(() => null, []);
   const browseAllScenes = React.useCallback(() => go(new URL("scenes", document.baseURI).pathname), [go]);
 
+  /** An entity's picture address (the name read's path through the server's media rule; Stash's generated default is none). */
+  const entityPicture = React.useCallback((e: { readonly imagePath?: string | null }) => pictureOf(s.stash.mediaUrl(e.imagePath ?? null)), [s]);
+
+  const topCard = React.useMemo(() => (st.top === null ? null : st.topTotal === null ? st.top : { ...st.top, sceneCount: st.topTotal }), [st.top, st.topTotal]);
+
   // ---- the data region ----
   let region: React.ReactNode = null;
-  const fadeClass = waited.current ? "ts-search-page__data is-reveal" : "ts-search-page__data";
+  const fadeClass = "ts-search-page__data";
   if (view.kind === "waiting") {
     region = (
       <div key="waiting" className="ts-search-page__data">
@@ -295,33 +456,72 @@ export default function Search(): React.ReactElement {
       </div>
     );
   } else if (view.kind === "empty" || view.kind === "ready") {
-    const failed = st.failedKinds.map((k) => <FailedLine key={k} kind={k} onRetry={() => void c.retry(k)} />);
+    const textFailed = st.failedKinds.includes("text");
+    const failed = st.failedKinds.filter((k) => k !== "text").map((k) => <FailedLine key={k} kind={k} onRetry={() => void c.retry(k)} />);
+    const hasBand = st.names.performers.length > 0 || st.names.others.length > 0;
+    const topHref = st.top === null ? "" : stashHref(st.top.kind, st.top.id);
+    const listClass = st.reordering ? "ts-search-page__list is-reordering" : "ts-search-page__list";
+    const topShown = topItems.length;
+    // The Sort pill sits once, at the start of the first scene section: the name's own scenes ("Scenes with X") come first, then the text matches ("Scenes").
+    const topAll = st.top !== null && st.topTotal !== null && st.topTotal > topShown ? (
+      <Button variant="text" size="sm" text={text("searchAllCount", { count: st.topTotal.toLocaleString() })} href={topHref} onPress={() => go(topHref)}
+        ariaLabel={text("searchAllSemantic", { kind: resolveText(text(topLineKey(st.top.kind), { name: st.top.name })) })} />
+    ) : undefined;
     region = (
       <div key={"data:" + q} className={fadeClass}>
-        {view.kind === "ready" && st.top !== null ? <TopLine top={st.top} onGo={go} /> : null}
+        <div ref={probeRef} className="ts-home-list__body" aria-hidden="true" style={{ height: 0, paddingTop: 0, paddingBottom: 0, overflow: "hidden", visibility: "hidden" }} />
         {failed}
+        {view.kind === "ready" && (st.top !== null || hasBand) ? (
+          <div className={st.top !== null && hasBand ? "ts-search-lead has-band" : "ts-search-lead"}>
+            {topCard !== null ? (
+              <TopCard top={topCard} pictureOf={entityPicture} href={topHref} onOpen={() => go(topHref)} onPlayAll={topShown > 0 ? playAll : null} />
+            ) : null}
+            <NamesBand names={st.names} pictureOf={entityPicture} hrefOf={(e) => stashHref(e.kind, e.id)} onOpen={(e) => go(stashHref(e.kind, e.id))}
+              allHref={stashListHref("performers", q)} onAll={() => go(stashListHref("performers", q))} />
+          </div>
+        ) : null}
+        {view.kind === "ready" && st.top !== null && topShown > 0 ? (
+          <React.Fragment>
+            <SortBar heading={<ScenesHeading top={st.top} />} all={topAll} pick={sortPick} onPick={onSort} overlays={overlays} />
+            <div className={listClass + " ts-search-page__list--top"} onContextMenuCapture={onBodyContextMenu}>
+              <ChipList key={"top:" + listIdOf(q, st.sort)} componentId="C-H23" phase="ready" items={topItems} layout={null} head={0} columns={4} grid="media"
+                total={null} footer="exhausted" refreshing={false} restoreIndex={null} empty={null} failure={null} folds={folds}
+                onEndReached={noop} onRetry={retryAll} onRetryMore={noop} onOpen={open}
+                onMenu={onMenu} onScrollIndex={noop} hrefOf={hrefOf} generation={undefined} pinVar="--ts-search-pin-h" />
+            </div>
+          </React.Fragment>
+        ) : null}
+        {view.kind === "ready" && textFailed ? <FailedLine kind="text" onRetry={() => void c.retry("text")} /> : null}
+        {view.kind === "ready" && textItems.length > 0 ? (
+          <SortBar heading={st.top !== null ? <TextScenesHeading /> : null} pick={sortPick} onPick={onSort} overlays={overlays}
+            all={<Button variant="text" size="sm" icon="play-rounded" text={text("browsePlayAll")} onPress={() => playList(textItems[0], null, 0, topItems.map((i) => i.id))} />}
+            noSort={st.top !== null && topShown > 0} />
+        ) : null}
         {view.kind === "empty" ? (
           <div className="ts-search-page__block">
             <StateBlock componentId="C-SE41" kind="empty" icon={SEARCH_OFF} title={text("searchNoResults", { query: q })}
               action={{ text: text("searchBrowseAllScenes"), onPress: browseAllScenes }} />
           </div>
-        ) : (
-          <div onContextMenuCapture={onBodyContextMenu}>
-            <ChipList key={q} componentId="C-H23" phase="ready" items={st.items} layout={null} head={0} columns={4} grid="media"
+        ) : textItems.length > 0 ? (
+          <div className={listClass} onContextMenuCapture={onBodyContextMenu}>
+            <ChipList key={listIdOf(q, st.sort)} componentId="C-H23" phase="ready" items={textItems} layout={null} head={0} columns={4} grid="media"
               total={null} footer={footerOf(st)} refreshing={false} restoreIndex={null} empty={null} failure={null} folds={folds}
               onEndReached={() => void c.loadMore()} onRetry={retryAll} onRetryMore={() => void c.loadMore()} onOpen={open}
               onMenu={onMenu} onScrollIndex={noop} hrefOf={hrefOf} generation={undefined}
-              restore={{ store: s.restore, listId: "search:" + q }} pinVar="--ts-search-pin-h" />
+              restore={{ store: s.restore, listId: listIdOf(q, st.sort) }} pinVar="--ts-search-pin-h" />
           </div>
-        )}
+        ) : null}
       </div>
     );
   } else {
-    // idle: nothing searched; tooShort: the words are shorter than the minimum (the app's own sentence for it).
+    // idle: nothing searched; tooShort: the words are shorter than the minimum (the app's own sentence for it, on top). Both show the
+    // app's before-typing page: recent searches, "Search in", your performers, top tags (Discover.tsx).
     region = (
-      <div key={view.kind} className="ts-search-page__block">
-        <StateBlock componentId="C-SE15" kind="empty" icon="search"
-          title={view.kind === "tooShort" ? text("searchMinChars", { count: SEARCH_MIN_CHARS }) : text("searchRecentEmpty")} />
+      <div key="discover" className="ts-search-page__discover">
+        {view.kind === "tooShort" ? <QuietLine componentId="C-SE15" icon="search" text={text("searchMinChars", { count: SEARCH_MIN_CHARS })} /> : null}
+        <Discover stash={s.stash} linksRow={<LinksRow q="" onGo={go} />} onSearch={(w) => { noteUserSearch(w); go(searchHref({ q: w })); }}
+          onGo={go} onCleared={() => { setToastOn(true); s.toasts.show({ text: text("searchHistoryCleared") }); }} />
+        {toastOn ? <ScreenToast host={s.toasts} /> : null}
       </div>
     );
   }
@@ -373,7 +573,8 @@ export default function Search(): React.ReactElement {
           <LinksRow q={q} onGo={go} />
         </header>
       ) : null}
-      {region}
+      <PaneCrossfade contentKey={regionKey}>{region}</PaneCrossfade>
+      {toastOn && showFrame ? <ScreenToast host={s.toasts} /> : null}
       <Menu open={menu !== null && menuItems.length > 0} anchor={menu !== null ? menu.anchor : null} items={menuItems}
         onDismiss={() => setMenu(null)} />
     </ScreenFrame>

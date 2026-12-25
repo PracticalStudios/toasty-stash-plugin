@@ -19,8 +19,10 @@ import { Spinner } from "../ui/Spinner";
 import { formatTime } from "../engine/math";
 import { feedNeverFoldKey } from "../feed/actions";
 import { PhotoSets } from "./PhotoSets";
+import { galleryDisplayTitle } from "./galleryTitle";
 import { StudioLink } from "./StudioLink";
 import { ListEnd } from "./ChipList";
+import { cardPrefs } from "../core/cardPrefs";
 import { useGuardedPlace } from "./placeGuard";
 import type { VirtualListExtras } from "../ui/VirtualList";
 
@@ -55,7 +57,7 @@ function viewOf(item: BrowseItem): CardView {
   if (item.kind === "gallery") {
     const c = item.card;
     return {
-      title: titleOf(c.title, c.files),
+      title: galleryDisplayTitle(c),
       cover: c.paths.cover ? c.paths.cover : null,
       preview: null,
       studio: c.studio ? c.studio.name : null,
@@ -129,10 +131,15 @@ export function HomeCard(props: HomeCardProps & HomeCardExtras): React.ReactElem
   const extra = v.performers.length > 2 ? v.performers.length - 2 : 0;
   const cls = classes("ts-card", pin === "hover" && "is-hover", pin === "pressed" && "is-pressed");
 
+  // The Organized mark sits beside the specs at the bottom end of the picture (the app's mediaBadge in the bottom-end group).
+  const organized = props.organizedBadge && (item.card as { readonly organized?: boolean | null }).organized === true;
   const overlays = (
     <React.Fragment>
-      {v.specs !== null ? (
-        <span className="ts-thumb__specs">{v.specs.res !== null ? <b>{v.specs.res}</b> : null}{" " + v.specs.dur}</span>
+      {v.specs !== null || organized ? (
+        <span className="ts-thumb__specs">
+          {v.specs !== null ? <React.Fragment>{v.specs.res !== null ? <b>{v.specs.res}</b> : null}{" " + v.specs.dur}</React.Fragment> : null}
+          {organized ? <span className="ts-thumb__organized" role="img" aria-label={resolveText(text("browseOrganized"))}><span className="ts-icon ts-icon--check" aria-hidden="true" /></span> : null}
+        </span>
       ) : null}
       {v.progress !== null ? (
         <span className="ts-thumb__progress" aria-hidden="true" style={{ ["--ts-progress" as string]: String(v.progress) } as React.CSSProperties} />
@@ -306,7 +313,7 @@ export function ForYouList(props: ChipListProps & Pick<ForYouListExtras, "restor
     const st = stateOf(item);
     return (
       <HomeCard key={key} componentId="C-H17" item={item} variant={item.kind === "gallery" ? "gallery" : item.kind === "image" ? "image" : "scene"}
-        showPerformer={true} organizedBadge={false} previewEnabled={true} folded={st.own}
+        showPerformer={true} organizedBadge={cardPrefs().showOrganizedBadge} previewEnabled={cardPrefs().homePreviews} folded={st.own}
         foldLook={rowFolded || cardCols === 1 ? "compact" : "slot"} collapsing={st.collapsing} touchKey={key}
         href={hrefOf ? hrefOf(item) : undefined} onOpenPerformer={onOpenPerformer}
         onPress={(info) => onOpen(item, info)} onMenu={(info) => onMenu(item, info)} />

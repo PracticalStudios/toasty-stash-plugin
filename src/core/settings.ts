@@ -1,6 +1,7 @@
 /**
- * ST-03 (rule B-SETTING): where the values the three screens read come from. There is NO settings page (scope
- * correction 1); this module draws nothing, stores nothing and shows no notice.
+ * ST-03 (rule B-SETTING): where the values the three screens read come from. The plugin's settings screen (owner 2026-11-19,
+ * src/settings/) edits six of them through src/settings/prefs.ts and passes them in as a ScreenPrefsSource; this module draws nothing,
+ * stores nothing and shows no notice.
  *
  * Source of truth: ref/DATA-CONTRACT.md table "Where each setting comes from" and PLAN.md B14. Three kinds of value:
  *  1. Stash's own settings: read through `StashData.playPolicy()` (trackActivity, missing = on; minimumPlayPercent,
@@ -69,8 +70,18 @@ export interface ScreenSettings {
   readonly resumeClearPercent: number;
 }
 
-/** The constants only (no Stash read): what get() returns before the first load and what a failed read leaves. */
-export function defaultScreenSettings(stash: StashSettings = STASH_SETTING_DEFAULTS, known = false): ScreenSettings {
+/** The values the settings screen can change (settings/prefs.ts; owner 2026-11-19): read from the user store at the moment of the call. */
+export type ScreenPrefValues = Pick<ScreenSettings, "homePreviews" | "showOrganizedBadge" | "pageSize" | "preloadNext" | "skipForwardSeconds" | "skipBackSeconds">;
+/** Where those values come from (settings/prefs.ts screenPrefsSource); absent = the app's constants. */
+export interface ScreenPrefsSource {
+  read(): ScreenPrefValues;
+  /** Told after any of them may have changed. Returns the unsubscribe function. */
+  subscribe(listener: () => void): () => void;
+}
+
+/** The constants only (no Stash read): what get() returns before the first load and what a failed read leaves. `prefs` are the settings
+ *  screen's values; without them the app's defaults. */
+export function defaultScreenSettings(stash: StashSettings = STASH_SETTING_DEFAULTS, known = false, prefs?: ScreenPrefValues): ScreenSettings {
   return Object.freeze({
     // a failure never turns play reporting on: until a read has succeeded, trackActivity is false as well (review B5)
     trackActivity: known ? stash.trackActivity : false,
@@ -78,15 +89,15 @@ export function defaultScreenSettings(stash: StashSettings = STASH_SETTING_DEFAU
     stashSettingsKnown: known,
     savePlayHistory: APP_DEFAULTS.savePlayHistory,
     playActivityOn: known && APP_DEFAULTS.savePlayHistory && stash.trackActivity,
-    homePreviews: APP_DEFAULTS.homePreviews,
-    showOrganizedBadge: APP_DEFAULTS.showOrganizedBadge,
-    pageSize: APP_DEFAULTS.pageSize,
+    homePreviews: prefs ? prefs.homePreviews : APP_DEFAULTS.homePreviews,
+    showOrganizedBadge: prefs ? prefs.showOrganizedBadge : APP_DEFAULTS.showOrganizedBadge,
+    pageSize: prefs ? prefs.pageSize : APP_DEFAULTS.pageSize,
     feedPageSize: FEED_PAGE_SIZE,
     reelsPageSize: REELS_PAGE_SIZE,
     galleryImagesPerPage: GALLERY_IMAGES_PER_PAGE,
-    preloadNext: APP_DEFAULTS.preloadNext,
-    skipForwardSeconds: APP_DEFAULTS.skipForwardSeconds,
-    skipBackSeconds: APP_DEFAULTS.skipBackSeconds,
+    preloadNext: prefs ? prefs.preloadNext : APP_DEFAULTS.preloadNext,
+    skipForwardSeconds: prefs ? prefs.skipForwardSeconds : APP_DEFAULTS.skipForwardSeconds,
+    skipBackSeconds: prefs ? prefs.skipBackSeconds : APP_DEFAULTS.skipBackSeconds,
     resumeClearPercent: RESUME_CLEAR_PERCENT,
   });
 }
@@ -102,8 +113,10 @@ export interface SettingsSource {
   subscribe(listener: (settings: ScreenSettings) => void): () => void;
 }
 
-export function createSettingsSource(data: Pick<StashData, "playPolicy">, log?: SettingsLog): SettingsSource {
-  let current = defaultScreenSettings();
+export function createSettingsSource(data: Pick<StashData, "playPolicy">, log?: SettingsLog, prefs?: ScreenPrefsSource): SettingsSource {
+  let facts: { stash: StashSettings; known: boolean } = { stash: STASH_SETTING_DEFAULTS, known: false }; // what Stash's last good read said
+  const compose = (): ScreenSettings => defaultScreenSettings(facts.stash, facts.known, prefs?.read());
+  let current = compose();
   let loading: Promise<ScreenSettings> | null = null;
   let issued = 0;    // numbers each read
   let applied = 0;   // the number of the read whose answer `current` holds: an older answer never replaces a newer one
@@ -127,8 +140,8 @@ export function createSettingsSource(data: Pick<StashData, "playPolicy">, log?: 
       // reporting 6) and is applied, so a failed newer read cannot leave reporting on after Stash said off.
       if (my < issued && r.value.trackActivity === true) return { value: current, ok: true };
       applied = my;
-      const next = defaultScreenSettings(
-        { trackActivity: r.value.trackActivity, minimumPlayPercent: r.value.minimumPlayPercent }, true);
+      facts = { stash: { trackActivity: r.value.trackActivity, minimumPlayPercent: r.value.minimumPlayPercent }, known: true };
+      const next = compose();
       if (same(current, next)) return { value: current, ok: true };
       current = next;
       for (const l of [...listeners]) {
@@ -151,6 +164,16 @@ export function createSettingsSource(data: Pick<StashData, "playPolicy">, log?: 
     loading = p;
     return p;
   }
+
+  // A value of the settings screen changed (or the store's first read landed): the snapshot follows, and subscribers hear it only if a value really changed.
+  prefs?.subscribe(() => {
+    const next = compose();
+    if (same(current, next)) return;
+    current = next;
+    for (const l of [...listeners]) {
+      try { l(next); } catch (e) { log?.warn("a settings subscriber threw", e instanceof Error ? e.message : String(e)); }
+    }
+  });
 
   return {
     get: () => current,

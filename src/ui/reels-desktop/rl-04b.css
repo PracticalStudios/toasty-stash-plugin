@@ -5,22 +5,21 @@
      paging (Previous, Next)                  the column's middle
      this reel (Fill, Sound, Like, Scene info) the column's bottom
    Fill is the owner-kept button (amendment A: no existing feature is removed unless he asks); it stands above Sound, so Sound, Like and Scene info keep
-   the design's places (y = RH - 144, RH - 88, RH - 32). Buttons are b px round discs (48) with g px between two buttons (8). The middle group is centered
-   on the column's height by itself (Previous y = 16 + RH / 2 - 52); where the three groups would touch (RH under 552 px with the bottom group's four
-   buttons) it is lifted by a ramp (y = 16 + RH / 2 - 52 - clamp(0, 552 - RH, 56), equal to reelsMiddleGroupTop in stageFit.ts): at RH = 440 px, 8 px
-   stay between each.
-   COMPRESSION (owner ruling: the column never loses a button at 792 px wide or more, at any height). The nine buttons (Full screen is the list group's third, owner 2026-11-17) need 9 b + 8 g (six gaps inside
-   the groups, two between them). From RH = 496 down the column is exactly full at b = 48 and g = 8; below that it compresses in two steps that meet
-   with no snap: first the gaps (g = (RH - 432) / 8, from 8 px at RH = 496 to 4 px at RH = 464), then the buttons (b = (RH - 32) / 9, from 48 px at
-   RH = 464 to 40 px at RH = 392, gaps kept at 4 px). The three groups keep their order and stay packed: the middle group's top is then 3 b + 3 g. Below
-   RH = 392 px (a window lower than 488 px at 100 % text) the phone form takes over (stageFit.ts REELS_ROOM_MIN_H_PX). The formulas read RH only. */
-.ts-reels--desk > .ts-reel-rail { --rl-g: clamp(4px, calc((var(--rl-rh) - 432px) / 8), 8px); --rl-b: clamp(40px, calc((var(--rl-rh) - 32px) / 9), 48px);
-  --rl-rail-btn: var(--rl-b) /* 48 px, the kit's tonal icon button, the app's (owner look guideline 2026-11-14), compressed to 40 px only in a very low window */; position: absolute; inset-block-start: 16px; inset-inline-end: 24px; z-index: 4 /* above the details panel (z 3): the open capsule grows toward the start over the panel and must not hide behind it */; display: block; width: var(--rl-rail-btn); height: var(--rl-rh);
-  --rl-mid-shift: clamp(0px, calc(552px - var(--rl-rh)), 56px) /* a ramp: 0 at RH >= 552 px, 1 px per px of RH below that, 56 px at RH <= 496 px (the three groups' heights need it; no step, so a live resize never snaps the buttons) */; }
+   the design's places (y = RH - 144, RH - 88, RH - 32; Save sits between Sound and Like, so the bottom group is five buttons). Buttons are b px round discs (48) with g px between two buttons (8).
+   The middle group is centered on the column's height (Previous y = 16 + RH / 2 - 52) but not lower than the bottom group allows (RH - 7 b - 6 g) and not higher than
+   packed under the list group (3 b + 3 g).
+   COMPRESSION (owner ruling: the column never loses a button at 792 px wide or more, at any height). The ten buttons (Full screen is the list group's third, owner 2026-11-17;
+   Save, P5c) need 10 b + 9 g. From RH = 552 down the column is exactly full at b = 48 and g = 8; below that it compresses in two steps that meet
+   with no snap: first the gaps (g = (RH - 480) / 9, from 8 px at RH = 552 to 4 px at RH = 516), then the buttons (b = (RH - 36) / 10, from 48 px at
+   RH = 516 to 40 px at RH = 436, gaps kept at 4 px). The three groups keep their order and stay packed: the middle group's top is then 3 b + 3 g. Below
+   RH = 436 px the phone form takes over (stageFit.ts REELS_ROOM_MIN_H_PX). The formulas read RH only. */
+.ts-reels--desk > .ts-reel-rail { --rl-g: clamp(4px, calc((var(--rl-rh) - 480px) / 9), 8px); --rl-b: clamp(40px, calc((var(--rl-rh) - 36px) / 10), 48px);
+  --rl-rail-btn: var(--rl-b) /* 48 px, the kit's tonal icon button, the app's (owner look guideline 2026-11-14), compressed to 40 px only in a very low window */; position: absolute; inset-block-start: 16px; inset-inline-end: 24px; z-index: 4 /* above the details panel (z 3): the open capsule grows toward the start over the panel and must not hide behind it */; display: block; width: var(--rl-rail-btn); height: var(--rl-rh); }
 .ts-reel-rail__group { position: absolute; inset-inline-start: 0; display: flex; flex-direction: column; gap: var(--rl-g, var(--ts-space-2)); }
 .ts-reel-rail__group--top { inset-block-start: 0; }
-/* the middle group: packed (3 b + 3 g, under the list group's three buttons) while the column is compressed or exactly full, else its centered place lifted by the ramp (the max() is 0 below RH = 496) */
-.ts-reel-rail__group--mid { inset-block-start: calc(3 * var(--rl-b, 48px) + 3 * var(--rl-g, 8px) + max(0px, 50% - 52px - var(--rl-mid-shift, 0px) - 168px)); }
+/* the middle group (owner bug 2026-11-22: Next overlapped Fill): the column's middle, but not lower than the bottom group's five buttons allow (one gap above
+   them: 100% - 7 b - 6 g) and not higher than packed under the list group's three buttons (3 b + 3 g); continuous, so a live resize never snaps the buttons */
+.ts-reel-rail__group--mid { inset-block-start: max(calc(3 * var(--rl-b, 48px) + 3 * var(--rl-g, 8px)), min(calc(50% - 52px), calc(100% - 7 * var(--rl-b, 48px) - 6 * var(--rl-g, 8px)))); }
 .ts-reel-rail__group--bot { inset-block-end: 0; }
 /* round, 48 px (owner 2026-11-14: only the video frame is square; the app's buttons are round) */
 .ts-reel-rail .ts-icon-btn { position: relative; width: var(--rl-rail-btn); height: var(--rl-rail-btn); border-radius: 50%; }

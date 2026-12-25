@@ -6,6 +6,7 @@
 import type { FeedActions, FeedController, FeedViewState } from "./api";
 import type { ListRestore } from "../shell/api";
 import type { ForYouService } from "../foryou/api";
+import { loadOrReload } from "../ui/staleChunk";
 
 export interface FeedPagerSource {
   readonly controller: FeedController;
@@ -39,7 +40,7 @@ export function currentFeedPagerSource(): FeedPagerSource | null {
 /** The pager's source: the registered one, else the Feed screen's module makes its session first. */
 export async function ensureFeedPagerSource(): Promise<FeedPagerSource> {
   if (current !== null) return current;
-  const m = await import("./index");
+  const m = await loadOrReload(() => import("./index"));
   return m.feedPagerSource();
 }
 

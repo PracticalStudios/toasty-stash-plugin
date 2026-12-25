@@ -1,9 +1,9 @@
 /**
  * SH-02 SideNav.tsx: the side list (C-N02 rows, C-N03 Stash's sections) docked in the "wide" form, and the same element as
  * the drawer otherwise (C-N05). Home, Reels, Feed (ours), a divider, Stash's sections, a divider, Stash's entries.
- * The minimized rail (C-N04, scope correction 2): its own element (nav.ts-rail), three fixed entries: Home, Reels and Feed
- * (Stash's sections show only in the open panel); shown in the "rail" form and
- * in the "wide" form while minimized (Drawer.tsx navFormFor).
+ * The minimized rail (C-N04, scope correction 2): a layer INSIDE the same element (div.ts-rail in nav#toasty-side; one panel, owner
+ * 2026-11-24), three fixed entries: Home, Reels and Feed (Stash's sections show only in the open panel); shown in the "rail" form and
+ * in the "wide" form while minimized (Drawer.tsx navFormFor). Opening the panel grows that element out of the rail (clip-path).
  * Called by the frame (SH-INT) inside provideShellChrome's component; the menu button and the logo (SH-04) are given
  * as `header` (the drawer repeats them at its top). Sets --toasty-side-w on <body>: the width the navigation takes from
  * the page NOW (the open panel's, the rail's, or 0px) for mount.ts, which moves Stash's page by it, and for every rule
@@ -117,7 +117,7 @@ function Row(props: RowProps): React.ReactElement {
 
   if (item.kind === "toasty") {
     const it: ToastyNavItem = item;
-    const href = routeHref(it.route === "home" ? "homePage" : it.route, {});
+    const href = routeHref(it.route, {}); // Home is one address, "/" (the logo goes there too); /plugins/toasty/home still works and is shown as Home
     return (
       <Pressable
         className={rowClass}
@@ -207,7 +207,7 @@ export interface SideListViewProps {
   readonly open: boolean;
   readonly minimized: boolean;
   readonly drawerOpen: boolean;
-  /** Unused: the open panel pushes the page aside and has no scrim (owner 2026-11-16). Kept so callers still compile. */
+  /** A click on the scrim behind the open drawer (below 1312 px the drawer floats over the page, owner 2026-11-19). */
   readonly onScrim?: () => void;
   /** Re-press of the current item of ours (ShellFrameProps.onReselect). */
   readonly onReselect?: (id: ToastyNavId) => void;
@@ -220,6 +220,9 @@ export interface SideListViewProps {
   /** The panel is the drawer although the window is 1312 px or wider (the width form is not "wide": large text). Absent
    *  (the gallery): the stylesheet's width rule alone decides. */
   readonly drawerForm?: boolean;
+  /** The rail layer (RailView) drawn inside the panel's element, and whether the panel is the rail now (its list hidden, clipped to the rail's width). */
+  readonly rail?: React.ReactNode;
+  readonly railed?: boolean;
   /** A click inside other plugins' entries (C-N11), in the capture phase (the open drawer closes and replaces). */
   readonly onPluginClick?: (e: React.MouseEvent<HTMLDivElement>) => void;
 }
@@ -249,9 +252,10 @@ export function SideListView(props: SideListViewProps): React.ReactElement {
   const sections = items.filter((i) => i.kind === "stash" && i.group === "section");
   const entries = items.filter((i) => i.kind === "stash" && i.group === "entry");
   const form = props.drawerForm ? " is-drawer-form" : "";
-  const cls = "ts-root ts-side" + (open ? " is-open" : "") + (minimized ? " is-min" : "") + form;
+  const cls = "ts-root ts-side" + (open ? " is-open" : "") + (props.railed ? " is-railed" : "") + (minimized ? " is-min" : "") + form;
   return (
     <>
+      {props.drawerForm ? <div className={drawerOpen ? "ts-side-scrim is-open" : "ts-side-scrim"} onClick={drawerOpen ? props.onScrim : undefined} /> : null}
       <nav ref={props.navRef} id={SIDE_PANEL_ID} className={cls} style={props.style} data-component="C-N05"
         data-toasty-nav={props.ready === false ? undefined : ""} aria-label={resolveText(webText("webNavMenuButton"))}>
         <div className="ts-side__top">{header}</div>
@@ -263,6 +267,7 @@ export function SideListView(props: SideListViewProps): React.ReactElement {
           {entries.length > 0 ? <hr className="ts-side__rule" /> : null}
           {entries.length > 0 ? list(entries) : null}
         </div>
+        {props.rail}
       </nav>
     </>
   );
@@ -291,14 +296,13 @@ export interface RailViewProps {
   readonly style?: React.CSSProperties;
 }
 
-/** The rail's markup (free of router and page state, like SideListView). Entries are the list's rows in their rail form:
+/** The rail's markup (a layer inside the panel's nav element, not a navigation of its own; free of router and page state, like SideListView). Entries are the list's rows in their rail form:
  *  real links with the list's own behavior (Ctrl-click and middle click open a tab, a plain click moves without a reload,
  *  the current one is marked and pressed again goes to the top). No divider, no scrolling, nothing below the entries. */
 export function RailView(props: RailViewProps): React.ReactElement {
   const cls = "ts-root ts-rail" + (props.shown ? " is-shown" : "") + (props.on ? " is-on" : "") + (props.docked ? " is-docked" : "");
   return (
-    <nav ref={props.railRef} className={cls} style={props.style} data-component="C-N04"
-      aria-label={resolveText(webText("webNavMenuButton"))}>
+    <div ref={props.railRef as React.Ref<HTMLDivElement>} className={cls} style={props.style} data-component="C-N04">
       <ul className="ts-rail__list">
         {props.items.map((i) => (
           <li key={i.kind + ":" + i.id}>
@@ -306,7 +310,7 @@ export function RailView(props: RailViewProps): React.ReactElement {
           </li>
         ))}
       </ul>
-    </nav>
+    </div>
   );
 }
 
@@ -328,7 +332,7 @@ export function SideNav(props: SideNavProps): React.ReactElement {
     if (drawerRef.current) onCloseDrawer({ restoreFocus: false });
     history.push(target);
   }, [history, onCloseDrawer]);
-  const shown = docked ? side === "open" : drawerOpen; // the panel is out: docked and open, or opened from the menu button (it pushes the page aside in every form)
+  const shown = docked && side === "open"; // the panel pushes the page only when docked and open; the drawer floats over it (YouTube, owner 2026-11-19)
   const railShown = form === "rail" || (docked && side === "minimized");
 
   // Other plugins' entries (C-N11) chosen in the OPEN drawer behave as our rows (findings N1, N2): a plain click on a link of
@@ -378,9 +382,9 @@ export function SideNav(props: SideNavProps): React.ReactElement {
     prevSide.current = { docked, side, drawer: drawerOpen };
     if (sideMoves) {
       if (moveTimer.current !== null) clearTimeout(moveTimer.current);
-      let ms = 280;
+      let ms = 140;
       try {
-        const m = /^(\d+(?:\.\d+)?)ms$/.exec(getComputedStyle(b).getPropertyValue("--ts-dur-sheet").trim());
+        const m = /^(\d+(?:\.\d+)?)ms$/.exec(getComputedStyle(b).getPropertyValue("--ts-dur-side").trim());
         if (m) ms = Number(m[1]);
       } catch { /* the default stands */ }
       moveTimer.current = setTimeout(() => { moveTimer.current = null; b.removeAttribute("data-toasty-side"); }, ms + 60);
@@ -409,14 +413,15 @@ export function SideNav(props: SideNavProps): React.ReactElement {
 
   const currentOf = (item: NavItem): boolean => currentId !== null && item.id === currentId;
   const rail = React.useMemo(() => railItems(items), [items]);
+  const railed = railShown && !drawerOpen; // the one panel is the rail now (clipped to its width)
   return (
-    <>
-      <SideListView items={items} currentOf={currentOf} go={go} onDone={onCloseDrawer} header={header}
-        open={docked ? side === "open" : drawerOpen} minimized={docked && side === "minimized"} drawerOpen={drawerOpen}
-        onScrim={closeDrawer} onReselect={onReselect} navRef={root} ready={props.ready}
-        drawerForm={!docked} onPluginClick={onPluginClick} />
-      <RailView items={rail} currentOf={currentOf} go={go} onDone={onCloseDrawer} onReselect={onReselect}
-        shown={form !== "none"} on={railShown && !drawerOpen} docked={docked} railRef={railRef} />
-    </>
+    <SideListView items={items} currentOf={currentOf} go={go} onDone={onCloseDrawer} header={header}
+      open={docked ? side === "open" : drawerOpen} minimized={docked && side === "minimized"} drawerOpen={drawerOpen}
+      onScrim={closeDrawer} onReselect={onReselect} navRef={root} ready={props.ready}
+      drawerForm={!docked} onPluginClick={onPluginClick} railed={railed}
+      rail={form !== "none" ? (
+        <RailView items={rail} currentOf={currentOf} go={go} onDone={onCloseDrawer} onReselect={onReselect}
+          shown on={railed} docked={docked} railRef={railRef} />
+      ) : null} />
   );
 }

@@ -12,7 +12,7 @@
 /* ---- chip switcher (C-H14): the old list fades out in 110 ms; the new list fades in and slides 28 px from the chip side in 260 ms ---- */
 .ts-home-switcher { --ts-home-slide: 28px; position: relative;
   /* the app's own constants, no token yet (tokens wanted): in-curve AutoHideBarsSpec.curve Cubic(0, 0, 0.2, 1) (auto_hide_bars.dart:49); out time HomeView.switchOut 110 ms (home_root_screen.dart:129). The out curve is Curves.easeIn over the reversed time (home_chip_switcher.dart:81-84): opacity = easeIn(1 - t), which as a CSS ease from 1 to 0 is the flipped curve cubic-bezier(0, 0, 0.58, 1) = --ts-ease-slice-pop. */
-  --ts-home-ease-in: cubic-bezier(0, 0, 0.2, 1); --ts-home-switch-out: 110ms; }
+  --ts-home-ease-in: var(--ts-ease-bars); --ts-home-switch-out: var(--ts-dur-switch-out); }
 .ts-home-switcher--from-start { --ts-home-slide: -28px; }
 .ts-home-switcher__list { display: none; }
 .ts-home-switcher__list.is-shown { display: block; animation: ts-home-switch-in var(--ts-dur-image-fade) var(--ts-home-ease-in) both; }
@@ -46,3 +46,13 @@
 .ts-home__pin { position: sticky; top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px)); z-index: var(--ts-z-bars); background: var(--ts-wall); }
 /* a Tab-focused card scrolls into view below the pinned bar, not under it (--ts-home-pin-h is set from the bar's height in index.tsx) */
 .ts-home .ts-card, .ts-home .ts-tile, .ts-home [data-vl-key], .ts-home [data-vl-key] :is(a, button, [tabindex]) { scroll-margin-top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + var(--ts-home-pin-h, 0px) + var(--ts-space-2)); }
+
+/* D257: the hold on a chip. While held (chipHold.ts sets is-holding) the pressed shade fills the chip from the start edge to the end over the hold's 500 ms
+   (HOLD_MS); the chip is not selectable and the touch menu of a phone browser is off. With reduced motion the whole shade shows at once (no animation). */
+.ts-home-chipbar .ts-chip[data-hold-chip] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ts-home-chipbar .ts-chip.is-holding::before { content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none; background: var(--ts-press-layer);
+  transform: scaleX(0); transform-origin: left center; animation: ts-chip-hold var(--ts-dur-hold) linear forwards; }
+.ts-home-chipbar .ts-chip.is-selected.is-holding::before { background: var(--ts-inverse-press-layer); }
+[dir="rtl"] .ts-home-chipbar .ts-chip.is-holding::before { transform-origin: right center; }
+@keyframes ts-chip-hold { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .ts-home-chipbar .ts-chip.is-holding::before { animation: none; transform: none; } }

@@ -42,6 +42,7 @@ import {
 import type { PagerWalk } from "./pick";
 import { pagerKeyAction, PAGER_KEY_REPEAT_MS } from "./keys";
 import { PagerVideo, canPlayType } from "./Video";
+import { SlidePage } from "./Slide";
 import { ScreenToast } from "../shell/ScreenToast";
 import { PAGER_WARM_DELAY_MS, PAGER_WARM_SLOTS, warmUrlOf, warmVideo } from "./warm";
 import type { PagerNav } from "./Chrome";
@@ -84,6 +85,9 @@ function titleOfItem(item: FeedItem): string {
   }
   return item.post.title;
 }
+
+/** One page of the slide: a video of the pager, and whether it is at rest, coming in or going out (./Slide.tsx). */
+interface PagePlace { readonly uid: number; readonly id: string; readonly poster: string | null; readonly title: string; readonly mode: "initial" | "enter" | "leave"; readonly dir: 1 | -1 }
 
 function FeedPagerLayer(props: { readonly sceneId: string; readonly poster: string | null; readonly fromFeed: boolean }): React.ReactElement {
   const { sceneId } = props;
@@ -135,6 +139,17 @@ function FeedPagerLayer(props: { readonly sceneId: string; readonly poster: stri
   const flashRef = React.useRef(flashText);
   flashRef.current = flashText;
   React.useEffect(() => () => { goneRef.current = true; }, []);
+  // The saved state (Never show, hidden) arriving after the next videos were picked without it: those videos leave the queue (the video on screen stays).
+  React.useEffect(() => {
+    const off = src?.forYou.subscribeBlocked?.((keys) => {
+      const ids = new Set<string>();
+      for (const k of keys) if (k.startsWith("scene-")) ids.add(k.substring(6));
+      const w = walkRef.current;
+      if (ids.size === 0 || !w.queue.some((e) => ids.has(e.id))) return;
+      commit({ ...w, queue: w.queue.filter((e) => !ids.has(e.id)) });
+    });
+    return () => { off?.(); };
+  }, [commit, src]); // src: a direct load sets it after the mount
 
   const readMore = React.useCallback((): void => {
     const s = srcRef.current;
@@ -210,6 +225,8 @@ function FeedPagerLayer(props: { readonly sceneId: string; readonly poster: stri
     if (poster !== null) st[WATCH_POSTER_STATE] = poster; else delete st[WATCH_POSTER_STATE];
     router.replace(routerPathOf(feedPlayHref(id)), st);
   }, [router]);
+  // The direction of the move being made, read once by the render that shows the new video (the page slide, ./Slide.tsx); null = no slide (Back, a pasted address).
+  const slideDirRef = React.useRef<{ readonly dir: 1 | -1; readonly id: string } | null>(null);
   const step = React.useCallback((dir: "next" | "previous"): boolean => {
     if (dir === "previous") {
       setWant(false); // Previous is a later choice than a Next that is still waiting for its page (F9)
@@ -217,6 +234,7 @@ function FeedPagerLayer(props: { readonly sceneId: string; readonly poster: stri
       if (r.to === null) return false; // the opened video: nothing before it (up_next_feed.dart:186)
       commit(r.walk);
       const e = r.walk.known.get(r.to);
+      slideDirRef.current = { dir: -1, id: r.to };
       moveTo(r.to, e !== undefined ? e.poster : null);
       return true; // Previous does not count as shown in the Feed (up_next_feed.dart:529-561 has no `shown` call)
     }
@@ -229,6 +247,7 @@ function FeedPagerLayer(props: { readonly sceneId: string; readonly poster: stri
       return false;
     }
     commit(r.walk);
+    slideDirRef.current = { dir: 1, id: r.to.id };
     moveTo(r.to.id, r.to.poster);
     if (srcRef.current !== null) srcRef.current.controller.pagerShown(r.to.key); // a moved-to video counts as shown in the Feed (up_next_feed.dart:608)
     return true;
@@ -346,13 +365,48 @@ function FeedPagerLayer(props: { readonly sceneId: string; readonly poster: stri
   const from = location.state !== undefined && location.state !== null ? location.state[PAGER_FROM_POINT_STATE] : undefined;
   const originStyle: React.CSSProperties | undefined = from !== undefined && Number.isFinite(from.x) && Number.isFinite(from.y)
     ? { transformOrigin: from.x + "px " + from.y + "px" } : undefined;
+  // ---- the page slide (./Slide.tsx): a move to another video keeps the old page for the slide and brings the new one in; at most two pages ----
+  const title = current !== null ? titleOfItem(current.item) : "";
+  const [pages, setPages] = React.useState<PagePlace[]>(() => [{ uid: 0, id: sceneId, poster: props.poster, title: "", mode: "initial", dir: 1 }]);
+  const uidRef = React.useRef(1);
+  const top = pages[pages.length - 1];
+  if (top.id !== sceneId) {
+    const asked = slideDirRef.current;
+    slideDirRef.current = null;
+    const dir = asked !== null && asked.id === sceneId ? asked.dir : null;
+    const slide = dir !== null && !reducedMotion();
+    const made: PagePlace = { uid: uidRef.current++, id: sceneId, poster, title, mode: slide ? "enter" : "initial", dir: dir ?? 1 };
+    setPages(slide ? [...pages.filter((p) => p.mode !== "leave").map((p) => (p === top ? { ...p, mode: "leave" as const, dir: made.dir } : p)), made] : [made]);
+  }
+  // What a page was last given (a page that leaves keeps exactly that: a changed picture address would make its video load again).
+  const shownProps = React.useRef(new Map<number, { poster: string | null; title: string }>());
+  const shown = (p: PagePlace): { poster: string | null; title: string } => {
+    if (!shownProps.current.has(p.uid)) shownProps.current.set(p.uid, p.id === sceneId ? { poster, title } : { poster: p.poster, title: p.title });
+    else if (p.mode !== "leave" && p.id === sceneId) shownProps.current.set(p.uid, { poster, title });
+    return shownProps.current.get(p.uid) as { poster: string | null; title: string };
+  };
+  // What nav a page was last given while it was the current one (a page that leaves keeps exactly that: its Like state and its Previous / Next do not follow the new video).
+  const shownNav = React.useRef(new Map<number, PagerNav>());
+  const navOf = (p: PagePlace): PagerNav => {
+    if (p.mode === "leave") { const kept = shownNav.current.get(p.uid); if (kept !== undefined) return kept; }
+    else if (p.id === sceneId) shownNav.current.set(p.uid, nav);
+    return shownNav.current.get(p.uid) ?? nav;
+  };
+  const dropPage = React.useCallback((uid: number): void => setPages((ps) => {
+    shownProps.current.delete(uid);
+    shownNav.current.delete(uid);
+    return ps.some((p) => p.uid === uid && p.mode === "leave") ? ps.filter((p) => p.uid !== uid) : ps;
+  }), []);
   return (
     <div ref={rootRef} className={"ts-feedplay__layer" + (opens ? " is-opening" : "") + (leaving ? " is-leaving" : "")} style={originStyle}
       tabIndex={-1} data-testid="feedplay" data-component="C-FEED-PAGER" data-scene={sceneId}
       data-position={String(walk.history.length)} data-ahead={String(walk.queue.length)}
       data-pick={walk.exhausted && walk.queue.length === 0 ? "exhausted" : pick}>
-      <PagerVideo key={sceneId} sceneId={sceneId} posterFromCard={poster} fallbackTitle={current !== null ? titleOfItem(current.item) : ""}
-        w={w} details={details} nav={nav} showOnOpen={showOnOpen} />
+      {pages.map((p) => (
+        <SlidePage key={p.uid} mode={p.mode} dir={p.dir} onLeft={() => dropPage(p.uid)}>
+          <PagerVideo sceneId={p.id} posterFromCard={shown(p).poster} fallbackTitle={shown(p).title} w={w} details={details} nav={navOf(p)} showOnOpen={p.mode === "leave" ? false : showOnOpen} frozen={p.mode === "leave"} />
+        </SlidePage>
+      ))}
       <div className={"ts-wc__tf ts-feedplay__endflash" + (endFlash !== null ? " is-shown" : "")} role="status" aria-live="polite" data-testid="feedplay-flash">
         {endFlash !== null ? resolveText(endFlash.text) : ""}
       </div>

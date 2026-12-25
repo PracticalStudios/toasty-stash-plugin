@@ -7,6 +7,7 @@
 import type { StringKey } from "../core/strings";
 import type { SortDirection } from "../filters/api";
 import type { BrowseKind } from "./api";
+import { FOR_YOU_SORT_KEY } from "./foryouSort";
 
 export interface HomeSortDef {
   /** The `sort` string sent to Stash. */
@@ -49,6 +50,8 @@ const FILE_SIZE = d("filesize", "browseSortFileSize");
 const LAST_PLAYED = d("last_played_at", "browseSortLastPlayedAt");
 const PLAY_COUNT = d("play_count", "browseSortPlayCount");
 const LAST_O = d("last_o_at", "browseSortLastOAt");
+/** "For you" as a sort (foryouSort.ts): the existing For you label; it has no direction. */
+const FOR_YOU = d(FOR_YOU_SORT_KEY, "forYouLabel");
 const MEDIA = [TITLE, PATH, RATING, FILE_MOD, TAG_COUNT, PERFORMER_COUNT, RANDOM];
 
 /** The full list of each kind (the app's SortCatalog.options, v0.31.1). */
@@ -116,6 +119,7 @@ export function fullSortsOf(kind: BrowseKind): ReadonlyArray<HomeSortDef> {
 
 /** The definition of a key for a kind: from the full list, else the short list, else a plain descending number sort named by its key. */
 export function sortDefOf(kind: BrowseKind, key: string): HomeSortDef {
+  if (key === FOR_YOU_SORT_KEY) return FOR_YOU;
   const k = key.startsWith("random") ? "random" : key;
   for (const x of FULL[kind]) if (x.key === k) return x;
   for (const x of SHORT[kind]) if (x.key === k) return x;
@@ -132,7 +136,7 @@ const DATE_KEYS = new Set(["date", "created_at", "updated_at", "last_played_at",
 const LENGTH_KEYS = new Set(["duration", "scenes_duration", "play_duration"]);
 
 export function orderClassOf(key: string): HomeOrderClass {
-  if (key === "random" || key.startsWith("random_")) return "random";
+  if (key === "random" || key.startsWith("random_") || key === FOR_YOU_SORT_KEY) return "random";
   if (TEXT_KEYS.has(key)) return "text";
   if (DATE_KEYS.has(key)) return "date";
   if (LENGTH_KEYS.has(key)) return "length";

@@ -31,6 +31,7 @@ import {
 } from "./errors";
 import type { SessionWatch } from "./api";
 import type { OnlineTracker } from "./online";
+import { parseRemembered, rememberedText, schemaKeyOf, serverKeyOf } from "./schemaKeys";
 
 // =====================================================================================================================
 // Budgets (DATA-CONTRACT rule 10: "the data layer D-01 sets them"). Not measurements; a caller overrides with timeoutMs.
@@ -40,6 +41,7 @@ export const READ_TIMEOUT_MS = 15_000; // the app's preload scene read (RD-100)
 export const WRITE_TIMEOUT_MS = 30_000; // BACKEND-CONTRACT 1.4 writes
 export const PROBE_TIMEOUT_MS = 30_000; // the probe answer is about 230 KB
 export const VERSION_TIMEOUT_MS = 10_000;
+export const STALE_CHECK_WAIT_MS = 2_000; // longest an answer that used a remembered schema waits for the version check
 
 /** The GraphQL address: the page's base (an absolute URL, see Platform.baseUrl) plus "graphql". Works under a path prefix. */
 export function graphqlUrl(baseUrl: string): string {
@@ -132,7 +134,23 @@ async function postJson(
   if (r.state === "cancelled") return { ok: false, error: toastyError("cancelled", "request cancelled", { operation }) };
   if (r.state === "timeout") return { ok: false, error: toastyError("timeout", "no answer in " + budgetMs + " ms", { operation }) };
   if (r.state === "thrown") return { ok: false, error: errorFromThrown(r.error, operation) };
-  const { status, json } = r.value;
+  return interpretAnswer(r.value.status, r.value.json, operation);
+}
+
+/** An answer the early starter (src/early.ts) fetched before this code arrived: window.__tsE[operation], taken once. Resolves to null when it failed. */
+// window.__tsE is keyed by operation name only: early.ts runs on the same Stash page as this client, so there is one server.
+type EarlyAnswer = { status: number; json: unknown } | null;
+function takeEarly(operation: string): Promise<EarlyAnswer> | null {
+  try {
+    const e = (globalThis as unknown as { __tsE?: Record<string, Promise<EarlyAnswer> | undefined> }).__tsE;
+    const p = e && e[operation];
+    if (!p) return null;
+    delete e[operation];
+    return p;
+  } catch { return null; }
+}
+
+function interpretAnswer(status: number, json: unknown, operation: string): Raw {
   if (status === 401) return { ok: false, error: errorFromStatus(401, operation) };
   const body = typeof json === "object" && json !== null && !Array.isArray(json) ? (json as { errors?: unknown; data?: unknown }) : null;
   if (status < 200 || status >= 300) {
@@ -464,7 +482,6 @@ export interface GqlClientInternal extends GqlClient {
 }
 
 const WRITE_NAMES: ReadonlySet<string> = new Set<string>(WRITE_OPERATIONS);
-const SCHEMA_KEY_PREFIX = "toasty.schema.v1|";
 const PREPARED_CACHE_MAX = 300;
 
 function parseServerVersion(v: string | null | undefined): number {
@@ -485,7 +502,25 @@ export function createGqlClient(platform: Platform, online: OnlineTracker, sessi
 
   async function rawQuery(name: string, text: string, vars: Record<string, unknown>, ms: number, signal?: AbortSignal):
     Promise<Result<{ data: unknown }>> {
-    const raw = await postJson(platform, text, vars, ms, signal, name);
+    let raw: Raw | null = null;
+    const started = platform.clock.nowMs();
+    let left = ms; // the early request and the ask below share one deadline: at most half of it is spent waiting for the early answer
+    const early = takeEarly(name); // the answer to Version / SchemaProbe that was asked for while this code was still loading
+    if (early) {
+      const w = await withBudget(platform, Math.floor(ms / 2), signal, () => early);
+      if (w.state === "cancelled") return fail(toastyError("cancelled", "request cancelled", { operation: name }));
+      if (w.state === "done" && w.value) {
+        // Only a good answer counts: an HTTP error, a GraphQL error or a body without data is treated as absent and asked again below, exactly as without the early start.
+        const e = interpretAnswer(w.value.status, w.value.json, name);
+        const b = e.ok ? (e.json as { data?: unknown; errors?: unknown }) : null;
+        if (e.ok && b && !(Array.isArray(b.errors) && b.errors.length > 0) && b.data !== undefined && b.data !== null) raw = e;
+      }
+      // anything else (it failed, took too long or was not a good answer): asked again below, as if it had never been started
+    }
+    if (!raw) {
+      left = Math.max(1, ms - (platform.clock.nowMs() - started));
+      raw = await postJson(platform, text, vars, left, signal, name);
+    }
     if (!raw.ok) return fail(raw.error);
     const body = raw.json as { data?: unknown; errors?: unknown };
     if (Array.isArray(body.errors) && body.errors.length > 0) return fail(errorFromGraphql(body.errors, name, raw.status));
@@ -509,21 +544,61 @@ export function createGqlClient(platform: Platform, online: OnlineTracker, sessi
     return p;
   }
 
+  // The kept schema for a version and hash, or null (nothing kept, or unreadable).
+  function keptSchema(key: string): SchemaInfo | null {
+    try {
+      const kept = platform.kv.getString(key);
+      if (kept) {
+        const parsed: unknown = JSON.parse(kept);
+        if (validSchemaInfo(parsed)) return parsed;
+      }
+    } catch { /* unreadable: probe again */ }
+    return null;
+  }
+
+  // Cold start: the version is not waited for when this browser already learned the schema of the version it saw last at this address.
+  // That schema is used at once (the next requests go out in the same breath) while Version is read in the background; if the server
+  // reports another version or hash (an upgrade), the kept schema is dropped, the next requests use the new one (probed, or kept
+  // for that version), and a request that went out with the old schema and was answered with a GraphQL error is sent again.
+  let unverified: Promise<void> | null = null; // set while a remembered schema is in use and the version has not been checked yet
+  let schemaGen = 0; // counts the times a remembered schema turned out to be for another version
+
+  function remember(version: string, hash: string | null): void {
+    try { platform.kv.setString(serverKeyOf(platform.baseUrl), rememberedText(version, hash)); } catch { /* memory only */ }
+  }
+
   function loadSchema(): Promise<SchemaInfo | null> {
     if (schemaPromise) return schemaPromise;
     const p = (async (): Promise<SchemaInfo | null> => {
+      let rem: { version: string; hash: string | null } | null = null;
+      try { rem = parseRemembered(platform.kv.getString(serverKeyOf(platform.baseUrl))); } catch { /* none */ }
+      if (rem) {
+        const was = rem;
+        const key = schemaKeyOf(platform.baseUrl, was.version, was.hash);
+        const kept = keptSchema(key);
+        if (kept) {
+          schemaKey = key;
+          const check: Promise<void> = loadInfo().then((r) => {
+            if (!r.ok) return; // cannot tell now: the remembered schema stays, the next page load asks again
+            if (r.value.version === was.version && r.value.buildHash === was.hash) return;
+            remember(r.value.version, r.value.buildHash);
+            schemaGen++;
+            if (schemaPromise === p) schemaPromise = null; // the next request reads the schema of the version that answered
+          }, () => {}).then(() => { if (unverified === check) unverified = null; });
+          unverified = check;
+          return kept;
+        }
+      }
+      // Nothing usable is kept: Version and the probe go out together (the probe's answer is dropped if a schema turns out to be kept for the version that answers).
+      const probe = rawQuery("SchemaProbe", SchemaProbe, {}, PROBE_TIMEOUT_MS);
       const info = await loadInfo();
       if (!info.ok) return null; // a transport failure: documents go out unchanged, the next request tries again
-      const key = SCHEMA_KEY_PREFIX + platform.baseUrl + "|" + info.value.version + "|" + (info.value.buildHash ?? "");
+      remember(info.value.version, info.value.buildHash);
+      const key = schemaKeyOf(platform.baseUrl, info.value.version, info.value.buildHash);
       schemaKey = key;
-      try {
-        const kept = platform.kv.getString(key);
-        if (kept) {
-          const parsed: unknown = JSON.parse(kept);
-          if (validSchemaInfo(parsed)) return parsed;
-        }
-      } catch { /* unreadable: probe again */ }
-      const r = await rawQuery("SchemaProbe", SchemaProbe, {}, PROBE_TIMEOUT_MS);
+      const kept = keptSchema(key);
+      if (kept) return kept;
+      const r = await probe;
       if (!r.ok) {
         if (r.error.kind === "graphql") {
           log.warn("schema probe refused, documents are sent unchanged", errorFacts(r.error));
@@ -557,12 +632,13 @@ export function createGqlClient(platform: Platform, online: OnlineTracker, sessi
     return m;
   }
 
-  async function execute(
+  async function executeOnce(
     name: string,
     text: string,
     variables: Record<string, unknown>,
     opts: RequestOptions | undefined,
     adapt: boolean,
+    info?: { adapted: boolean },
   ): Promise<Result<Answer<unknown>>> {
     if (opts?.signal?.aborted) return fail(toastyError("cancelled", "request cancelled", { operation: name }));
     const isWrite = WRITE_NAMES.has(name);
@@ -625,6 +701,7 @@ export function createGqlClient(platform: Platform, online: OnlineTracker, sessi
     }
     if (prep.removed.length > 0) fillAnswer(body.data, prep.removed);
     if (dropped.length > 0) log.info("adapted " + name + ": dropped input keys " + [...new Set(dropped)].join(", "));
+    if (info) info.adapted = prep.changed || dropped.length > 0; // the schema changed this request: what it left out may exist on the server
     if (prep.changed) log.info("adapted " + name + ": pruned " + prep.removed.map((r) => r.path.join(".")).join(", "));
     const meta: AnswerMeta = {
       ...(sortReplaced ? { sortReplaced } : {}),
@@ -633,6 +710,27 @@ export function createGqlClient(platform: Platform, online: OnlineTracker, sessi
     return ok({ data: body.data, meta });
   }
 
+  async function execute(
+    name: string,
+    text: string,
+    variables: Record<string, unknown>,
+    opts: RequestOptions | undefined,
+    adapt: boolean,
+  ): Promise<Result<Answer<unknown>>> {
+    const gen = schemaGen;
+    const info = { adapted: false };
+    const r = await executeOnce(name, text, variables, opts, adapt, info);
+    // Sent with a remembered schema whose version was not yet checked. If the server turns out to be another version (an upgrade), what that schema made the request leave out
+    // (fields and input keys the new server has) is missing from the answer without any error: a read is asked again with the new schema, so the first screen after an upgrade
+    // is complete. A refusal with a GraphQL error is asked again the same way. A write is asked again only after a validation refusal (see below).
+    if (adapt && !opts?.signal?.aborted && (info.adapted || (!r.ok && r.error.kind === "graphql"))) {
+      // The check is usually long answered (it was asked for while the code loaded). If it is not, wait for it at most STALE_CHECK_WAIT_MS: a hung Version must not hold the answer back for long.
+      if (unverified) await Promise.race([unverified, sleep(platform, STALE_CHECK_WAIT_MS, opts?.signal)]);
+      // A write is resent only if the server refused the document itself (a validation error: it ran nothing); never after an execution error, which may have applied it.
+      if (schemaGen !== gen && (!WRITE_NAMES.has(name) || (!r.ok && isValidationRefusal(r.error)))) return executeOnce(name, text, variables, opts, adapt);
+    }
+    return r;
+  }
   async function tracked(fn: () => Promise<Result<Answer<unknown>>>): Promise<Result<Answer<unknown>>> {
     const r = await tracker.track(fn);
     if (!r.ok) session?.record(r.error);
@@ -665,6 +763,15 @@ export function createGqlClient(platform: Platform, online: OnlineTracker, sessi
 }
 
 // ---- small helpers
+
+/** Stash (gqlgen) marks a document it refused to run, for an unknown field, argument or type or a wrong variable type, with extensions.code GRAPHQL_VALIDATION_FAILED (or GRAPHQL_PARSE_FAILED); nothing ran. Message texts are not read. */
+function isValidationRefusal(e: ToastyError): boolean {
+  const c = (e as { cause?: unknown }).cause;
+  return Array.isArray(c) && c.length > 0 && c.every((x) => {
+    const code = typeof x === "object" && x !== null ? (x as { extensions?: { code?: unknown } }).extensions?.code : undefined;
+    return code === "GRAPHQL_VALIDATION_FAILED" || code === "GRAPHQL_PARSE_FAILED";
+  });
+}
 
 const ABORTED: unique symbol = Symbol("aborted");
 const NO_COMPAT_MARK: SchemaInfo = { v: 1, query: "Query", mutation: null, types: {} };

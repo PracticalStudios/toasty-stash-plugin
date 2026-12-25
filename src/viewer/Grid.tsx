@@ -22,30 +22,38 @@
  */
 import * as React from "react";
 import type { OverlayHistory } from "../shell/api";
-import { syncCutTitle } from "../ui/cutTitle";
 import { Pressable } from "../ui/Pressable";
 import { Spinner } from "../ui/Spinner";
 import { resolveText, text } from "../ui/text";
 import type { GridContext } from "./gridContext";
 import {
-  GRID_BAR_PX, GRID_CHEVRON_PX, gridClampPage, gridGeometry, gridLayoutFor, gridFullResFor, gridPageAfterResize, gridPageCount, gridPageRange, gridSizeFor, gridSizeOf,
+  GRID_BAR_PX, GRID_CHEVRON_PX, GRID_SLIDE_MS, gridClampPage, gridGeometry, gridLayoutFor, gridFullResFor, gridPageAfterResize, gridPageCount, gridPageRange, gridSizeFor, gridSizeOf,
 } from "./gridGeometry";
 import type { GridWindow } from "./gridGeometry";
+import { createViewerWheel } from "./wheel";
 import { GridCell } from "./GridCell";
 import type { GridCellPicture } from "./GridCell";
 import { GridOptions } from "./GridOptions";
+import { ViewerBar } from "./ViewerBar";
+import type { ViewerBarSort } from "./ViewerBar";
 import type { ImageViewerController } from "./controller";
 
 export interface GridHandle {
   /** One page forward (+1) or back (-1) with the slide; false at either end. */
   go(delta: number): boolean;
+  /** The first (0) or the last (-1) page (Home and End); false when it is the page on screen. */
+  goEnd(last: boolean): boolean;
   /** Focus the grid (so its keys work). */
   focus(): void;
+  /** The list position of the first photo of the page on screen (the Single image chip opens the viewer there). */
+  firstOfPage(): number;
 }
 
 export interface GridProps {
   readonly controller: ImageViewerController;
   readonly title: string;
+  /** The gallery being viewed (the bar's "Go to gallery" chip); null: none. */
+  readonly galleryId?: string | null;
   /** Photos per page: this visit's Options choice, else the Feed's saved size (IV-137); null = not chosen / not saved (the default by window width). */
   readonly visitSize: number | null;
   readonly savedSize: number | null;
@@ -66,6 +74,9 @@ export interface GridProps {
   readonly overlays?: OverlayHistory;
   /** The grid's page range, as the layer's quiet retries read it. */
   readonly onRange?: (from: number, to: number) => void;
+  /** The top bar's view chips and Sort chip (the layer's: ViewerBar.tsx). `onMode("single")` is a press on the Single image chip. */
+  readonly onMode?: (next: "single" | "grid") => void;
+  readonly sort?: ViewerBarSort;
 }
 
 function cardPicture(c: { readonly id: string; readonly title: string | null; readonly basename: string | null; readonly thumbnailUrl: string | null;
@@ -116,11 +127,14 @@ export const ViewerGrid = React.forwardRef<GridHandle, GridProps>(function Viewe
   const size = gridSizeFor(props.visitSize, props.savedSize, win.width);
   const fullRes = gridFullResFor(props.visitFullRes, props.savedFullRes);
   const [rtl, setRtl] = React.useState(false);
+  // Read after every render, but state is set only when the direction really changed (compared with the value drawn, not
+  // through a functional setState: one that returns the old value still queues an update that counts toward React's
+  // nested-update limit, the EdgeScroller loop of 2026-12-08).
   React.useLayoutEffect(() => {
     const el = rootRef.current;
     if (el === null || typeof getComputedStyle !== "function") return;
     const r = getComputedStyle(el).direction === "rtl";
-    setRtl((v) => (v === r ? v : r));
+    if (r !== rtl) setRtl(r);
   });
   const ready = images.phase === "ready";
   const total = images.length > 0 ? images.length : seed !== null ? seed.count : 0;
@@ -167,7 +181,38 @@ export const ViewerGrid = React.forwardRef<GridHandle, GridProps>(function Viewe
     setPage(target);
     return true;
   }, [pageNow, pages]);
-  React.useImperativeHandle(handleRef, () => ({ go, focus: () => rootRef.current?.focus({ preventScroll: true }) }), [go]);
+  const goEnd = React.useCallback((last: boolean): boolean => {
+    const target = last ? pages - 1 : 0;
+    if (target === pageNow || target < 0) return false;
+    setPage(target);
+    return true;
+  }, [pageNow, pages]);
+  React.useImperativeHandle(handleRef, () => ({ go, goEnd, focus: () => rootRef.current?.focus({ preventScroll: true }), firstOfPage: () => pageNow * size }), [go, goEnd, pageNow, size]);
+
+  // Owner 2026-11-19, item 6: the wheel and the trackpad turn the grid's pages (one flick, one page: viewer wheel rules IV-F12, wheel.ts).
+  // A native listener (passive: false) so the page under the layer never scrolls. Not ours: a window or menu that scrolls by itself, the
+  // top bar (its chips slide sideways). Ctrl + wheel is eaten (the page under the layer never zooms, as in the single view).
+  const wheel = React.useRef(createViewerWheel());
+  const goRef = React.useRef(go);
+  goRef.current = go;
+  React.useEffect(() => {
+    const el = rootRef.current;
+    if (el === null) return undefined;
+    const onWheel = (e: WheelEvent): void => {
+      if (e.defaultPrevented) return;
+      const t = e.target as Element | null;
+      if (t !== null && t.closest && t.closest(".ts-sheet, .ts-window, .ts-menu, .ts-ivbar") !== null) return;
+      const reduced = reducedMotion();
+      // the grid keeps its own rule (the wheel pages, Shift or not): the photo viewer's wheel setting and its Shift rule are the single view's
+      const sample = { deltaX: e.deltaX, deltaY: e.deltaY, deltaMode: e.deltaMode, ctrlKey: e.ctrlKey, shiftKey: false, timeStamp: e.timeStamp };
+      const d = wheel.current.decide(sample, { mode: "page", zoomed: false, blocked: false, rtl: getComputedStyle(el).direction === "rtl", slideMs: reduced ? 0 : GRID_SLIDE_MS });
+      if (d === "pass") return;
+      e.preventDefault();
+      if (d === "next" || d === "previous") goRef.current(d === "next" ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  }, []);
 
   // the neighbours' pages are asked for once the shown page has asked (the app's warm-up): one read per list page not in memory
   React.useEffect(() => {
@@ -276,7 +321,7 @@ export const ViewerGrid = React.forwardRef<GridHandle, GridProps>(function Viewe
     const t = e.target as Element | null;
     if (t === null) return;
     // the bar's buttons, the chevrons, the photos and the Options window keep their own clicks
-    if (t.closest("button, a, [role='button'], .ts-window, .ts-iv15__slot") !== null) return;
+    if (t.closest("button, a, [role='button'], .ts-window, .ts-iv15__slot, .ts-ivbar") !== null) return;
     const inStage = t.closest(".ts-iv15__stage") !== null;
     if (inStage && !shownLoaded) {
       // a loading page: nothing; a failed one is read again at once
@@ -303,22 +348,19 @@ export const ViewerGrid = React.forwardRef<GridHandle, GridProps>(function Viewe
       onClick={onRootClick}
     >
       <div className="ts-iv15__ground" aria-hidden="true" />
-      <div className="ts-iv15__bar" data-iv15-bar="" style={{ height: GRID_BAR_PX }}>
-        <Pressable className="ts-iv15__btn" labelText={resolveText(text("imageGridClose"))} onPress={onClose} attrs={{ "data-iv-chrome": "", "data-iv15-close": "" }}>
-          <span className="ts-icon ts-icon--close" aria-hidden="true" />
-        </Pressable>
-        <h2 className="ts-iv15__title" onMouseEnter={(e) => syncCutTitle(e.currentTarget, e.currentTarget, "x")}>{title}</h2>
-        <span className="ts-iv15__page-no" aria-label={pageSpoken} data-iv15-pageno="">{pageLabel}</span>
-        <Pressable
-          className="ts-iv15__btn"
-          labelText={resolveText(text("imageGridOptions"))}
-         
-          onPress={() => setOptionsOpen(true)}
-          attrs={{ "data-iv-chrome": "", "data-iv15-options-btn": "" }}
-        >
-          <span className="ts-icon ts-icon--tune" aria-hidden="true" />
-        </Pressable>
-      </div>
+      <ViewerBar
+        mode="grid"
+        gallery
+        onMode={props.onMode ?? ((): void => undefined)}
+        sort={props.sort}
+        overlays={overlays}
+        onClose={onClose}
+        closeAttrs={{ "data-iv15-close": "" }}
+        title={title}
+        galleryId={props.galleryId}
+        pageNo={{ text: pageLabel, spoken: pageSpoken }}
+        onOptions={() => setOptionsOpen(true)}
+      />
       {geom.chevrons ? (
         <>
           <div className="ts-iv15__chev is-prev" style={chevronStyle}>

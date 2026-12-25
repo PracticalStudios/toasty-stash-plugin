@@ -140,9 +140,10 @@ export const DEFAULT_SORT_OF_KIND: Readonly<Record<BrowseKind, SortSpec>> = {
 export function isRandomSort(s: SortSpec): boolean {
   return s.key === "random";
 }
-/** SortSpec.withResolvedRandom: a random sort without a seed gets one from nextSeed(RANDOM_SEED_LIMIT). */
+/** SortSpec.withResolvedRandom: a random sort gets a fresh seed from nextSeed(RANDOM_SEED_LIMIT) for this load; a seed that came
+ *  inside a saved filter is not replayed. */
 function withResolvedRandom(s: SortSpec, nextSeed: (limit: number) => number, kit: HomeFilterKit): SortSpec {
-  return isRandomSort(s) && s.randomSeed == null ? kit.reshuffled(s, nextSeed) : s;
+  return isRandomSort(s) ? kit.reshuffled(s, nextSeed) : s;
 }
 
 // =====================================================================================================================
@@ -427,6 +428,71 @@ export function editableContent(content: ReadonlyArray<JsonMap>, savedFilters: R
     const id = savedFilterIdOfRow(r);
     return id === null || ids.has(id);
   });
+}
+
+/** The rows to write when the saved filters were NOT read (editableContent then left every saved-filter row out of the editor): the
+ *  edited rows plus each saved-filter row of `stored` that the edit does not hold, exactly as stored, put back right after the
+ *  nearest stored row before it that the edit still has (at the top when none). Nothing of the user's front page is lost by a Save
+ *  made without the saved-filter list. */
+export function withKeptSavedFilterRows(stored: ReadonlyArray<JsonMap>, edited: ReadonlyArray<JsonMap>): ReadonlyArray<JsonMap> {
+  const have = new Set<string>();
+  for (const r of edited) { const id = savedFilterIdOfRow(r); if (id !== null) have.add(id); }
+  // Which edited row each stored row became (stored index -> edited index), by identity that survives edits: the same object (the
+  // editor moves and removes rows without copying them), a saved filter by its id, then the n-th identical row with the n-th
+  // identical row (the memoryKey "#n" scheme: equal rows pair in order), and last a row the editor changed in place: the edited
+  // row in the same gap between matched rows, when the gap holds as many changed as edited rows.
+  const json = (r: JsonMap): string => JSON.stringify(r);
+  const at = new Map<number, number>();
+  const taken = new Set<number>();
+  const claim = (i: number, k: number): void => { at.set(i, k); taken.add(k); };
+  stored.forEach((r, i) => {
+    const k = edited.indexOf(r);
+    if (k >= 0 && !taken.has(k)) claim(i, k);
+  });
+  stored.forEach((r, i) => {
+    if (at.has(i)) return;
+    const id = savedFilterIdOfRow(r);
+    if (id === null) return;
+    const k = edited.findIndex((o, n) => !taken.has(n) && savedFilterIdOfRow(o) === id);
+    if (k >= 0) claim(i, k);
+  });
+  stored.forEach((r, i) => {
+    if (at.has(i)) return;
+    const s = json(r);
+    const k = edited.findIndex((o, n) => !taken.has(n) && json(o) === s);
+    if (k >= 0) claim(i, k);
+  });
+  const isKept = (r: JsonMap): boolean => { const id = savedFilterIdOfRow(r); return id !== null && !have.has(id); };
+  const storedPlain = stored.map((_, i) => i).filter((i) => savedFilterIdOfRow(stored[i] as JsonMap) === null);
+  const editedPlain = edited.map((_, n) => n).filter((n) => savedFilterIdOfRow(edited[n] as JsonMap) === null);
+  // A changed row is paired only inside a gap between two matched plain rows (increasing on both sides) that holds the same
+  // number of unmatched stored and unmatched edited plain rows: a deleted row is then never paired with an edited one.
+  const bounds: Array<[number, number]> = [[-1, -1]];
+  for (const i of storedPlain) {
+    const k = at.get(i);
+    if (k !== undefined && editedPlain.includes(k) && k > (bounds[bounds.length - 1] as [number, number])[1]) bounds.push([i, k]);
+  }
+  bounds.push([stored.length, edited.length]);
+  for (let g = 0; g + 1 < bounds.length; g++) {
+    const [si, ek] = bounds[g] as [number, number];
+    const [sj, el] = bounds[g + 1] as [number, number];
+    const sg = storedPlain.filter((i) => i > si && i < sj && !at.has(i));
+    const eg = editedPlain.filter((n) => n > ek && n < el && !taken.has(n));
+    if (sg.length === eg.length) sg.forEach((i, r) => claim(i, eg[r] as number));
+  }
+  // Each kept row goes right after the nearest earlier stored row that still has a place in the edit (the top when none).
+  const after = new Map<number, JsonMap[]>();
+  stored.forEach((r, i) => {
+    if (!isKept(r)) return;
+    let anchor = -1;
+    for (let j = i - 1; j >= 0 && anchor < 0; j--) { const k = at.get(j); if (k !== undefined) anchor = k; }
+    const list = after.get(anchor) ?? [];
+    list.push(r);
+    after.set(anchor, list);
+  });
+  const out: JsonMap[] = [...(after.get(-1) ?? [])];
+  edited.forEach((o, n) => { out.push(o, ...(after.get(n) ?? [])); });
+  return out;
 }
 
 /** The row at `from` moved so it ends at `to` (clamped); an out-of-range `from` returns a plain copy. */

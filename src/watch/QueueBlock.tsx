@@ -13,6 +13,7 @@ import { stashMessages } from "../shell/nav";
 import type { StashIntl } from "../shell/nav";
 import { routerPathOf } from "./address";
 import { watchServices } from "./services";
+import { cardPrefs } from "../core/cardPrefs";
 
 /** Cards read so far (by id), kept across scene moves so a card that moves up the block is not asked for again. Bounded. */
 const cards = new Map<string, SceneCardFields>();
@@ -84,7 +85,7 @@ export function QueueBlock(props: QueueBlockProps): React.ReactElement | null {
       <div className="ts-upnext__list" data-testid="watch-queue-list">
         {shown.map((c) => (
           <div key={c.id} className="ts-upnext__slot" data-testid="watch-queue-card" data-scene-id={c.id}>
-            <RowCard componentId="C-H21" item={itemOf(c)} variant="scene" showPerformer={true} organizedBadge={false} previewEnabled={true}
+            <RowCard componentId="C-H21" item={itemOf(c)} variant="scene" showPerformer={true} organizedBadge={cardPrefs().showOrganizedBadge} previewEnabled={true}
               href={hrefOf(c.id)} onPress={() => onPick(c.id)}
               onOpenPerformer={(pid) => router.push(routerPathOf(stashHref("performer", pid)))} />
           </div>

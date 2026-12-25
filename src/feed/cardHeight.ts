@@ -53,7 +53,7 @@ export const FEED_FALLBACK_METRICS: FeedCardMetrics = {
   titleSpacing: "normal",
 };
 
-/** The one 16:9 picture rule of a scene card (SceneMedia's frame: aspect-ratio var(--ts-feed-aspect, 16 / 9); the Feed passes no ratio). */
+/** The one 16:9 picture rule of a scene card (SceneMedia's frame: aspect-ratio 16 / 9 always, as the app's feed_scene_card.dart; the Feed passes no ratio). */
 export function feedScenePictureHeight(widthPx: number, aspect = 16 / 9): number {
   return widthPx / aspect;
 }

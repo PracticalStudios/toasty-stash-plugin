@@ -56,9 +56,7 @@
 .ts-reel-frame.is-cover { --rl-fw: var(--rl-rw); --rl-fh: var(--rl-rh); }
 /* no shape yet: nothing is drawn (decision 1f: a stand-in shape would have to change into the true one in front of the user) */
 .ts-reel-frame.is-unknown { visibility: hidden; }
-/* the browser's shape replaces the server's: the frame goes to it around its middle in 240 ms (decision 1h); fill or fit is the same move */
-.ts-reel-frame.is-reshape, .ts-reels.is-filling .ts-reel-frame { transition: inset-inline-start var(--ts-dur-state) var(--ts-ease-sheet), inset-block-start var(--ts-dur-state) var(--ts-ease-sheet), width var(--ts-dur-state) var(--ts-ease-sheet), height var(--ts-dur-state) var(--ts-ease-sheet); }
-@media (prefers-reduced-motion: reduce) { .ts-reel-frame.is-reshape, .ts-reels.is-filling .ts-reel-frame { transition: none; } }
+/* the browser's shape replaces the server's: the frame goes to it in 240 ms (decision 1h); fill or fit is the same move. The move is a FLIP transform played by ReelPage (src/ui/flip.ts); no layout property is animated. */
 /* the loading ring while no shape is known: at the room's middle, on the wall */
 .ts-reel-room { position: absolute; inset-inline-start: var(--rl-l0, 0px); inset-block-start: var(--rl-t0, 0px); width: var(--rl-rw); height: var(--rl-rh); pointer-events: none; }
 .ts-reel-room > .ts-buffering { border-color: color-mix(in srgb, var(--ts-text) 28%, transparent); border-top-color: var(--ts-text); }

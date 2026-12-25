@@ -25,7 +25,7 @@ import { syncCutTitle } from "../../ui/cutTitle";
 import { Spinner } from "../../ui/Spinner";
 import { resolveText, text } from "../../ui/text";
 import { recordSearch, suggestSession } from "./session";
-import { SUGGEST_MIN_CHARS, avatarInitials, buildRows, matchSpan, openedWhen } from "./rules";
+import { SUGGEST_MIN_CHARS, avatarInitials, buildEmptyRows, buildRows, matchSpan, openedWhen } from "./rules";
 import type { NameRow, RecentScene, SuggestRow } from "./rules";
 import { EMPTY_LOOKUP } from "./lookup";
 import type { LookupState } from "./lookup";
@@ -134,14 +134,16 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
   React.useEffect(() => () => session.lookup.cancel(), [session]);
 
   // ---- focus, dismissal, the active row ----
+  // A focus the search page gave the field on arrival (data-ts-auto, a time stamp) does not open the panel; a click, typing or ArrowDown does.
+  const autoFocus = (): boolean => { const v = Number(inputRef.current?.dataset.tsAuto ?? 0); return v > 0 && Date.now() - v < 3000; };
   const [focused, setFocused] = React.useState(() => document.activeElement === inputRef.current);
-  const [dismissed, setDismissed] = React.useState(false);
+  const [dismissed, setDismissed] = React.useState(() => autoFocus());
   const [active, setActive] = React.useState(-1);
   const panelRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
     const input = inputRef.current;
     if (!input) return undefined;
-    const onFocus = (): void => setFocused(true);
+    const onFocus = (): void => { setFocused(true); if (autoFocus()) setDismissed(true); };
     const onBlur = (): void => { setFocused(false); setActive(-1); };
     const onClick = (): void => setDismissed(false);
     input.addEventListener("focus", onFocus);
@@ -150,7 +152,11 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
     return () => { input.removeEventListener("focus", onFocus); input.removeEventListener("blur", onBlur); input.removeEventListener("click", onClick); };
   }, [inputRef]);
   // new words: the panel is back and no row is active
-  React.useEffect(() => { setDismissed(false); setActive(-1); }, [value]);
+  const firstValue = React.useRef(true);
+  React.useEffect(() => {
+    if (firstValue.current) { firstValue.current = false; return; } // (the first run keeps an arrival focus's closed panel)
+    setDismissed(false); setActive(-1);
+  }, [value]);
   // another page: closed (not on the first run)
   const firstRoute = React.useRef(true);
   React.useEffect(() => {
@@ -172,12 +178,13 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
     return () => document.removeEventListener("mousedown", onDown, true);
   }, [inputRef]);
 
-  const open = focused && long && !dismissed;
+  // An empty field that has the focus lists the newest earlier searches (the app's recent searches); a text of one character lists nothing.
   const rows: SuggestRow[] = React.useMemo(
-    () => (long ? buildRows(q, session.stored.history(), session.stored.recent(), look.names) : []),
+    () => (long ? buildRows(q, session.stored.history(), session.stored.recent(), look.names) : q === "" ? buildEmptyRows(session.stored.history()) : []),
     // `stamp` changes when the stored lists change
     [long, q, session, look.names, stamp],
   );
+  const open = focused && !dismissed && (long || (q === "" && rows.length > 0));
   const rowsRef = React.useRef(rows);
   rowsRef.current = rows;
   const openRef = React.useRef(open);
@@ -307,7 +314,7 @@ export default function Suggest(props: SuggestProps): React.ReactElement | null 
 
   if (!open || box === null) return null;
   const nowMs = screenServices().platform.clock.nowMs();
-  const waiting = !look.failed && look.forText !== q && !rows.some((r) => r.type === "name" || r.type === "recent");
+  const waiting = long && !look.failed && look.forText !== q && !rows.some((r) => r.type === "name" || r.type === "recent");
   const style: React.CSSProperties = {
     left: box.left, top: box.top, width: box.width, maxHeight: box.maxHeight, visibility: styled ? "visible" : "hidden",
   };

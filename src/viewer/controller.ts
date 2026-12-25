@@ -99,7 +99,7 @@ export function idOnlyGalleryPost(id: string): FeedPost {
  * detail): title, else the folder's or first file's name, else "Gallery {id}". Media addresses are not part of a liked post.
  */
 export function feedPostOfGalleryView(g: GalleryDetailView): FeedPost {
-  const title = g.title !== null && g.title.length > 0 ? g.title : null;
+  const title = g.title !== null && g.title.trim() !== "" ? g.title : null;
   return new FeedPost({
     type: "gallery",
     id: g.id,

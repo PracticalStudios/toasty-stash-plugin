@@ -1,0 +1,42 @@
+/* family: save; blocks: ts-save (piece UI-08, the Save button of the app: save_button.dart). Icon-only on an icon button (ts-icon-btn,
+   UI-01) or the 36 px labelled pill of the Watch page action row. Two glyphs share one cell and cross-fade: the saved one grows from
+   75 % and fades in (durMicro, easeSheet), the other fades out (easeOut). Saved colour is the action colour, unsaved the muted text
+   (the ink of the media on a frame). Reduced motion: the tokens' durations are 1 ms, so the swap is instant. */
+.ts-save__glyphs { display: inline-grid; place-items: center; }
+.ts-save__glyphs > .ts-icon { grid-area: 1 / 1; }
+.ts-save__off { opacity: 1; transform: scale(1); transition: opacity var(--ts-dur-micro) var(--ts-ease-sheet), transform var(--ts-dur-micro) var(--ts-ease-sheet); }
+.ts-save__on { opacity: 0; transform: scale(0.75); transition: opacity var(--ts-dur-micro) var(--ts-ease-out), transform var(--ts-dur-micro) var(--ts-ease-out); }
+.ts-save[aria-pressed="true"] .ts-save__off { opacity: 0; transition-timing-function: var(--ts-ease-out); }
+.ts-save[aria-pressed="true"] .ts-save__on { opacity: 1; transform: scale(1); transition-timing-function: var(--ts-ease-sheet); }
+.ts-save { color: var(--ts-text-muted); }
+.ts-save[aria-pressed="true"] { color: var(--ts-accent); }
+.ts-save--on-media { color: var(--ts-media-ink); }
+.ts-save--on-media[aria-pressed="true"] { color: var(--ts-media-like); }
+/* the labelled pill (Watch page action row) */
+.ts-save--pill { display: inline-flex; align-items: center; gap: var(--ts-space-2); min-height: var(--ts-button-h-sm); padding: var(--ts-space-1) var(--ts-space-3); border: 0; border-radius: var(--ts-radius-pill); background: var(--ts-fill); color: var(--ts-text); font: var(--ts-label-lg); cursor: pointer; text-decoration: none;
+  transition: transform var(--ts-dur-press-release) var(--ts-spring-pop); }
+.ts-save--pill .ts-icon { width: var(--ts-icon-xs); height: var(--ts-icon-xs); }
+.ts-save--pill[aria-pressed="true"] { color: var(--ts-text); }
+.ts-save--pill[aria-pressed="true"] .ts-icon { color: var(--ts-accent); }
+.ts-save__label { min-width: 0; overflow-wrap: anywhere; }
+@media (hover: hover) { .ts-save--pill:hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); } }
+.ts-save--pill.is-hover { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
+.ts-save--pill:active, .ts-save--pill.is-pressed { transform: scale(var(--ts-press-scale)); transition-duration: var(--ts-dur-press-min); transition-timing-function: var(--ts-ease-out); }
+@media (prefers-reduced-motion: reduce) { .ts-save--pill { transition: none; } .ts-save--pill:active, .ts-save--pill.is-pressed { transform: none; } }
+/* A click's save is still working (aria-busy, from the save flow): the glyph pulses and the pointer shows progress, so a slow server never
+   looks like a press that did nothing. Reduced motion: no pulse, the glyph is dimmed. */
+.ts-save[aria-busy="true"] { cursor: progress; }
+.ts-save[aria-busy="true"] .ts-save__glyphs { animation: ts-save-wait var(--ts-dur-spinner) ease-in-out infinite; }
+@keyframes ts-save-wait { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .ts-save[aria-busy="true"] .ts-save__glyphs { animation: none; opacity: 0.5; } }
+
+/* ---- the Save to window (P4b): rows and the spinner ---- */
+.ts-saveto { display: flex; flex-direction: column; }
+.ts-saveto__row { width: 100%; }
+.ts-saveto__row .ts-check { margin-inline-start: auto; }
+.ts-saveto__row .ts-window-row__text { flex: 1 1 auto; min-width: 0; }
+.ts-saveto__row[aria-checked="true"] .ts-check { background: var(--ts-accent); border-color: var(--ts-accent); color: var(--ts-on-accent); }
+.ts-saveto__loading { display: grid; place-items: center; padding: var(--ts-space-5); }
+.ts-saveto__spin { display: inline-block; width: var(--ts-icon-md); height: var(--ts-icon-md); border-radius: 50%; border: 2px solid var(--ts-accent); border-top-color: transparent; animation: ts-btn-spin var(--ts-dur-spinner) linear infinite; }
+.ts-saveto__spin--row { width: var(--ts-icon-sm); height: var(--ts-icon-sm); margin-inline-start: auto; }
+@media (prefers-reduced-motion: reduce) { .ts-saveto__spin { animation: none; } }

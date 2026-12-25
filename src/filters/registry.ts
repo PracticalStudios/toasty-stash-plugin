@@ -264,7 +264,7 @@ const DEFAULT_GROUPS: Readonly<Record<string, CriterionGroup>> = {
   performer_age: P, performer_favorite: P, studios: P, groups: P, movies: P, galleries: P, scenes: P, parents: P,
   children: P, containing_groups: P, sub_groups: P, country: P, ethnicity: P, hair_color: P, eye_color: P,
   height_cm: P, weight: P, penis_length: P, measurements: P, fake_tits: P, tattoos: P, piercings: P, circumcised: P,
-  stash_id_count: T, stash_id_endpoint: T, stash_ids_endpoint: T, phash: T, phash_distance: T, duplicated: T,
+  production_date: D, stash_id_count: T, stash_id_endpoint: T, stash_ids_endpoint: T, phash: T, phash_distance: T, duplicated: T,
   hashes: T, ignore_auto_tag: T,
 };
 
@@ -324,6 +324,18 @@ const BY_ID: Readonly<Record<AnyEntity, ReadonlyMap<string, CriterionSpec>>> = (
   for (const e of REGISTRY_ORDER) out[e] = new Map(SPECS[e].map((s) => [s.id, s] as const));
   return out;
 })();
+
+/** Fields a later Stash added. Found by criterionSpec, so a saved filter that holds one is read and sent; not part of the
+ *  registry lists or the offered criteria. A server without the field gets it pruned (core/gql.ts pruneVariables). */
+const ADDED_FIELDS: Readonly<Partial<Record<AnyEntity, ReadonlyArray<string>>>> = {
+  scene: ["production_date:DateCriterionInput"], // Stash 0.32
+};
+for (const e of REGISTRY_ORDER) {
+  for (const raw of ADDED_FIELDS[e] ?? []) {
+    const spec = buildSpec(e, raw);
+    (BY_ID[e] as Map<string, CriterionSpec>).set(spec.id, spec);
+  }
+}
 
 /** The interface's entities (the nested-only inputs file, folder, videoFile and imageFile are kept internally, for
  *  reading and writing nested filters, and are reached through criterionSpec / criteriaOf with their names). */

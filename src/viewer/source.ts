@@ -23,7 +23,8 @@
 import type { Data, RequestOptions, Result, StashData, ToastyError, Variables } from "../core/api";
 import type { FindImageDetailResult, GalleryRefFields, OperationName } from "../core/contract";
 import { fail, isConnectivityError, isToastyError, ok, toastyError } from "../core/errors";
-import { lastPathSegment, mapImage, mapImages } from "../gallery/mappers";
+import { galleryFallbackName } from "../core/galleryTitle";
+import { mapImage, mapImages } from "../gallery/mappers";
 import type { GalleryImageItem } from "../gallery/types";
 import type { ReadImagesByIds } from "./pagedList";
 
@@ -144,7 +145,7 @@ export function mapImageDetail(result: FindImageDetailResult, url: (u: string | 
       id: g.id,
       title: g.title ?? null,
       coverUrl: url(g.paths?.cover ?? null),
-      fallbackName: lastPathSegment(g.folder?.path) ?? list(g.files)[0]?.basename ?? null,
+      fallbackName: galleryFallbackName(list(g.files), g.folder?.path),
     })),
   };
 }

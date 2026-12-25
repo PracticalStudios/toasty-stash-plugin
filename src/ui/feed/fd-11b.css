@@ -24,8 +24,8 @@
 
 /* ---- chips ---- */
 .ts-ff-chip--saved .ts-chip__label { max-width: 260px /* typed: C-F64 saved chip name runs to 260 dp before it ellipsizes; no token */; }
-/* colour audit 3/15: the warning colour is the icon only, never a border (the chip is the neutral lit chip) */
-.ts-ff-chip--warning.ts-chip--lit .ts-chip__icon { color: var(--ts-queued-on-neutral); } /* the chip is neutral (cream or charcoal): the queued value of the other look, 4.41:1 dark / 5.46:1 light (queued itself is 2.54:1 on cream) */
+/* colour audit 3/15: the warning colour is the icon only, never a border */
+.ts-ff-chip--warning.ts-chip--lit .ts-chip__icon { color: var(--ts-queued); }
 
 /* ---- unsupported note (C-F68): one muted line under the chip strip ---- */
 .ts-ff-note { margin: 0; padding: var(--ts-space-2) var(--ts-sheet-body-side) var(--ts-space-1); font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: anywhere; }

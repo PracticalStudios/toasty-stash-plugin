@@ -25,6 +25,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #E8B56A;
   --ts-accent-pressed: #D1A05A;
   --ts-link: #E8B56A;
+  --ts-link-on-tint: var(--ts-link);
   --ts-on-accent: #171614;
   --ts-like: #E8B56A;
   --ts-star: #E8B56A;
@@ -48,10 +49,8 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-warn-fill: rgba(217, 130, 43, 0.18);
   /* Colour audit 2026-11-17 (ref/color-audit.html): one token per border idea, derived so every look follows; the only focus ring and text selection */
   --ts-border: var(--ts-outline);                /* hairlines on controls (chips, segmented, buttons, toast) */
-  --ts-divider: var(--ts-outline-variant);       /* one-side dividers and the docked panel's line */
-  --ts-control-edge: var(--ts-text-muted);       /* field underlines and unchecked boxes (3:1 or better) */
-  --ts-accent-wash: color-mix(in srgb, var(--ts-accent) 10%, transparent);  /* the selected For you style card's tint */
   --ts-focus-ring: var(--ts-accent);             /* solid 2 px ring colour */
+  --ts-media-backdrop: #111111;                  /* the app's mediaBackdrop: letterbox fill behind pictures, the same in every look */
   --ts-selection: color-mix(in srgb, var(--ts-accent) 40%, transparent);    /* text selection highlight */
   --ts-shadow: rgba(0, 0, 0, 0.45);
   --ts-shadow-raised: 0 5px 14px rgba(0, 0, 0, 0.2);
@@ -70,20 +69,11 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-press-layer: rgba(244, 238, 229, 0.12);
 
   /* On media (the same in both looks: Reels chrome is always dark, D40) */
-  --ts-media-bg: #000000;
   --ts-media-ink: #F1F1F1;
   --ts-media-ink-muted: rgba(255, 255, 255, 0.72);
   --ts-media-pill: rgba(0, 0, 0, 0.6);
-  --ts-media-pill-hover: rgba(40, 40, 40, 0.72);
   --ts-media-shadow: 0 0 1.732px #000000;
-  --ts-media-scrim: rgba(0, 0, 0, 0.75);
-  --ts-media-rail: rgba(255, 255, 255, 0.36);
   --ts-media-accent: #E8B56A;
-  --ts-media-like: #E8B56A;
-  --ts-media-scrim-top: rgba(0, 0, 0, 0.45);
-  --ts-media-scrim-bottom: rgba(0, 0, 0, 0.62);
-  --ts-media-disc: rgba(0, 0, 0, 0.4);
-  --ts-media-hover-layer: rgba(255, 255, 255, 0.14);
 
   /* Toast face-slice art (toast_tokens.dart; artwork, not a role) */
 
@@ -93,17 +83,10 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-space-3: 12px;
   --ts-space-4: 16px;
   --ts-space-5: 24px;
-  --ts-space-6: 32px;
-  --ts-gutter: 16px;          /* gutterCompact; 24px from 600 px content width (gutterRoomy) */
-  --ts-gutter-roomy: 24px;
-  --ts-card-gap: 12px;
-  --ts-feed-card-gap: 24px;
 
   /* Radii (tokens.dart 186-196) */
-  --ts-radius-sm: 6px;
   --ts-radius-md: 10px;
   --ts-radius-lg: 16px;
-  --ts-radius-thumb: 12px;
   --ts-radius-pill: 999px;
 
   /* Sizes */
@@ -114,78 +97,39 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-icon-state: 44px;
   --ts-button-h-sm: 36px;
   --ts-button-h: 40px;
-  --ts-button-h-lg: 48px;
-  --ts-chip-h: 32px;
-  --ts-chip-h-sm: 24px;
-  --ts-badge-h: 20px;
-  --ts-avatar: 36px;           /* cardAvatar */
   --ts-header-h: 48px;
-  --ts-grid-min-card: 320px;   /* the app's gridMinCardWidth is 380; 320 on the web, so that beside the docked side list a 1440 px window keeps the app's 3 columns and an 800 px window its 2 */
-  --ts-readable: 560px;        /* readableMaxWidth */
-  --ts-feed-card-max: 760px;
   --ts-nav-side-w: 240px;
   --ts-nav-rail-w: 72px;
   --ts-focus-ring-w: 2px;
   --ts-focus-ring-offset: 4px;     /* focusRingOffset */
-  --ts-seek-track: 4px;            /* seekTrack: the Feed card's bar and other seek bars */
-  --ts-seek-track-active: 8px;     /* seekTrackActive */
-  --ts-reel-track: 3px;            /* the Reels scrub bar's own track (row C-R18, reels_progress_bar.dart) */
-  --ts-reel-track-active: 6px;
-  --ts-buffering: 40px;
-  --ts-buffering-stroke: 3px;
-  --ts-buffering-inline: 30px;
-  --ts-buffering-inline-stroke: 2.5px;
 
   /* Type (tokens.dart textTheme; sp as rem) */
   --ts-font: "Toasty Roboto", Roboto, "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
-  --ts-title-lg: 600 1.375rem/1.27 var(--ts-font);    /* 22 */
   --ts-title-md: 500 1rem/1.5 var(--ts-font);         /* 16 */
-  --ts-title-sm: 500 0.875rem/1.43 var(--ts-font);    /* 14 */
   --ts-body-lg: 400 1rem/1.5 var(--ts-font);          /* 16 */
   --ts-body-md: 400 0.875rem/1.43 var(--ts-font);     /* 14 */
-  --ts-body-sm: 400 0.75rem/1.4 var(--ts-font);       /* 12 */
   --ts-label-lg: 500 0.875rem/1.43 var(--ts-font);    /* 14 */
-  --ts-label-md: 400 0.75rem/1.33 var(--ts-font);     /* 12 */
   --ts-label-sm: 500 0.6875rem/1.45 var(--ts-font);   /* 11 */
-  --ts-headline-sm: 400 1.5rem/1.33 var(--ts-font);   /* 24 */
 
   /* Motion (tokens.dart 200-223, 619-760; MOTION-SPEC) */
   --ts-ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
   --ts-ease-out: cubic-bezier(0.55, 0, 1, 0.45);
+  --ts-ease-side: cubic-bezier(0.2, 0, 0, 1);        /* fast start, soft stop: both directions of the side panel */
   --ts-ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
   --ts-spring-pop: cubic-bezier(0.34, 1.4, 0.64, 1);
   --ts-dur-micro: 160ms;
-  --ts-dur-fade: 220ms;
   --ts-dur-state: 240ms;
   --ts-dur-press: 120ms;       /* durPressMax: default press (app tokens.dart); was 100 ms */
   --ts-dur-press-min: 90ms;    /* durPressMin: fastest press (app tokens.dart) */
   --ts-dur-press-release: 180ms;
-  --ts-dur-push: 420ms;
-  --ts-dur-pop: 400ms;
-  --ts-dur-sheet: 280ms;
-  --ts-dur-image-fade: 260ms;
-  --ts-dur-poster-fade: 220ms;
-  --ts-dur-like-pop: 200ms;
-  --ts-dur-toast-in: 400ms;
-  --ts-dur-toast-out: 240ms;
-  --ts-dur-breath: 1800ms;
+  --ts-dur-side: 140ms;        /* the side panel grows, shrinks and slides (owner 2026-11-24: near instant) */
   --ts-dur-spinner: 800ms;
-  --ts-dur-buffering: 1333ms;
-  --ts-dur-chrome-fade: 180ms;
   --ts-dur-fold: 180ms;
   --ts-press-scale: 0.96;
-  --ts-press-scale-card: 0.97;
   --ts-press-scale-row: 0.985;
-  --ts-like-pop-scale: 1.25;
 
   /* Layers */
-  --ts-z-bars: 20;
   --ts-z-nav: 30;
-  --ts-z-scrim: 40;
-  --ts-z-sheet: 50;
-  --ts-z-window: 60;
-  --ts-z-toast: 70;
-  --ts-z-tooltip: 80;
 }
 
 /* toasty:looks-start (the build moves this part to dist/app/looks.css, loaded on demand: src/shell/looks.ts) */
@@ -208,6 +152,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #B6781C;
   --ts-accent-pressed: #8F5E16;
   --ts-link: #8F5E16;
+  --ts-link-on-tint: #7F5214;   /* link text on the soft accent tint: 4.65:1 or more on wall, surface, card and raised (the plain link is 3.84:1 on the surface) */
   --ts-on-accent: #0F0F0F;
   --ts-like: #E0245E;
   --ts-star: #B48455;
@@ -249,18 +194,7 @@ body:not(.toasty-theme-off), body.toasty-active,
    (file and identifier in each comment) or from .planning/MOTION-SPEC.md (named "spec" in the comment). */
 body:not(.toasty-theme-off), body.toasty-active,
 .ts-root {
-  --ts-dur-controls-fade: 100ms;      /* durControlsFade (tokens.dart) */
-  --ts-dur-controls-hide: 3000ms;     /* controlsHide, 3 s (tokens.dart) */
-  --ts-dur-open-fullscreen: 100ms;    /* durOpenFullscreen (tokens.dart) */
-  --ts-dur-toast-dwell: 2800ms;       /* toastDwell (tokens.dart) */
-  --ts-dur-toast-dwell-action: 5000ms; /* toastDwellAction, 5 s (tokens.dart) */
-  --ts-dur-spinner-min: 500ms;        /* durSpinnerMin (tokens.dart) */
-  --ts-dur-label-pop: 160ms;          /* spec: double-tap label overshoot 160 ms spring */
-  --ts-dur-bubble: 160ms;             /* spec: seek time bubble fade and rise 160 ms */
-  --ts-ease-slice-pop: cubic-bezier(0, 0, 0.58, 1);  /* popCurve = Curves.easeOut (toast_tokens.dart); Flutter's easeOut is Cubic(0, 0, 0.58, 1) */
   /* Motion round 1 (navigation), values checked against the Dart: curves and times other pieces carried as local copies. */
-  --ts-dur-dialog: 180ms;             /* StashWindowLook.fade (stash_windows.dart:61): dialogs fade and scale */
-  --ts-dur-window: 160ms;             /* AnchoredWindowLook.open (anchored_window.dart:42) */
 }
 
 /* toasty:looks-start */
@@ -291,6 +225,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #1D9BF0;
   --ts-accent-pressed: #1A8CD8;
   --ts-link: #1D9BF0;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #0F0F0F;
   --ts-like: #F91880;
   --ts-star: #F1F1F1;
@@ -342,6 +277,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #1D9BF0;
   --ts-accent-pressed: #1A8CD8;
   --ts-link: #1D9BF0;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #0F1419;
   --ts-like: #F91880;
   --ts-like-on-fill: color-mix(in srgb, var(--ts-like) 55%, var(--ts-text)); /* the filled heart on a tonal disc: --ts-like alone is 2.6 : 1 under the pointer here (Reels column) */
@@ -394,6 +330,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #1A8CD8;
   --ts-accent-pressed: #1877C9;
   --ts-link: #0B6BB5;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #0F0F0F;
   --ts-like: #E0245E;
   --ts-star: #0F0F0F;
@@ -447,6 +384,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #48AFF0;
   --ts-accent-pressed: #2A8AD4;
   --ts-link: #48AFF0;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #062231;
   --ts-like: #E0245E;
   --ts-like-on-fill: color-mix(in srgb, var(--ts-like) 55%, var(--ts-text)); /* the filled heart on a tonal disc: --ts-like alone is 2.2 : 1 here (Reels column) */
@@ -499,6 +437,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #1D9BF0;
   --ts-accent-pressed: #1A8CD8;
   --ts-link: #32A4FA;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #1F1F1F;
   --ts-like: #F91880;
   --ts-like-on-fill: color-mix(in srgb, var(--ts-like) 55%, var(--ts-text)); /* the filled heart on a tonal disc: --ts-like alone is 2.5 : 1 under the pointer here (Reels column) */
@@ -551,6 +490,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent: #1D9BF0;
   --ts-accent-pressed: #1A8CD8;
   --ts-link: #1D9BF0;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #000000;
   --ts-like: #F91880;
   --ts-star: #F1F1F1;
@@ -603,6 +543,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent-pressed: #1877C9;
   --ts-focus-ring: #1877C9;   /* the ring is 3:1 on the surface layer (the accent is 2.83 there) */
   --ts-link: #0068B2;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #0F0F0F;
   --ts-like: #E0245E;
   --ts-star: #0F0F0F;
@@ -656,6 +597,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-accent-pressed: #1877C9;
   --ts-focus-ring: #1877C9;   /* the ring is 3:1 on the surface layer (the accent is 2.91 there) */
   --ts-link: #086AB4;
+  --ts-link-on-tint: var(--ts-text);
   --ts-on-accent: #0F0F0F;
   --ts-like: #E0245E;
   --ts-star: #15120E;
@@ -692,6 +634,10 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-press-layer: rgba(21, 18, 14, 0.12);
 }
 
+/* Navy and Stash classic, the plugin's own screens only (Stash's pages keep the look's values): muted text, links and danger text
+   nudged to 4.5:1 on the raised windows and fills (D116). */
+[data-ts-look="naturalDim"] .ts-root, .ts-root[data-ts-look="naturalDim"] { --ts-text-tertiary: #8E9BA7; --ts-text-muted: #9FAAB6; --ts-link: #27A0F1; }
+[data-ts-look="classic"] .ts-root, .ts-root[data-ts-look="classic"] { --ts-link: #79C5F4; --ts-danger-ink: #FF9292; }
 /* toasty:looks-end */
 
 /* A further look is one more value set like the block above: [data-ts-look="<name>"] { the color roles }. Nothing
@@ -701,19 +647,10 @@ body:not(.toasty-theme-off), body.toasty-active,
   body:not(.toasty-theme-off), body.toasty-active,
   .ts-root {
     --ts-dur-micro: 1ms;
-    --ts-dur-fade: 1ms;
     --ts-dur-state: 1ms;
     --ts-dur-press: 1ms;
     --ts-dur-press-release: 1ms;
-    --ts-dur-push: 1ms;
-    --ts-dur-pop: 1ms;
-    --ts-dur-sheet: 1ms;
-    --ts-dur-image-fade: 1ms;
-    --ts-dur-poster-fade: 1ms;
-    --ts-dur-like-pop: 1ms;
-    --ts-dur-toast-in: 1ms;
-    --ts-dur-toast-out: 1ms;
-    --ts-dur-chrome-fade: 1ms;
+    --ts-dur-side: 1ms;
     --ts-dur-fold: 1ms;
     --ts-dur-press-min: 1ms;
   }
@@ -723,8 +660,101 @@ body:not(.toasty-theme-off), body.toasty-active,
    that component files type no size, radius or duration. The same in every look. */
 body:not(.toasty-theme-off), body.toasty-active,
 .ts-root {
-  --ts-hairline: 1px;
   --ts-icon-nav: 22px;             /* tab bar icon; selectionMark */
+}
+
+/* Token pass A: values from reels_chrome.dart, reels_progress_bar.dart, reels_hearts.dart, reels_play_pause.dart, tokens.dart */
+body:not(.toasty-theme-off), body.toasty-active,
+.ts-root {
+}
+
+/* Fix round 3 (after the second review): repeated and typed values moved here. Same in every look. */
+body:not(.toasty-theme-off), body.toasty-active,
+.ts-root {
+  --ts-weight-semibold: 600;       /* titleLarge, the Reels title, pills and sheets (tokens.dart 836-845) */
+  --ts-leading-120: 1.2;
+  --ts-leading-130: 1.3;
+  --ts-tracking-logo: -0.1px;      /* the logo word; web value */
+  --ts-nav-side-min: 15rem;        /* the side list never gets narrower than 240 px at 100 % text, and grows with the text size */
+  --ts-nav-rail-min: 4.5rem;       /* the rail's width floor at the text size */
+  --ts-nav-top-min: 3rem;          /* the header's height floor at the text size */
+}
+
+/* toasty:screens-start (tokens no shell rule or boot code reads: the build moves this part to dist/app/screens.css, loaded with our own screens; every selector and value is the one it had in the block it was taken from) */
+body:not(.toasty-theme-off), body.toasty-active,
+.ts-root {
+  --ts-dur-fade: 220ms;
+  --ts-dur-push: 420ms;
+  --ts-dur-pop: 400ms;
+  --ts-dur-sheet: 280ms;
+  --ts-dur-image-fade: 260ms;
+  --ts-dur-poster-fade: 220ms;
+  --ts-dur-like-pop: 200ms;
+  --ts-dur-toast-in: 400ms;
+  --ts-dur-toast-out: 240ms;
+  --ts-dur-chrome-fade: 180ms;
+  --ts-divider: var(--ts-outline-variant);       /* one-side dividers and the docked panel's line */
+  --ts-control-edge: var(--ts-text-muted);       /* field underlines and unchecked boxes (3:1 or better) */
+  --ts-accent-wash: color-mix(in srgb, var(--ts-accent) 10%, transparent);  /* the selected For you style card's tint */
+  --ts-media-bg: #000000;
+  --ts-media-pill-hover: rgba(40, 40, 40, 0.72);
+  --ts-media-scrim: rgba(0, 0, 0, 0.75);
+  --ts-media-rail: rgba(255, 255, 255, 0.36);
+  --ts-media-like: #E8B56A;
+  --ts-media-scrim-top: rgba(0, 0, 0, 0.45);
+  --ts-media-scrim-bottom: rgba(0, 0, 0, 0.62);
+  --ts-media-disc: rgba(0, 0, 0, 0.4);
+  --ts-media-hover-layer: rgba(255, 255, 255, 0.14);
+  --ts-space-6: 32px;
+  --ts-gutter: 16px;          /* gutterCompact; 24px from 600 px content width (gutterRoomy) */
+  --ts-gutter-roomy: 24px;
+  --ts-card-gap: 12px;
+  --ts-feed-card-gap: 24px;
+  --ts-radius-sm: 6px;
+  --ts-radius-thumb: 12px;
+  --ts-button-h-lg: 48px;
+  --ts-chip-h: 32px;
+  --ts-chip-h-sm: 24px;
+  --ts-badge-h: 20px;
+  --ts-avatar: 36px;           /* cardAvatar */
+  --ts-grid-min-card: 320px;   /* the app's gridMinCardWidth is 380; 320 on the web, so that beside the docked side list a 1440 px window keeps the app's 3 columns and an 800 px window its 2 */
+  --ts-readable: 560px;        /* readableMaxWidth */
+  --ts-feed-card-max: 760px;
+  --ts-seek-track: 4px;            /* seekTrack: the Feed card's bar and other seek bars */
+  --ts-seek-track-active: 8px;     /* seekTrackActive */
+  --ts-reel-track: 3px;            /* the Reels scrub bar's own track (row C-R18, reels_progress_bar.dart) */
+  --ts-reel-track-active: 6px;
+  --ts-buffering: 40px;
+  --ts-buffering-stroke: 3px;
+  --ts-buffering-inline: 30px;
+  --ts-buffering-inline-stroke: 2.5px;
+  --ts-title-lg: 600 1.375rem/1.27 var(--ts-font);    /* 22 */
+  --ts-title-sm: 500 0.875rem/1.43 var(--ts-font);    /* 14 */
+  --ts-body-sm: 400 0.75rem/1.4 var(--ts-font);       /* 12 */
+  --ts-label-md: 400 0.75rem/1.33 var(--ts-font);     /* 12 */
+  --ts-headline-sm: 400 1.5rem/1.33 var(--ts-font);   /* 24 */
+  --ts-dur-breath: 1800ms;
+  --ts-dur-buffering: 1333ms;
+  --ts-press-scale-card: 0.97;
+  --ts-like-pop-scale: 1.25;
+  --ts-z-bars: 20;
+  --ts-z-scrim: 40;
+  --ts-z-sheet: 50;
+  --ts-z-window: 60;
+  --ts-z-toast: 70;
+  --ts-z-tooltip: 80;
+  --ts-dur-controls-fade: 100ms;      /* durControlsFade (tokens.dart) */
+  --ts-dur-controls-hide: 3000ms;     /* controlsHide, 3 s (tokens.dart) */
+  --ts-dur-open-fullscreen: 100ms;    /* durOpenFullscreen (tokens.dart) */
+  --ts-dur-toast-dwell: 2800ms;       /* toastDwell (tokens.dart) */
+  --ts-dur-toast-dwell-action: 5000ms; /* toastDwellAction, 5 s (tokens.dart) */
+  --ts-dur-spinner-min: 500ms;        /* durSpinnerMin (tokens.dart) */
+  --ts-dur-label-pop: 160ms;          /* spec: double-tap label overshoot 160 ms spring */
+  --ts-dur-bubble: 160ms;             /* spec: seek time bubble fade and rise 160 ms */
+  --ts-ease-slice-pop: cubic-bezier(0, 0, 0.58, 1);  /* popCurve = Curves.easeOut (toast_tokens.dart); Flutter's easeOut is Cubic(0, 0, 0.58, 1) */
+  --ts-dur-dialog: 180ms;             /* StashWindowLook.fade (stash_windows.dart:61): dialogs fade and scale */
+  --ts-dur-window: 160ms;             /* AnchoredWindowLook.open (anchored_window.dart:42) */
+  --ts-hairline: 1px;
   --ts-avatar-xs: 20px;            /* the performer picture of a shelf tile's line (row C-H20) */
   --ts-avatar-md: 32px;            /* details sheet and pick rows (rows C-R24, C-RF13) */
   --ts-sheet-handle-w: 32px;       /* sheetDragHandle */
@@ -746,13 +776,8 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-dur-buffering-in: 200ms;    /* durBufferingIn */
   --ts-dur-breath-delay: 1000ms;   /* durBreathDelay */
   --ts-dur-tooltip-delay: 500ms;   /* not in the app (it has no tooltips): the wait before a tooltip shows */
-}
-
-/* Token pass A: values from reels_chrome.dart, reels_progress_bar.dart, reels_hearts.dart, reels_play_pause.dart, tokens.dart */
-body:not(.toasty-theme-off), body.toasty-active,
-.ts-root {
   --ts-reel-scrim-top: 110px;      /* ReelsChrome.topScrim */
-  --ts-reel-scrim-bottom: 150px;   /* ReelsChrome.scrim */
+  --ts-reel-scrim-bottom: 200px;   /* ReelsChrome.scrim is 150; higher here so the title stays readable over a white picture */
   --ts-reel-top-side: 6px;         /* topSide */
   --ts-reel-top-gap: 4px;          /* topTop */
   --ts-reel-pill-h: 40px;          /* pillHeight */
@@ -772,13 +797,7 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-reel-info-title: 600 0.9375rem/1.33 var(--ts-font); /* titleSize 15, titleLine 20 */
   --ts-reel-info-meta: 400 0.78125rem/1.28 var(--ts-font); /* metaSize 12.5, metaLine 16 */
   --ts-collage-gap: 3px;           /* justifiedGap */
-}
-
-/* Fix round 3 (after the second review): repeated and typed values moved here. Same in every look. */
-body:not(.toasty-theme-off), body.toasty-active,
-.ts-root {
   --ts-weight-medium: 500;         /* titleMedium, titleSmall, labelLarge, labelSmall (tokens.dart 836-845) */
-  --ts-weight-semibold: 600;       /* titleLarge, the Reels title, pills and sheets (tokens.dart 836-845) */
   --ts-weight-bold: 700;           /* FontWeight.w700 where the app's widgets set it (no single constant) */
   --ts-sheet-body-side: 20px;      /* ReelsSheetLook.bodySide (reels_sheets.dart:29): the side inset of sheets, rows and panels */
   --ts-pick-row-min-h: 56px;       /* ReelsPickRow.minHeight (reels_pick_row.dart:44), ReelsPicksSaved.minHeight (reels_picks_saved.dart:157) */
@@ -788,16 +807,10 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-list-end-h: 72px;           /* rows C-H15, C-H27, C-SE42 give a 72 dp end-of-list slot; no app constant */
   --ts-side-panel-w: 420px;        /* row C-R20: the tablet side panel is at most 420 dp (reels_sheets.dart, ReelsSheetFrame) */
   --ts-leading-100: 1;             /* line heights of single-line labels; web values, no app constant */
-  --ts-leading-120: 1.2;
-  --ts-leading-130: 1.3;
   --ts-leading-135: 1.35;
   --ts-leading-140: 1.4;
   --ts-tracking-caps: 1.1px;       /* the letter spacing of the uppercase section labels; web value */
   --ts-tracking-thumb: -0.42px;    /* the tight spacing of the studio and spec text on a card's picture; web value */
-  --ts-tracking-logo: -0.1px;      /* the logo word; web value */
-  --ts-nav-side-min: 15rem;        /* the side list never gets narrower than 240 px at 100 % text, and grows with the text size */
-  --ts-nav-rail-min: 4.5rem;       /* the rail's width floor at the text size */
-  --ts-nav-top-min: 3rem;          /* the header's height floor at the text size */
   --ts-measure-menu: 22rem;        /* widest menu, in text widths */
   --ts-measure-empty: 15rem;       /* room of an empty state, in text heights */
   --ts-measure-empty-tall: 16rem;
@@ -806,3 +819,65 @@ body:not(.toasty-theme-off), body.toasty-active,
   --ts-window-tall-max-h: 640px;   /* the height cap of a tall window and of a tall sheet; web value */
   --ts-grid-max-cols: 5;           /* the most columns of the card grid, however wide the window is; web value */
 }
+/* Transitions T1 (.planning/plugin/ref/TRANSITIONS.md 1.3, 1.4): the motion tokens the transition batches read, and the reduced-motion rule: every --ts-dur-* that is a
+   motion length is 1 ms under prefers-reduced-motion. This block is last in the screens sheet, so its reduced values win over the definitions above. NOT here, on purpose:
+   the waits and loops (controls-hide, toast-dwell*, tooltip-delay, spinner-min, spinner-delay, breath*, buffering, spinner), which are not motion lengths (spinners stand
+   still by their own rules), and the side panel's --ts-dur-side / --ts-ease-side. */
+body:not(.toasty-theme-off), body.toasty-active,
+.ts-root {
+  --ts-ease-open: cubic-bezier(0.2, 0.6, 0.1, 1);   /* pageOpenCurve (page_open_motion.dart:159-166) */
+  --ts-ease-bars: cubic-bezier(0, 0, 0.2, 1);       /* AutoHideBarsSpec.curve (auto_hide_bars.dart:49); the Home chip switch in-curve */
+  --ts-ease-morph: cubic-bezier(0.05, 0.7, 0.1, 1); /* fullscreenMorphCurve (player_tokens.dart:149) */
+  --ts-dur-morph: 280ms;                            /* fullscreenMorph (player_tokens.dart:144) */
+  --ts-dur-open-page: 160ms;                        /* durOpenPage (tokens.dart:670) */
+  --ts-dur-theater-close: 240ms;                    /* durTheaterClose (tokens.dart:678) */
+  --ts-dur-upnext-swap: 250ms;                      /* the plugin's own Up next list swap (longer than the 150 ms pane fade, D213) */
+  --ts-dur-overlay-in: 320ms;                       /* the viewer details overlay in (the plugin's own) */
+  --ts-dur-overlay-out: 240ms;                      /* the viewer details overlay out */
+  --ts-dur-strip-in: 240ms;                         /* durStripIn (tokens.dart:700) */
+  --ts-dur-strip-out: 200ms;                        /* durStripOut (tokens.dart:701) */
+  --ts-dur-switch-out: 110ms;                       /* HomeView.switchOut (home_root_screen.dart:129) */
+  --ts-dur-hold: 500ms;                             /* the fill of a held Home chip (D257); the hold itself is HOLD_MS in src/home/chipHold.ts, the one source of the time */
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.toasty-theme-off), body.toasty-active,
+  .ts-root {
+    --ts-dur-morph: 1ms;
+    --ts-dur-open-page: 1ms;
+    --ts-dur-theater-close: 1ms;
+    --ts-dur-upnext-swap: 1ms;
+    --ts-dur-overlay-in: 1ms;
+    --ts-dur-overlay-out: 1ms;
+    --ts-dur-strip-in: 1ms;
+    --ts-dur-strip-out: 1ms;
+    --ts-dur-switch-out: 1ms;
+    --ts-dur-pop: 1ms;
+    --ts-dur-sheet: 1ms;
+    --ts-dur-image-fade: 1ms;
+    --ts-dur-poster-fade: 1ms;
+    --ts-dur-like-pop: 1ms;
+    --ts-dur-toast-in: 1ms;
+    --ts-dur-toast-out: 1ms;
+    --ts-dur-chrome-fade: 1ms;
+    --ts-dur-fade: 1ms;
+    --ts-dur-push: 1ms;
+    --ts-dur-hold: 1ms;
+    --ts-dur-dialog: 1ms;
+    --ts-dur-window: 1ms;
+    --ts-dur-pane-fade: 1ms;
+    --ts-dur-controls-fade: 1ms;
+    --ts-dur-open-fullscreen: 1ms;
+    --ts-dur-chevron: 1ms;
+    --ts-dur-specs-fade: 1ms;
+    --ts-dur-label-pop: 1ms;
+    --ts-dur-bubble: 1ms;
+    --ts-dur-slice-pop: 1ms;
+    --ts-dur-accordion-open: 1ms;
+    --ts-dur-accordion-close: 1ms;
+    --ts-dur-buffering-in: 1ms;
+    --ts-reel-dur-speed-fade: 1ms;
+    --ts-reel-dur-heart: 1ms;
+    --ts-reel-dur-flash: 1ms;
+  }
+}
+/* toasty:screens-end */

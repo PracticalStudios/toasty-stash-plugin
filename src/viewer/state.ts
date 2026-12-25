@@ -14,7 +14,7 @@
  * onExited and the layer answers `overlayExited`). A show during "exiting" shows again at once (the motion turns round).
  *
  * ZOOM is IV-09's: `ZoomPort` is the ONE place the layer hands the zoom actions to (the pager's pan / zoom keys and the wheel's "zoom"
- * and "pan"). `noZoom` does nothing and is never zoomed; IV-09 gives the layer a real port (Layer.tsx `useZoomPort`).
+ * and "pan"). `noZoom` does nothing and is never zoomed; IV-09's real port is ZoomLayer.tsx `useZoomLayer` (the layer no longer uses `noZoom`; it stays for fakes).
  */
 
 import type { ViewerKeyAction } from "./keys";
@@ -86,7 +86,7 @@ export interface ZoomPort {
   reset(): void;
 }
 
-/** IV-09 is not built: nothing zooms. */
+/** A port that does nothing and is never zoomed (a fake for tests; the layer's real port is ZoomLayer.tsx `useZoomLayer`). */
 export const noZoom: ZoomPort = {
   zoomed: false,
   key() {

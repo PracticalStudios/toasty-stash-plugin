@@ -4,10 +4,9 @@
 /* ---- the picture frame and what lies over it ---- */
 .ts-thumb { display: block; position: relative; overflow: hidden; width: 100%; aspect-ratio: var(--ts-thumb-ratio, 16 / 9); border-radius: var(--ts-radius-thumb); background: var(--ts-skeleton); isolation: isolate; }
 .ts-thumb > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.ts-thumb--fit { background: var(--ts-surface); }
 .ts-thumb--fit > img { object-fit: contain; }
-/* the app's letterbox (MediaImage D51.4): where the whole picture leaves the frame empty, the empty sides are the colour of the surface under the card, the page; the hover preview clip is fitted whole the same way (CardPreviewLayer) */
-.ts-card .ts-thumb--fit { background: var(--ts-wall); }
+/* the app's letterbox (MediaImage D51.4): where the whole picture leaves the frame empty, the empty sides are the fixed dark media backdrop #111111 in every look (the white media labels need the contrast; the app paints mediaBackdrop behind media on wall tiles, the playlist hero and the scrub card, wall_tile.dart:172); the hover preview clip is fitted whole the same way (CardPreviewLayer) */
+.ts-card .ts-thumb--fit { background: var(--ts-media-backdrop); }
 .ts-thumb--fit .ts-thumb__preview { object-fit: contain; }
 .ts-thumb--portrait { --ts-thumb-ratio: 2 / 3; }
 .ts-thumb--image { --ts-thumb-ratio: 4 / 3; }
@@ -64,6 +63,8 @@
 .ts-root .ts-studio-slot.ts-studio-slot { overflow: visible; pointer-events: none; }
 .ts-studio-link { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: inherit; font: inherit; text-decoration: none; text-align: inherit; cursor: pointer; pointer-events: auto; border-radius: var(--ts-radius-sm); }
 .ts-studio-link:focus-visible { text-decoration: underline; }
+/* keyboard ring on a link drawn over a picture (studio line, card media and text, tile media and title, watch studio): the media ring with a dark halo on both sides, the two-tone ring of the watch controls (.ts-wc :focus-visible), so it keeps 3:1 on any picture and in every look */
+.ts-root :is(.ts-studio-link, .ts-card__media, .ts-card__text, .ts-tile__media, .ts-tile__title, .ts-watch-studio):is(:focus-visible, .is-focus) { outline-color: var(--ts-media-accent); box-shadow: 0 0 0 var(--ts-focus-ring-offset) var(--ts-media-pill), 0 0 0 calc(var(--ts-focus-ring-offset) + var(--ts-focus-ring-w) + 1px) var(--ts-media-pill); }
 @media (hover: hover) { .ts-studio-link:hover { text-decoration: underline; } }
 /* the Home card's frame: the scope holds the picture link and the studio link side by side, the studio link lies above the frame */
 .ts-card > .ts-preview-scope { position: relative; }

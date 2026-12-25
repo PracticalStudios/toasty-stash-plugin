@@ -27,11 +27,13 @@ import { useHistory } from "react-router-dom";
 import type { ToastyError } from "../core/api";
 import type { FoldSurface } from "../foryou/api";
 import { isConnectivityError } from "../core/errors";
+import { watchIndexChanged } from "../core/indexChanged";
 import type { BrowseItem, BrowseKind, ForYouRow, HomeChip, HomeRowSpec, HomeState,
   ItemOpenTarget } from "./api";
 import { HOME_PAGE_SIZE } from "./constants";
 import { createHomeController, homeWarmCount } from "./controller";
-import { HomeRowListImpl } from "./lists";
+import { HomeRowForYouListImpl, HomeRowListImpl } from "./lists";
+import { allowsForYouSort } from "./foryouSort";
 import type { HomeListBase, HomeListStateFull } from "./lists";
 import { DEFAULT_SORT_OF_KIND, HOME_FOR_YOU_CHIP, isRandomSort } from "./rows";
 import { HomeSortControl } from "./SortControl";
@@ -43,6 +45,7 @@ import { WATCH_LIST } from "../watch/address";
 import { watchOpenState } from "../watch/shape";
 import { rowGridOf } from "./Grid";
 import { ChipBar } from "./ChipBar";
+import { stashListHref } from "./stashList";
 import { ConnectedFrontPageEditor } from "./FrontPageEditor";
 import { homeCardMenuForRightClick, homeCardMenuItems, HOME_QUICK_WINDOW_CLOSED, homeQuickWindowProps, quickWindowOpenedAt }
   from "./menus";
@@ -55,6 +58,8 @@ import { ForYouList } from "./ForYouList";
 import { ForYouEmpty, ForYouLoading, QuietLine } from "./HomeStates";
 import type { ChipListProps, ListEndProps, MenuItemSpec, PressInfo, Text } from "../ui/props";
 import { Menu } from "../ui/Menu";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
+import { usePaneKey } from "../ui/usePaneKey";
 import { keepFocusClear } from "../ui/keepFocusClear";
 import { useNeverChooser } from "../foryou/NeverPicker";
 import type { ChooseNever } from "../foryou/NeverPicker";
@@ -64,6 +69,7 @@ import { TOASTY_ROUTES } from "../shell/routeTable";
 import type { StringKey } from "../core/strings";
 import { resolveText, text } from "../ui/text";
 import { ensureScreensStylesheet, screenServices } from "../shell/screenServices";
+import { useOnline } from "../ui/useOnline";
 import type { ScreenServices } from "../shell/screenServices";
 import { ScreenToast } from "../shell/ScreenToast";
 import { ScreenFrame } from "../shell/ScreenFrame";
@@ -71,10 +77,12 @@ import { scrollPageToTop } from "../feed/BackToTop";
 import { listsToTop } from "../ui/VirtualList";
 import { USE_PLUGIN_VIEWER } from "../viewer/flag";
 import type { ViewerOrigin } from "../viewer/open";
-import { whenIdle } from "./idle";
+import { startPreloadGate } from "./preloadGate";
 import { rowViewOf } from "./RowCard";
-import { warmImages } from "../ui/warmImages";
+import { listWasRead } from "../ui/listsRead";
+import { holdImages, warmImages, imagesSettled } from "../ui/warmImages";
 import { openGalleryInViewer, pressedCard, rectOf, reportListRestored } from "./viewerOpen";
+import { useChipHistory } from "./chipHistory";
 
 /** Home pressed again within this many ms of the last refresh's end is part of the same burst: it only goes to the top. */
 const HOME_AGAIN_ABSORB_MS = 1000;
@@ -98,6 +106,11 @@ let session: HomeSession | null = null;
 
 // At "/" the front-page patch draws this module without the screens stylesheet (SH-01 gap): add it as soon as Home loads.
 ensureScreensStylesheet();
+
+/** The longest the Feed peek waits for Home's picture wishes. */
+const HOME_PEEK_WAIT_MS = 30000;
+/** The Feed's first screen is warmed once per session (home/feedPeek.ts). */
+let feedPeek: "idle" | "running" | "done" = "idle";
 
 function homeSession(): HomeSession {
   if (session !== null) return session;
@@ -305,8 +318,18 @@ export default function Home(): React.ReactElement {
   const never = useNeverChooser({ overlays });
   h.chooseNever = never.choose;
   const [editorOpen, setEditorOpen] = React.useState(false);
+  // Settings > Home > Home rows opens this page with ?customize: read once on mount, the editor opens and the flag leaves the address.
+  React.useEffect(() => {
+    const loc = router.location;
+    const q = new URLSearchParams(loc.search);
+    if (!q.has("customize")) return;
+    q.delete("customize");
+    const search = q.toString();
+    setEditorOpen(true);
+    router.replace({ pathname: loc.pathname, search: search === "" ? "" : "?" + search, hash: loc.hash, state: loc.state });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [quick, setQuick] = React.useState<HomeQuickWindowState>(HOME_QUICK_WINDOW_CLOSED);
-  const [menu, setMenu] = React.useState<{ readonly item: BrowseItem; readonly anchor: HTMLElement | { x: number; y: number } | null;
+  const [menu,setMenu] = React.useState<{ readonly item: BrowseItem; readonly anchor: HTMLElement | { x: number; y: number } | null;
     readonly rightClick: boolean } | null>(null);
   const rightClick = React.useRef(false);
 
@@ -373,6 +396,9 @@ export default function Home(): React.ReactElement {
   React.useEffect(() => {
     s.index.refresh("page_open");
   }, [s]);
+  // The first build ended while For you shows plain picks, or an update took in other videos (a Stash scan): the shown list is read again,
+  // keeping the place (HomeController.indexChanged), so a second page load is not needed.
+  React.useEffect(() => watchIndexChanged(s.index, (kind) => h.controller.indexChanged(kind)), [s, h]);
 
   // "Couldn't refresh Home": the rows are shown and a refresh failed (HM-01; offline, timeout and cancelled stay quiet).
   const toasted = React.useRef<ToastyError | null>(st.failure);
@@ -385,6 +411,7 @@ export default function Home(): React.ReactElement {
 
   // ---- the chosen chip and its list ----
   const chosen = st.selectedChip;
+  const chooseChip = useChipHistory(router, chosen, (id) => h.controller.selectChip(id)); // each chip pressed is one history entry (REFINE-A 1)
   // The controller's lists are HomeListBase (controller.ts); the intersection type of createHomeController picks the
   // interface's HomeList overload, so the built type is restored here.
   // Home chip sort: sortRev changes when a press burst of the Sort control settled on a different sort; the chip's list is then a new one.
@@ -396,19 +423,58 @@ export default function Home(): React.ReactElement {
   // waits (at most 1500 ms).
   const listShown = list !== null && listState !== null && listPhase(listState) !== "loading";
   homeLoading.current = st.phase !== "ready" || (list !== null && !listShown);
-  // Chip prefetch: once Home has painted its first content and the browser is idle, the other row chips' first pages are read in advance,
-  // one at a time (controller.startPrefetch). It ends when Home is left: nothing is started after that.
+  // Chip prefetch: once Home has painted its first content and the browser is idle, the row chips' first pages are read in advance
+  // (controller.startPrefetch). It ends when Home is left: nothing is started after that. It goes on while a pressed chip loads (that
+  // read goes first), so `painted` starts it once and does not end it.
   const painted = st.phase === "ready" && listShown;
+  const [preload, setPreload] = React.useState(false);
+  React.useEffect(() => { if (painted) setPreload(true); }, [painted]);
   React.useEffect(() => {
-    if (!painted) return undefined;
-    // The first cards' pictures of each list read in advance are asked for too, a few at a time (warmImages), so a chip's first press shows its pictures.
-    h.controller.setWarmSink((_chipId, items) => warmImages("home-chips", items.slice(0, homeWarmCount(window.innerWidth, window.innerHeight)).map((i) => rowViewOf(i, null).cover)));
-    const cancelIdle = whenIdle(() => h.controller.startPrefetch());
-    return () => {
-      cancelIdle(); h.controller.stopPrefetch(); h.controller.setWarmSink(null);
-      void warmImages("home-chips", []);
+    if (!preload) return undefined;
+    // The first cards' pictures of the chips nearby are asked for too (warmImages), so a chip's first press shows its pictures.
+    holdImages("home-chips", true); // until the first quiet moment
+    h.controller.setWarmSink((chipId, items, urgent) => {
+      const urls = items.map((i) => rowViewOf(i, null).cover);
+      if (urgent) void warmImages("home-point", urls);
+      return warmImages("home-chips:" + chipId, urls);
+    });
+    // When no chip is left to read and Home's picture wishes have settled (in a quiet moment; HOME_PEEK_WAIT_MS at most), the Feed's first
+    // screen is warmed once per session (read-only; home/feedPeek.ts), loaded on demand.
+    let stopPeek: (() => void) | null = null;
+    let active = true;
+    let chipsRead = false;
+    let calm = false;
+    let waitingPictures = false;
+    const peek = (): void => {
+      if (!chipsRead || !calm || waitingPictures || feedPeek !== "idle" || listWasRead("feed")) return;
+      waitingPictures = true;
+      void imagesSettled("home-", HOME_PEEK_WAIT_MS).then(() => {
+        waitingPictures = false;
+        if (active && calm) startPeek(); // input since: the next quiet moment asks again
+      });
     };
-  }, [h, painted]);
+    const startPeek = (): void => {
+      if (feedPeek !== "idle" || listWasRead("feed")) return;
+      feedPeek = "running";
+      void import("./feedPeek").then((m) => {
+        if (!active) { feedPeek = "idle"; return; }
+        stopPeek = m.startFeedPeek({ kv: h.services.platform.kv, clock: h.services.platform.clock, stash: h.services.stash,
+          mediaUrl: (u) => h.services.stash.mediaUrl(u), feedState: () => h.services.store.feedState(), storeReadFailed: () => h.services.store.status().phase === "read_failed", storeLoading: () => h.services.store.status().phase === "loading",
+          onStoreChange: (l) => h.services.store.subscribe(() => l()), width: window.innerWidth, height: window.innerHeight },
+          () => { feedPeek = "done"; });
+      }, () => { feedPeek = "idle"; });
+    };
+    h.controller.setIdleSink(() => { chipsRead = true; peek(); });
+    const cancelIdle = startPreloadGate({ start: () => h.controller.startPrefetch(), stop: () => h.controller.stopPrefetch(),
+      pictures: (quiet) => { calm = quiet; holdImages("home-chips", !quiet); if (quiet) peek(); } });
+    return () => {
+      active = false;
+      if (stopPeek !== null) stopPeek();
+      cancelIdle(); h.controller.stopPrefetch(); h.controller.setWarmSink(null); h.controller.setIdleSink(null);
+      void warmImages("home-point", []);
+      holdImages("home-chips", false);
+    };
+  }, [h, preload]);
   React.useEffect(() => {
     if (listShown) reportListRestored(router.location.pathname);
   }, [listShown, router]);
@@ -507,13 +573,15 @@ export default function Home(): React.ReactElement {
     rightClick.current = target !== null && target.closest(".ts-card, .ts-tile") !== null;
     window.setTimeout(() => { rightClick.current = false; }, 0);
   }, []);
+  const isOnline = useOnline(screenServices().online);
   const menuItems = React.useMemo<MenuItemSpec[]>(() => {
     if (menu === null) return [];
     const deps: HomeMenuDeps = {
       navigate: (t) => openTarget(t, menu.item), feedback: h.actions.feedback, forYou: true, neverHidden: h.actions.neverHidden, favorite: h.actions.favorite, watchList,
+      offline: () => !isOnline,
     };
     return menu.rightClick ? homeCardMenuForRightClick(menu.item, deps) : homeCardMenuItems(menu.item, deps);
-  }, [menu, h, openTarget, watchList]);
+  }, [menu, h, openTarget, watchList, isOnline]);
   React.useEffect(() => {
     // An item with no rows (a group or marker card) opens no menu.
     if (menu !== null && menuItems.length === 0) setMenu(null);
@@ -550,6 +618,7 @@ export default function Home(): React.ReactElement {
     h.forYouPlace = index;
   }, [h]);
 
+  const forYouKey = usePaneKey(list !== null && listState !== null && chosen === HOME_FOR_YOU_CHIP ? listPhase(listState) : "none");
   let body: React.ReactNode = null;
   if (list !== null && listState !== null) {
     const phase = listPhase(listState);
@@ -571,13 +640,16 @@ export default function Home(): React.ReactElement {
               restore={{ store: s.restore, listId: "home:" + chosen }} />
         );
       }
+      body = <PaneCrossfade contentKey={forYouKey}>{body}</PaneCrossfade>; // loading / empty / error / list: one 150 ms crossfade (D182 Q2 A)
     } else if (chosenChip !== null && chosenChip.kind === "row") {
       const row = chosenChip.row;
       const name = rowLabel(row);
       // The sort the shown list has (the Sort control's settled pick, else the row's own). A picked sort keeps its own place under its own id,
       // so the saved place of the row's own order is never given to another order.
       const shownSort = (rowSpec ?? row).query.find.sort;
-      const restoreSortSuffix = rowSpec !== null && rowSpec !== row && shownSort ? ":" + sortKeyWire(shownSort) + "." + shownSort.direction : "";
+      // A row sorted by For you keeps its own place under its own id too (its order is a draw, never the row's stored order).
+      const restoreSortSuffix = list instanceof HomeRowForYouListImpl ? ":foryou"
+        : rowSpec !== null && rowSpec !== row && shownSort ? ":" + sortKeyWire(shownSort) + "." + shownSort.direction : "";
       body = (
         <ChipList componentId="C-H15" phase={phase} items={listState.items} layout={null} head={listState.head}
           columns={4} grid={rowGridOf(row.query.kind)} total={listState.total} footer={footerOf(listState)} refreshing={refreshing}
@@ -585,7 +657,7 @@ export default function Home(): React.ReactElement {
           failure={listState.failure} folds={folds} onEndReached={() => void list.loadMore()}
           onRetry={() => void list.retry()} onRetryMore={() => void list.loadMore()} onOpen={open} onMenu={onMenu}
           onScrollIndex={noop} hrefOf={hrefOf} onOpenPerformer={openPerformer} generation={listState.generation}
-          rowName={name} sortKey={shownSort ? shownSort.key : null}
+          rowName={name} sortKey={shownSort && !(list instanceof HomeRowForYouListImpl) ? shownSort.key : null}
           restore={{ store: s.restore, listId: "home:" + chosen + restoreSortSuffix }} onReviveHead={() => void list.reviveHead()} />
       );
     }
@@ -609,7 +681,7 @@ export default function Home(): React.ReactElement {
     : st.phase === "error" && st.failure !== null && !isConnectivityError(st.failure) ? "retry" : "ready";
   // D66.3 (home_root_screen.dart:293-299): a shown random-sorted row offers Reshuffle; it reads that row again (a new seed) and the
   // list starts at its top. For you and the other rows have none.
-  const reshuffle = chosenChip !== null && chosenChip.kind === "row" && list !== null
+  const reshuffle = chosenChip !== null && chosenChip.kind === "row" && list !== null && !(list instanceof HomeRowForYouListImpl)
     && isRandomSort((rowSpec ?? chosenChip.row).query.find.sort ?? DEFAULT_SORT_OF_KIND[chosenChip.row.query.kind])
     ? () => runRefresh(() => list.refresh()) : undefined;
 
@@ -617,17 +689,25 @@ export default function Home(): React.ReactElement {
   const sortRow = chosenChip !== null && chosenChip.kind === "row" ? chosenChip.row : null;
   const sortDefault = sortRow === null ? null : sortRow.query.find.sort ?? DEFAULT_SORT_OF_KIND[sortRow.query.kind];
   const sortPick = sortRow === null ? undefined : st.sortPicks?.get(chosen);
+  // D257: a hold on a row chip opens Stash's own list of its kind (its filter, the sort it shows), in this tab, through the router like a card's link.
+  const holdChip = React.useCallback((id: string, chip: HTMLElement) => {
+    if (id === HOME_FOR_YOU_CHIP) { setQuick(quickWindowOpenedAt(chip)); return; }
+    const spec = h.controller.openSpec(id);
+    if (spec !== null) navigate(stashListHref(spec));
+  }, [h, navigate]);
   const sortNode = sortRow !== null && sortDefault !== null ? (
     <HomeSortControl kind={sortRow.query.kind} changed={sortPick !== undefined} overlays={overlays}
       pick={sortPick ?? { key: sortDefault.key, direction: sortDefault.direction }}
-      onPick={(p) => h.controller.setSort(chosen, p)} onReset={() => h.controller.setSort(chosen, null)} />
+      onPick={(p) => h.controller.setSort(chosen, p)} onReset={() => h.controller.setSort(chosen, null)} onCustomize={() => setEditorOpen(true)}
+      allowsForYou={allowsForYouSort(sortRow.query)} />
   ) : null;
 
   return (
     <ScreenFrame screen="home" className="ts-home">
       <div ref={pinRef} className="ts-home__pin">
       <ChipBar chips={st.chips} labelOf={chipLabel} selectedId={chosen} state={chipState} customizeDisabled={false}
-        joiningIds={EMPTY_IDS} onSelect={(id) => h.controller.selectChip(id)} onReselect={toTop}
+        joiningIds={EMPTY_IDS} onSelect={chooseChip} onReselect={toTop} onHoldChip={holdChip}
+        onHintChips={(ids, pointed) => h.controller.hint(ids, pointed)}
         onForYouMenu={(chip) => setQuick(quickWindowOpenedAt(chip))} onCustomize={() => setEditorOpen(true)}
         onRetry={() => void h.controller.load()} onReshuffle={reshuffle} sortNode={sortNode} />
       </div>

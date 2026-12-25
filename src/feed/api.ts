@@ -451,6 +451,16 @@ export interface FeedController {
   pagerShown(key: ItemKey): void;
   // ---- place
   saveScrollIndex(place: FeedPlace): void;
+  /** The list's saved place (the Feed's one place store: Platform.kv, per list), index relative to the shown cards; null when none. */
+  savedPlace(): FeedPlace | null;
+  /** The windowed list took the saved place and is bringing it back: saves are ignored until restored(), so the first paint at the top cannot overwrite it. */
+  holdPlace(): void;
+  /** The saved place's card is not in the list the windowed list shows yet (the first paint is a part of the list): saves are held, and when the card's page
+   *  arrives the controller tells the list to scroll to it (restoreIndex). When the list ends or grows well past the place's index without
+   *  the card, the list scrolls to the saved index instead; the reader moving (releasePlace) or 20 s ends the wait with no scroll. */
+  awaitPlace(place: FeedPlace): void;
+  /** Ends any hold or wait for a saved place (the reader moved, or a new mount of the list starts over). */
+  releasePlace(dropIndex?: boolean): void;
   /** The list scrolled to restoreIndex. */
   restored(): void;
   /** The Feed screen is shown or not inside the shell (route change). The PAGE's hidden / leaving comes from

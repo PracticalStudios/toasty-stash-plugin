@@ -27,7 +27,7 @@ import { computeWeights, forYouAutoOf } from "./weights";
  * The screens ranked by the shared engine. `player` is the video player's "Up next" list (D45.5), `pager` is the
  * Feed's full-screen next-video pager (D194).
  */
-export type ForYouConsumer = "home" | "reels" | "feed" | "player" | "pager";
+export type ForYouConsumer = "home" | "homeRow" | "reels" | "feed" | "player" | "pager";
 
 /** ForYouConsumer.inPlayer: a list inside the player (Up next, the Feed pager), not a screen of its own. */
 export function consumerInPlayer(c: ForYouConsumer): boolean {
@@ -301,7 +301,7 @@ export function forYouAdjustments(args: {
         if (h.oCount > 0) {
           v += (ForYouTuning.oCountBoost * popularFactor * Math.min(h.oCount, 5)) / 5;
         }
-        if (consumer === "home" && h.inProgress(nowMs)) {
+        if ((consumer === "home" || consumer === "homeRow") && h.inProgress(nowMs)) {
           v += ForYouTuning.resumeBoost;
         }
       }
@@ -323,6 +323,10 @@ export function forYouInteractions(consumer: ForYouConsumer, feedInteractions: n
 export function forYouSettings(consumer: ForYouConsumer, feed: FeedSettings): FeedSettings {
   switch (consumer) {
     case "feed":
+      return feed;
+    case "homeRow":
+      // A Home row sorted by For you (owner 2026-12-01): the list is one kind, so the service has already set the kind-forced mode and
+      // mix on `feed` (homeRowSettings in src/foryou/settings.ts); the rest are Home's saved settings.
       return feed;
     case "home":
       return feed.copyWith({

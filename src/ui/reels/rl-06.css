@@ -4,7 +4,7 @@
    (the anchor of the Sort by and Filter windows). Refresh (C-W11), the Feed's soft hint and the play flash are not here. */
 /* Local motion constant (no token: the app's tokens.dart names no Reels curve): ReelsLook.ease = Cubic(0, 0, 0.2, 1)
    (reels_chrome.dart 109, "mockup easing"), used by the chrome fade, the 2x label and the scrub bar (rl-09.css has its own copy). */
-:root { --rl-ease-reels: cubic-bezier(0, 0, 0.2, 1); }
+body:not(.toasty-theme-off), body.toasty-active, .ts-root { --rl-ease-reels: var(--ts-ease-bars); }
 .ts-reel-pill-host { display: inline-flex; align-items: center; min-width: 0; flex: 0 1 auto; }
 /* ---- chrome layer (C-R03) and its fades (motion round 1): the app fades the top row and the info row (ReelsChromeFade:
    180 ms, Cubic(0, 0, 0.2, 1), reels_chrome.dart 117-143) and, apart from them, each scrim (AnimatedOpacity, 180 ms, no

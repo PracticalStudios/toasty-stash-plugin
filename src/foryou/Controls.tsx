@@ -25,7 +25,9 @@ import { Dialog } from "../ui/Dialog";
 import { IconButton } from "../ui/IconButton";
 import { Radio } from "../ui/Radio";
 import { Switch } from "../ui/Switch";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
 import { Spinner } from "../ui/Spinner";
+import { SlowNote } from "./SlowNote";
 import { SectionLabel } from "../ui/OptionRow";
 import { ForYouSlider, ForYouStyle, HomeForYouContent, forYouPresets } from "../engine/knobs";
 import type { ForYouKnobs, ForYouPreset } from "../engine/knobs";
@@ -268,6 +270,8 @@ export function ControlsLoading(): React.ReactElement {
   const box = (cls: string, key: number): React.ReactElement => <span key={key} className={"ts-skeleton " + cls} aria-hidden="true" />;
   return (
     <div className="ts-fy-loading">
+      {/* The slow-backend line sits first so it is on screen at large text, not below the skeleton rows. */}
+      <SlowNote />
       <div className="ts-fy-skel" aria-hidden="true">
         {box("ts-fy-skel__head", 0)}
         {[1, 2, 3, 4].map((i) => box("ts-fy-skel__card", i))}
@@ -395,7 +399,7 @@ export function ForYouControlsView(props: ForYouControlsViewProps): React.ReactE
   const [resetting, setResetting] = React.useState(props.resetOpen === true);
   const root = classes("ts-fy-page", form === "page" ? "ts-fy-page--column" : "");
   if (view.loading) {
-    return <section className={root} data-component="C-Y01" aria-label={r(text("forYouSettingsTitle"))}><ControlsLoading /></section>;
+    return <PaneCrossfade contentKey="loading"><section className={root} data-component="C-Y01" aria-label={r(text("forYouSettingsTitle"))}><ControlsLoading /></section></PaneCrossfade>;
   }
   const k = view.knobs;
   const home = view.home;
@@ -410,11 +414,12 @@ export function ForYouControlsView(props: ForYouControlsViewProps): React.ReactE
     toasts.show({ text: text("forYouResetDone") });
   };
   return (
+    <PaneCrossfade contentKey="content">
     <section className={root} data-component="C-Y01" aria-label={r(text("forYouSettingsTitle"))}>
       <div className="ts-fy-cols">
       <div className="ts-fy-grid">
       <div className="ts-fy-col ts-fy-col--start">
-      <SectionHeading icon="sparkle" title={text("forYouStyleHeading")} sub={text("forYouStyleSub")} />
+      <SectionHeading icon="sparkle" title={text("forYouStyleHeading")} />
       {styleList !== undefined ? styleList : <StyleCards view={view} ops={ops} onStyleMenu={onStyleMenu} />}
       <NavRow componentId="C-Y18" icon="tune" title={text("forYouCustomize")} sub={customizeLine(k, view.feed.discoverVsFamiliar)} pin={pins?.customize} onPress={() => onCustomize(k.activeId)} />
       <SectionDivider stacked />
@@ -423,7 +428,7 @@ export function ForYouControlsView(props: ForYouControlsViewProps): React.ReactE
       <div className="ts-fy-col ts-fy-col--end">
       <SectionHeading icon="nav-home-outline" title={text("forYouHomeHeading")} />
       <FySwitchRow title={text("forYouHomeVideos")} on={home.videos} locked={home.videos && !home.galleries} onChange={(on) => toggle(on, home.galleries)} />
-      <FySwitchRow title={text("forYouHomeGalleries")} sub={text("forYouHomeGalleriesSub")} on={home.galleries} locked={home.galleries && !home.videos} onChange={(on) => toggle(home.videos, on)} />
+      <FySwitchRow title={text("forYouHomeGalleries")} on={home.galleries} locked={home.galleries && !home.videos} onChange={(on) => toggle(home.videos, on)} />
       {both ? (
         <SmoothSliderRow
           componentId="C-Y10"
@@ -442,7 +447,6 @@ export function ForYouControlsView(props: ForYouControlsViewProps): React.ReactE
         title={text("forYouLearningLabel")}
         words={learningWord}
         warn={k.paused}
-        hint={k.paused ? null : text("forYouLearningSub")}
         auto={null}
         slider={{
           value: k.learning, min: 0, max: 4, step: 1, valueText: learningWord(k.learning),
@@ -472,6 +476,7 @@ export function ForYouControlsView(props: ForYouControlsViewProps): React.ReactE
       </div>
       <ResetDialog open={resetting} overlays={overlays} staticView={props.resetOpen === true} onCancel={() => setResetting(false)} onConfirm={reset} />
     </section>
+    </PaneCrossfade>
   );
 }
 

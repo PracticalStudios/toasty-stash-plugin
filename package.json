@@ -1,6 +1,6 @@
 {
   "name": "toasty-stash-plugin",
-  "version": "0.0.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Toasty Stash plugin: Home, Feed and Reels for the Stash web interface",
   "scripts": {
@@ -8,6 +8,7 @@
     "dev": "node esbuild.config.js --watch",
     "typecheck": "tsc --noEmit",
     "test": "bash tools/run-tests.sh all",
+    "model": "node tools/model/home-again/home-again-check.mjs",
     "stage": "node tools/stage-plugin.mjs",
     "stress-slots": "node tools/stress-slots.mjs",
     "sync-yml": "node tools/sync-yml.mjs"
@@ -20,10 +21,11 @@
     },
     "pluginId": "toasty-stash",
     "stashVersionsTested": [
-      "0.31.1"
+      "0.31.1",
+      "0.32.1"
     ],
     "budgets": {
-      "stashPageBytes": 131072
+      "stashPageBytes": 135168
     },
     "requireTexts": false
   },
@@ -40,6 +42,7 @@
     "@types/react-dom": "17.0.26",
     "@types/react-router-dom": "5.3.3",
     "esbuild": "0.28.2",
+    "fast-check": "4.10.2",
     "graphql": "16.11.0",
     "happy-dom": "21.0.4",
     "mousetrap": "1.6.5",
@@ -54,5 +57,5 @@
   "optionalDependencies": {
     "@rolldown/binding-win32-x64-msvc": "1.2.19"
   },
-  "license": "AGPL-3.0-only"
+  "license": "GPL-3.0-only"
 }

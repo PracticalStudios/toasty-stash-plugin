@@ -1,0 +1,31 @@
+/* family: saved; blocks: ts-saved (the Saved screen), ts-plcard (a playlist card). Screens stylesheet. Tokens only.
+   The app's saved_screen.dart: Watch later full width first, a heading, the cards in one / two / three columns, a tonal New playlist button.
+   The cover is the newest video's picture with two plain plates stacked behind it (no picture on the plates). */
+.ts-saved { display: block; padding: var(--ts-space-4) var(--ts-gutter) var(--ts-space-6); box-sizing: border-box; }
+.ts-saved > * { max-width: 1200px; margin-inline: auto; }
+.ts-saved__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ts-space-3); margin-bottom: var(--ts-space-3); }
+.ts-saved__titles { display: flex; flex-direction: column; min-width: 0; }
+.ts-saved__title { margin: 0; font: var(--ts-headline-sm); font-weight: var(--ts-weight-bold); }
+.ts-saved__sub { font: var(--ts-body-md); color: var(--ts-text-muted); }
+.ts-saved__restore, .ts-saved__new { margin-block: var(--ts-space-3); }
+.ts-saved__wl { margin-bottom: var(--ts-space-4); }
+.ts-saved__heading { margin-block: var(--ts-space-4) var(--ts-space-3); font: var(--ts-title-md); font-weight: var(--ts-weight-medium); }
+.ts-saved__grid, .ts-saved__wl.is-empty { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--ts-card-gap); align-items: start; }
+@media (min-width: 640px) { .ts-saved__grid, .ts-saved__wl.is-empty { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1000px) { .ts-saved__grid, .ts-saved__wl.is-empty { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ts-saved__empty { margin-block: var(--ts-space-3); color: var(--ts-text-muted); font: var(--ts-body-md); }
+
+.ts-plcard { display: flex; flex-direction: column; min-width: 0; color: var(--ts-text); text-decoration: none; border-radius: var(--ts-radius-thumb); }
+.ts-plcard__stack { position: relative; display: block; padding-top: var(--ts-space-2); }
+.ts-plcard__plate { position: absolute; left: 0; right: 0; height: 100%; border-radius: var(--ts-radius-thumb); background: var(--ts-fill); }
+.ts-plcard__plate--a { top: 0; inset-inline: var(--ts-space-2); opacity: 0.8; }
+.ts-plcard__plate--b { top: calc(-1 * var(--ts-space-1)); inset-inline: var(--ts-space-4); opacity: 0.5; }
+.ts-plcard__cover { position: relative; display: block; border-radius: var(--ts-radius-thumb); overflow: hidden; background: var(--ts-media-backdrop); }
+/* The cover fits whole, never cropped (owner 2026-11-22): the bars are the media backdrop. */
+.ts-plcard__cover .ts-thumb--fit { background: transparent; }
+.ts-plcard__text { display: flex; flex-direction: column; gap: var(--ts-space-1); padding: var(--ts-space-3) 0 var(--ts-space-2); }
+.ts-plcard__name { font: var(--ts-title-md); font-weight: var(--ts-weight-medium); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ts-plcard__count { font: var(--ts-body-md); color: var(--ts-text-muted); }
+@media (hover: hover) { a.ts-plcard:hover .ts-plcard__name { text-decoration: underline; } }
+.ts-plcard--wide .ts-plcard__cover { height: 220px; }
+.ts-plcard--wide .ts-plcard__cover .ts-thumb { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; }

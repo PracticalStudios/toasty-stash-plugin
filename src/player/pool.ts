@@ -200,6 +200,10 @@ interface Slot {
   watchAfter: number;
   /** The quiet retry is scheduled for this slot. */
   retrying: boolean;
+  /** The settled reel failed because its scene could not be read: the connectivity error kind, else null. */
+  unread: "offline" | "timeout" | null;
+  /** Reconnects that already asked for this scene again (retryUnread): at most UNREAD_RECONNECT_LIMIT. */
+  reconnects: number;
   /** The loaded source has played (a parked reel is set again with preload "metadata", P7). */
   played: boolean;
   /** R4-F1: what the current converted pass actually played (timeupdate / seeking only; never the state at `ended`). */
@@ -223,6 +227,9 @@ interface Slot {
   probeEnd: (() => void) | null;
   onLoadStart: (() => void) | null;
 }
+
+/** An unreachable server's return asks for the unread scene at once, this many times per scene; then only the quiet timer does. */
+const UNREAD_RECONNECT_LIMIT = 3;
 
 export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOptions): ReelsPlayerPool {
   const { platform, sound, retry } = deps;
@@ -256,7 +263,7 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     index, video: null, page: null, sceneId: null, scene: null, gen: 0, streamIdx: -1, offsetSec: 0, token: -1,
     ready: false, firstFrameSent: false, failed: false, phase: "idle" as PlayerPhase, repeat: initial.repeatOne, speed: 1,
     wantPlay: false, pendingStartSec: 0, opening: null, readyWaiters: [], loadAbort: null, lastPositionAt: 0,
-    lastPositionSec: 0, seekDeb: null, seekTimer: null, loadTimer: null, loadFire: null, loadLeft: 0, loadSince: 0, watchData: false, watchAfter: Infinity, retrying: false, played: false, witness: createPlayedWitness(),
+    lastPositionSec: 0, seekDeb: null, seekTimer: null, loadTimer: null, loadFire: null, loadLeft: 0, loadSince: 0, watchData: false, watchAfter: Infinity, retrying: false, unread: null, reconnects: 0, played: false, witness: createPlayedWitness(),
     dead: new Set<number>(), walkedFor: -1, errorToken: -1, loadSeq: 0, loadStarts: 0, loopWatch: null, probeEnd: null, onLoadStart: null,
   }));
 
@@ -628,6 +635,8 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       s.sceneId = null;
       s.scene = null;
       s.failed = false;
+      s.unread = null;
+      s.reconnects = 0;
       s.firstFrameSent = false;
       s.lastPositionSec = 0;
       s.dead.clear();
@@ -662,6 +671,8 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     s.pendingStartSec = choice.seekByRestart ? 0 : Math.max(0, startSec);
     s.ready = false;
     s.failed = false;
+    s.unread = null;
+    s.reconnects = 0;
     s.token = v.setSource(src.url, s.page === null ? "metadata" : preloadFor(s.page));
     // P11: a transcode never loops natively.
     v.el.loop = s.repeat && !choice.seekByRestart;
@@ -923,19 +934,22 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     settleWaiters(s, false);
     setPhase(s, "failed");
     const settled = s.page === current;
-    // R2-N3: a slot without a scene (the scene could not be read) has nothing a timer could retry (the attempt would do nothing), so
-    // it gets no timer and the event says `retrying: false`; a swipe back reads the scene again. A scene without a Direct stream gets
+    // A slot without a scene because the server could not be reached (offline, timeout) reads the scene again on the timer. Any other
+    // unread scene (not found, an error answer) gets no timer and the event says `retrying: false`; a swipe back reads it again. A scene without a Direct stream gets
     // no timer either (the reel is retried by an explicit return, once).
     // A Direct stream that already failed for a format reason (it is in `dead`: the walk got to the converted sources because of
     // it) is not retried quietly either (Stage's failAttempt).
-    let timer = settled && retryDirect && s.scene !== null && directIndex(s) >= 0 && !s.dead.has(directIndex(s));
+    s.unread = s.scene === null && (error.kind === "offline" || error.kind === "timeout") ? error.kind : null;
+    let timer = settled && retryDirect
+      && (s.scene === null ? s.unread !== null : directIndex(s) >= 0 && !s.dead.has(directIndex(s)));
     if (timer) {
       const gen = s.gen;
       s.retrying = true;
       const scheduled = retry.schedule(s.index, () => {
         if (disposed || s.gen !== gen || !s.failed) return;
         s.retrying = false;
-        reopenDirect(s, s.page === current);
+        if (s.scene === null) rereadScene(s);
+        else reopenDirect(s, s.page === current);
       });
       // Q2: after the 10th try nothing is scheduled, so the flag must not say a retry is coming.
       if (scheduled === false) {
@@ -944,6 +958,13 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       }
     }
     emit({ type: "failed", page: s.page, sceneId: s.sceneId, error, retrying: timer });
+  }
+
+  /** The scene of the settled, failed reel is read again (one request); what was wanted (play or pause) stays as it is. */
+  function rereadScene(s: Slot): void {
+    if (s.page === null || s.page !== current || s.sceneId === null || s.opening !== null) return;
+    s.walkedFor = -1;
+    void prepare(s.page, s.sceneId);
   }
 
   /** R-160 (quiet retry): the Direct stream again at the last position. A converted source is never asked by a timer and
@@ -1298,7 +1319,8 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
       if (s.failed) {
         // R-160: a swipe back to a failed reel opens it again at once, ONCE per settle (P9, S-32): when this settle already
         // walked the reel (the walk failed, the quiet timer owns the Direct retry) a second play asks for nothing.
-        if (s.walkedFor === settleSerial) {
+        // A reel whose scene was never read has no stream to reopen here: the wish to play is kept for the read (retry or settle).
+        if (s.walkedFor === settleSerial || !s.scene) {
           s.wantPlay = true;
           return;
         }
@@ -1332,6 +1354,8 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
     },
 
     setRepeat(page, repeatOne) {
+      // Loop is one choice for every reel: a reel opened later (the first one, whose slot is filled after this call) starts with it, not with the value the pool was made with.
+      opts = { preloadNext: opts.preloadNext, repeatOne };
       const s = slots[mod3(page)];
       if (!s) return;
       s.repeat = repeatOne;
@@ -1363,6 +1387,15 @@ export function createReelsPlayerPool(deps: ReelsPoolDeps, initial: ReelsPoolOpt
         s.video.el.defaultPlaybackRate = v;
         s.video.el.playbackRate = v;
       }
+    },
+
+    retryUnread() {
+      if (disposed || current === null) return;
+      const s = slots[mod3(current)];
+      if (!s || s.page !== current || !s.failed || s.unread !== "offline" || s.opening !== null) return;
+      if (s.reconnects >= UNREAD_RECONNECT_LIMIT) return;
+      s.reconnects++;
+      rereadScene(s);
     },
 
     stopSlots(list) {
@@ -1607,7 +1640,10 @@ export function createPreviewPool(deps: { platform: Platform; sound: SoundState;
       if (el.muted) {
         void el.play().catch((err: unknown) => {
           const name = err && typeof err === "object" && "name" in err ? String((err as { name: unknown }).name) : "";
-          if (name !== "AbortError") platform.log.warn("[toasty] muted preview did not start", { key: h.key, name });
+          // A clip Stash never generated (the address answers 404) is an expected state, as in the app (feed_previews.dart: info "could not open"): not a warning.
+          if (name === "AbortError") return;
+          if (el.error !== null) platform.log.info("[toasty] muted preview did not start", { key: h.key, name });
+          else platform.log.warn("[toasty] muted preview did not start", { key: h.key, name });
         });
       } else {
         void sound.tryPlay(el).then((r) => {
@@ -1648,7 +1684,7 @@ export function createPreviewPool(deps: { platform: Platform; sound: SoundState;
       entry.lastUsed = ++tick;
       byKey.set(req.key, h);
       const el = entry.video.el;
-      entry.video.setSource(req.src, "auto");
+      entry.video.setSource(req.src, req.preload ?? "auto");
       el.loop = req.loop;
       el.muted = true;
       if (el.parentNode !== req.container) req.container.appendChild(el);

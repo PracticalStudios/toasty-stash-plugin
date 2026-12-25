@@ -6,9 +6,10 @@ import type { RequestOptions, Result, StashData } from "../core/api";
 import type { FindFilterType, SceneFilterType } from "../core/contract";
 import { fail, ok, toastyError } from "../core/errors";
 import type { SearchEntity, SearchEntityKind, SearchPage, SearchScene, SearchSource } from "./api";
-import { searchNameFind, searchTextFind, searchUnionFilter, searchUnionFind } from "./state";
+import { searchNameFind, searchScenesWithFilter, searchTextFind, searchUnionFind } from "./finds";
 
-export function createSearchSource(stash: StashData): SearchSource {
+/** `stash` needs only its gql client (the watch page's Up next of a search list hands in just that). */
+export function createSearchSource(stash: Pick<StashData, "gql">): SearchSource {
   const gql = stash.gql;
 
   /** One page of scene cards and, when asked, the count of the same query (page 1 only; a count that fails leaves the
@@ -30,19 +31,19 @@ export function createSearchSource(stash: StashData): SearchSource {
     switch (kind) {
       case "performer": {
         const r = await gql.request("FindPerformersCards", { filter }, opts);
-        return r.ok ? ok(r.value.findPerformers.performers.map((p) => ({ kind, id: p.id, name: p.name }))) : fail(r.error);
+        return r.ok ? ok(r.value.findPerformers.performers.map((p) => ({ kind, id: p.id, name: p.name, imagePath: p.image_path, sceneCount: p.scene_count }))) : fail(r.error);
       }
       case "studio": {
         const r = await gql.request("FindStudiosCards", { filter }, opts);
-        return r.ok ? ok(r.value.findStudios.studios.map((s) => ({ kind, id: s.id, name: s.name }))) : fail(r.error);
+        return r.ok ? ok(r.value.findStudios.studios.map((s) => ({ kind, id: s.id, name: s.name, imagePath: s.image_path, sceneCount: s.scene_count }))) : fail(r.error);
       }
       case "tag": {
         const r = await gql.request("FindTagsCards", { filter }, opts);
-        return r.ok ? ok(r.value.findTags.tags.map((t) => ({ kind, id: t.id, name: t.name }))) : fail(r.error);
+        return r.ok ? ok(r.value.findTags.tags.map((t) => ({ kind, id: t.id, name: t.name, imagePath: t.image_path, sceneCount: t.scene_count }))) : fail(r.error);
       }
       case "group": {
         const r = await gql.request("FindGroupsCards", { filter }, opts);
-        return r.ok ? ok(r.value.findGroups.groups.map((g) => ({ kind, id: g.id, name: g.name }))) : fail(r.error);
+        return r.ok ? ok(r.value.findGroups.groups.map((g) => ({ kind, id: g.id, name: g.name, imagePath: g.front_image_path, sceneCount: g.scene_count }))) : fail(r.error);
       }
     }
   }
@@ -50,14 +51,15 @@ export function createSearchSource(stash: StashData): SearchSource {
   return {
     async scenes(q, page, opts) {
       try {
-        return await scenePage(searchTextFind(q, page), null, opts?.withTotal === true, opts);
+        return await scenePage(searchTextFind(q, page, opts?.sort, opts?.perPage), null, opts?.withTotal === true, opts);
       } catch (e) {
         return fail(toastyError("unknown", e instanceof Error ? e.message : String(e), { operation: "FindScenesCards" }));
       }
     },
     async scenesOf(q, entity, page, opts) {
       try {
-        return await scenePage(searchUnionFind(page), searchUnionFilter(q, entity), opts?.withTotal === true, opts);
+        void q; // the name's own scenes: the words are the text read's (scenes)
+        return await scenePage(searchUnionFind(page, opts?.sort, opts?.perPage), searchScenesWithFilter(entity), opts?.withTotal === true, opts);
       } catch (e) {
         return fail(toastyError("unknown", e instanceof Error ? e.message : String(e), { operation: "FindScenesCards" }));
       }

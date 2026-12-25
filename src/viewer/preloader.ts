@@ -111,7 +111,8 @@ function release(img: HTMLImageElement | null): boolean {
   try {
     img.onload = null;
     img.onerror = null;
-    img.removeAttribute("src");
+    // an empty src stops the download; removeAttribute("src") on an element that is not in the page leaves it held by the browser for the life of the tab (a leak)
+    img.src = "";
   } catch {
     /* a fake element */
   }

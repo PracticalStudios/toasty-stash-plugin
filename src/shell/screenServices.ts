@@ -19,6 +19,7 @@ import type { Platform, SessionWatch, SharedLikes, StashData, StateEditKinds, Us
 import type { ForYouFolds, ForYouService } from "../foryou/api";
 import type { ListRestore } from "./api";
 import { createBrowserPlatform, createOnlineTracker, createSessionWatch } from "../core/online";
+import { installSessionNotice } from "../ui/sessionNotice";
 import type { OnlineTracker } from "../core/online";
 import { createTabChannel, createTabLock, createTabStorage } from "../core/tabs";
 import { createGqlClient } from "../core/gql";
@@ -30,6 +31,8 @@ import type { QuietRetry } from "../core/quietRetry";
 import { createLibraryIndex } from "../core/index";
 import { createUserStore } from "../core/store";
 import { createSettingsSource } from "../core/settings";
+import { createSettingsPrefs, screenPrefsSource } from "../settings/prefs";
+import type { SettingsPrefs } from "../settings/prefs";
 import type { SettingsSource } from "../core/settings";
 import { createListRestore } from "../core/restore";
 import { createForYouSettings } from "../foryou/settings";
@@ -42,7 +45,9 @@ import { createForYouFolds } from "../foryou/cardFeedback";
 import { feedEditKinds } from "../feed/editKinds";
 import { createSharedLikes } from "../core/likes";
 import { createToastHost } from "../ui/toasts";
+import { text } from "../ui/text";
 import { onOurScreen, shellFailed } from "./mount";
+import { setCardPrefsSource } from "../core/cardPrefs";
 import type { ToastHostStore } from "../ui/toasts";
 
 /** The per-page-load objects of every screen. */
@@ -63,6 +68,8 @@ export interface ScreenServices {
   readonly forYou: ForYouService;
   /** Stash's own settings the screens use (play reporting); `load()` once, by the first screen that needs them. */
   readonly screenSettings: SettingsSource;
+  /** The settings screen's catalog (src/settings/prefs.ts): every value it edits, read and written in one place. */
+  readonly settingsPrefs: SettingsPrefs;
   /** Places of lists to return to (Back, a reload), in Platform.kv. */
   readonly restore: ListRestore;
   /** The one toast host; each screen draws it inside its `ts-root` (ScreenToast in src/home/index.tsx today). */
@@ -131,6 +138,7 @@ function buildServices(): ScreenServices {
   const online = createOnlineTracker(typeof navigator === "undefined" ? true : navigator.onLine !== false);
   const session = createSessionWatch();
   const gql = createGqlClient(platform, online, session);
+  installSessionNotice(session, gql);
   const stash = createStashData(gql, platform);
   const backend = createBackendClient(gql, platform, session);
   const index = createLibraryIndex(backend, platform);
@@ -140,16 +148,21 @@ function buildServices(): ScreenServices {
   const folds = createForYouFolds();
   const forYouSettings = createForYouSettings(store, platform);
   const feedback = createForYouFeedback(store, likes, platform);
+  const toasts = createToastHost();
+  const settingsPrefs = createSettingsPrefs({ store, kv: platform.kv, nowMs: () => platform.clock.nowMs(),
+    onDropped: () => toasts.show({ text: text("connectionSaveFailed") }) }); // a setting the store refused: the value reverts, the user is told
   const forYou = createForYouService({
     stash, backend, index, store, likes, settings: forYouSettings, platform,
     stateRevision: () => feedback.stateRevision(),
   });
   // server_session.dart:92: the session starts it, the probe is the server version read (D57.7-8). One for all screens.
   const quietRetry = createQuietRetry({ online, scheduler: platform.scheduler, probe: () => gql.request("Version", {}) });
+  const screenSettings = createSettingsSource(stash, { warn: (m: string, d?: unknown) => platform.log.warn("[toasty] " + m, d) }, screenPrefsSource(settingsPrefs));
+  setCardPrefsSource(() => screenSettings.get()); // the card callers (Home, Up next, the queue) read the two card settings when they draw
   return {
-    platform, online, session, gql, stash, backend, index, store, likes, folds, forYouSettings, feedback, forYou, quietRetry,
-    screenSettings: createSettingsSource(stash, { warn: (m: string, d?: unknown) => platform.log.warn("[toasty] " + m, d) }),
+    platform, online, session, gql, stash, backend, index, store, likes, folds, forYouSettings, feedback, forYou, quietRetry, settingsPrefs,
+    screenSettings,
     restore: createListRestore(kv),
-    toasts: createToastHost(),
+    toasts,
   };
 }

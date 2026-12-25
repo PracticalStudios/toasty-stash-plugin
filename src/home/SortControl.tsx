@@ -18,6 +18,7 @@ import { Chip } from "../ui/Chip";
 import { WindowDivider, WindowRow } from "../ui/WindowRow";
 import { resolveText, text, webText } from "../ui/text";
 import type { HomeSortDef, HomeSortPick } from "./sortCatalog";
+import { FOR_YOU_SORT_KEY } from "./foryouSort";
 import { fullSortsOf, orderClassOf, shortSortsOf, sortDefOf, startDirectionOf } from "./sortCatalog";
 
 export interface HomeSortControlProps {
@@ -30,6 +31,12 @@ export interface HomeSortControlProps {
   readonly onPick: (pick: HomeSortPick) => void;
   /** Reset to default. */
   readonly onReset: () => void;
+  /** The search results page (the app's Sort pill, search_kind_list.dart): the chip names the pick ("Newest") instead of "Sort", and keeps its words at every width. */
+  readonly chipText?: Text;
+  /** Home (D257): the last row of the window, "Customize rows", opens the Customize rows sheet. Not given on the search page. */
+  readonly onCustomize?: () => void;
+  /** The row allows the For you sort (foryouSort.ts allowsForYouSort): the first row of the window, above the kind's sorts. */
+  readonly allowsForYou?: boolean;
 }
 
 /** The order row's text: text sorts A to Z, dates Oldest or Newest first, lengths Shortest or Longest first, the rest Lowest or Highest first. */
@@ -77,7 +84,7 @@ function useWide(): boolean {
 }
 
 export function HomeSortControl(props: HomeSortControlProps): React.ReactElement {
-  const { kind, pick, changed, overlays, onPick, onReset } = props;
+  const { kind, pick, changed, overlays, onPick, onReset, chipText, onCustomize, allowsForYou } = props;
   const wide = useWide();
   const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
   const [open, setOpen] = React.useState(false);
@@ -112,12 +119,19 @@ export function HomeSortControl(props: HomeSortControlProps): React.ReactElement
 
   return (
     <span className="ts-home-sort" ref={setAnchor}>
-      <Chip componentId="C-H10" icon="sort" label={label} ariaLabel={label} iconOnly={!wide} onPress={toggle} />
+      <Chip componentId="C-H10" icon="sort" label={chipText ?? label} ariaLabel={chipText ?? label} iconOnly={chipText === undefined && !wide} onPress={toggle} />
       {changed ? <span className="ts-home-sort__dot" aria-hidden="true" data-testid="home-sort-dot" /> : null}
       <AnchoredWindow componentId="C-H10" open={open} anchor={anchor} align="end" variant="menu" overlays={overlays}
         ariaLabel={label} title={page === "full" ? label : undefined}
         back={page === "full" ? { label: text("reelsFilterBack"), onPress: () => setPage("short") } : null}
         focusReturn={focusReturn} onDismiss={close}>
+        {allowsForYou === true ? (
+          <>
+            <WindowRow kind="choice" text={text("forYouLabel")} selected={chosen.key === FOR_YOU_SORT_KEY}
+              onPress={() => { onPick({ key: FOR_YOU_SORT_KEY, direction: "desc" }); close(); }} />
+            <WindowDivider />
+          </>
+        ) : null}
         {order !== null ? (
           <>
             <WindowRow kind="menu" icon="swap-vert" text={order} onPress={() => onPick({ key: pick.key, direction: pick.direction === "asc" ? "desc" : "asc" })} />
@@ -137,6 +151,12 @@ export function HomeSortControl(props: HomeSortControlProps): React.ReactElement
           <>
             <WindowDivider />
             <WindowRow kind="menu" icon="restart" text={text("browseSortResetDefault")} onPress={() => { onReset(); close(); }} />
+          </>
+        ) : null}
+        {onCustomize !== undefined ? (
+          <>
+            <WindowDivider />
+            <WindowRow kind="menu" icon="tune" text={text("homeCustomizeButton")} onPress={() => { close(); onCustomize(); }} />
           </>
         ) : null}
       </AnchoredWindow>

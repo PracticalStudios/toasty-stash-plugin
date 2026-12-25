@@ -2,7 +2,7 @@
 // (`if (full)`): the title (titleMedium, weight 500, the media shadow) with "studio · performers" under it (bodySmall; player_screen_stage.dart
 // `_studioAndPerformers`: the studio, then the first three performers). The desktop adds what the app's Like / O-count buttons need here: the page's own
 // Like and O-count sit under the video, out of reach in full screen, so they are at the end of this bar (the on-video form of the Feed pager's actions:
-// bare glyph and label, no fill, the media shadow). It has its own gradient from the top edge and fades with the controls (watch-controls.css `.ts-wc__top`).
+// bare glyph and label, no fill, the media shadow). It has no shading behind it (owner 2026-12-08) and fades with the controls (watch-controls.css `.ts-wc__top`).
 import * as React from "react";
 import type { SceneDetailFields } from "../core/contract";
 import { StudioSubLine } from "../home/StudioLink";

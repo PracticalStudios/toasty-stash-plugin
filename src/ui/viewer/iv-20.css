@@ -1,0 +1,41 @@
+/* family: viewer; blocks: ts-ivbar
+   C-IV20 (owner 2026-11-19): the viewer's top bar, one row 48 px tall in the single view and in the gallery theater: the app's chip slide bar
+   (home_chip_bar.dart): the two views of a gallery as pill chips that slide sideways, the Sort chip pinned after them, and the round close
+   button at the end (the right in left-to-right). In the theater it also holds the title, "page n / N" and Options (the grid's own parts).
+   The bar never hides. Its empty space lets pointer and wheel through to the photo or the grid under it. Logical properties throughout. */
+.ts-ivbar { container-type: inline-size; position: absolute; top: 0; inset-inline: 0; z-index: 8; min-height: 48px; display: flex; align-items: center; gap: 4px; padding-inline: 4px; box-sizing: border-box; pointer-events: none; }
+.ts-ivbar > * { pointer-events: auto; }
+/* at large text on a narrow window (the bar is under 26 rem: rem is the root's, so the text size counts) the page number leaves the bar so the chips keep room (review D4); the number is also the grid's spoken page */
+@container (max-width: 26rem) { .ts-ivbar__page-no { display: none; } }
+.ts-ivbar.is-single::before { content: ""; position: absolute; inset: 0 0 -16px 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(to bottom, color-mix(in srgb, var(--ts-media-bg) 55%, transparent), transparent); }
+.ts-ivbar__fill { flex: 1 1 auto; pointer-events: none !important; }
+.ts-ivbar .ts-scroller { flex: 1 1 auto; min-width: 0; }
+.ts-ivbar.is-grid .ts-scroller { flex: 0 1 auto; } /* the title takes the free space after the chips, so they stand where the single view has them */
+.ts-ivbar .ts-chip--icon-only { min-height: max(var(--ts-chip-h), calc(10px + 1.25125rem)); } /* as tall as a text chip at any text size (14 px label * 1.43 line + 8 padding + 2 border) */
+.ts-ivbar .ts-scroller::before, .ts-ivbar .ts-scroller::after { display: none; }
+.ts-ivbar__scroll { padding-block: 0; overflow-y: hidden; padding-inline: var(--ts-space-1); gap: var(--ts-space-2); }
+.ts-ivbar__title { flex: 1 1 0; min-width: 0; margin: 0 4px; font-family: var(--ts-font); font-size: 1rem; font-weight: 500; line-height: 1.5rem; color: var(--ts-media-ink);
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+@media (max-width: 599px) { .ts-ivbar__title { visibility: hidden; } }
+.ts-ivbar__page-no { flex: 0 0 auto; margin-inline: 4px 0; font-family: var(--ts-font); font-size: 0.875rem; color: var(--ts-media-ink); opacity: 0.75; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* the Sort chip, pinned at the end of the chips, with the dot while the order is not the gallery's own */
+.ts-ivbar__sort { position: relative; display: inline-flex; flex: none; }
+.ts-ivbar__dot { position: absolute; top: 4px; inset-inline-end: 0; width: var(--ts-space-2); height: var(--ts-space-2); border-radius: 50%; background: var(--ts-accent); pointer-events: none; }
+
+/* the round 48 px buttons: on a photo a glass disc (the old close button's look), in the theater the media ink on the ground */
+.ts-ivbar .ts-ivbar__btn { width: 48px; height: 48px; flex: 0 0 auto; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--ts-media-pill); color: var(--ts-media-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ts-media-ink) 22%, transparent);
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background var(--ts-dur-micro); }
+.ts-ivbar .ts-ivbar__btn .ts-icon { width: 24px; height: 24px; }
+.ts-ivbar.is-grid .ts-ivbar__btn { background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+/* the theater is black in every look: a light look's chips take the media colours there, so the selected one is the bright one (the media tokens are the same in every look) */
+[data-ts-light] .ts-ivbar.is-grid .ts-chip { background-color: color-mix(in srgb, var(--ts-media-ink) 18%, var(--ts-media-bg)); color: var(--ts-media-ink); }
+[data-ts-light] .ts-ivbar.is-grid .ts-chip .ts-chip__icon { color: inherit; }
+[data-ts-light] .ts-ivbar.is-grid .ts-chip:is(.is-selected, [aria-pressed="true"], [aria-selected="true"]) { background-color: var(--ts-media-ink); color: var(--ts-media-bg); }
+@media (hover: hover) {
+  .ts-ivbar.is-single .ts-ivbar__btn:hover { background: var(--ts-media-pill-hover); }
+  .ts-ivbar.is-grid .ts-ivbar__btn:hover { background: color-mix(in srgb, var(--ts-media-ink) 12%, transparent); }
+}
+.ts-ivbar__details { display: inline-flex; flex: none; }

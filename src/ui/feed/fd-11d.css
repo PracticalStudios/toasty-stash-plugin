@@ -35,6 +35,7 @@
 .ts-fsv-pick { display: flex; align-items: center; gap: var(--ts-space-3); width: 100%; min-height: var(--ts-touch); padding: var(--ts-space-2) var(--ts-space-4); border: 0; background: transparent; color: var(--ts-text); font: var(--ts-body-lg); text-align: start; cursor: pointer; }
 .ts-fsv-pick__name { flex: 1 1 auto; min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .ts-fsv-pick__tick { flex: none; margin-inline-start: auto; color: var(--ts-accent); }
+[data-ts-light] .ts-fsv-pick__tick { color: var(--ts-link); }
 @media (hover: hover) { .ts-fsv-pick:hover { background: var(--ts-hover-layer); } }
 .ts-fsv-pick.is-hover { background: var(--ts-hover-layer); }
 .ts-fsv-pick:active, .ts-fsv-pick.is-pressed { background: var(--ts-press-layer); }

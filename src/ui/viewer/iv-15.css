@@ -10,11 +10,10 @@
 
 .ts-iv19[data-mode="grid"] { background: transparent; }
 
-.ts-iv15 { position: absolute; inset: 0; overflow: hidden; outline: none; color: var(--ts-media-ink);
-  --iv15-vignette-center: #0C0F12; --iv15-vignette-edge: #000000; }
+.ts-iv15 { position: absolute; inset: 0; overflow: hidden; outline: none; color: var(--ts-media-ink); }
 .ts-iv15:focus, .ts-iv15:focus-visible { outline: none; }
 .ts-iv15__ground { position: absolute; inset: 0; pointer-events: none;
-  background: radial-gradient(circle min(110vw, 110vh) at 50% 50%, var(--iv15-vignette-center), var(--iv15-vignette-edge)); }
+  background: radial-gradient(circle min(110vw, 110vh) at 50% 50%, var(--ts-theater-vignette-center), var(--ts-theater-vignette-edge)); }
 
 /* the bar: close, the title (one line, ellipsis), "page n / N", Options */
 .ts-iv15__bar { position: absolute; top: 0; inset-inline: 0; z-index: 2; display: flex; align-items: center; gap: 4px; padding-inline: 4px; box-sizing: border-box; }
@@ -54,3 +53,9 @@
 @media (prefers-reduced-motion: reduce) {
   .ts-iv15__strip, .ts-iv15__full, .ts-iv15 .ts-iv15__cell { transition: none; }
 }
+
+/* V1 (TRANSITIONS.md, D-7): the grid -> photo flight keeps a still copy of the grid under the growing photo (it fades out over the second half,
+   one opacity animation), and the photo -> grid flight shrinks a still copy of the photo into its cell (one transform). Both are drawn and
+   removed by gridMotion.ts, take no input and are hidden from assistive tech. */
+.ts-iv15-ghost { position: absolute; inset: 0; pointer-events: none; will-change: opacity; }
+.ts-iv15-fly { position: fixed; z-index: 3; pointer-events: none; will-change: transform; }

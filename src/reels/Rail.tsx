@@ -8,6 +8,7 @@
 import * as React from "react";
 import type { PinnedState, ReelsRailProps } from "../ui/props";
 import { IconButton } from "../ui/IconButton";
+import { SaveButton } from "../ui/SaveButton";
 import { Pressable, classes } from "../ui/Pressable";
 import { SoundControl } from "../ui/SoundControl";
 import { resolveText, text, webText } from "../ui/text";
@@ -62,6 +63,9 @@ export type RailProps = ReelsRailProps & {
 /** The element id of the details button: the screen returns focus to it when this button opened the panel. */
 export const RAIL_INFO_BUTTON_ID = "ts-reel-rail-info";
 
+/** The held Save place has nothing to do when pressed (it is disabled anyway). */
+const NO_SAVE = (): void => undefined;
+
 const INERT: Record<string, string> = { inert: "" }; // React 17 types have no `inert`; the attribute is passed through as it is
 
 /** Sort by or Filter: the page's tonal round button with the app's glyph. The window anchor is a 1 px span glued to the disc (rl-04b.css). */
@@ -81,7 +85,7 @@ function ListDisc(props: { readonly item: RailListButton; readonly icon: "sort" 
 }
 
 export function Rail(props: RailProps): React.ReactElement {
-  const { previousDisabled, nextDisabled, fill, pin, noReel = false, idle = false, info, fullscreen, sort, filter, sound, like, onPrevious, onNext, onFillFit } = props;
+  const { previousDisabled, nextDisabled, fill, pin, noReel = false, idle = false, info, fullscreen, sort, filter, sound, like, save, onPrevious, onNext, onFillFit } = props;
   const pinOf = (button: RailButton): PinnedState | undefined => (pin && pin.button === button ? pin.state : undefined);
   const [popping, setPopping] = React.useState(false);
   const liked = like !== undefined && like.liked;
@@ -119,6 +123,13 @@ export function Rail(props: RailProps): React.ReactElement {
               suppressOpen={sound.hint} pin={sound.pin} pinOpen={sound.pinOpen} onToggleMute={() => sound.onToggleMute()}
               onLevel={(c, phase) => sound.onLevel(c, phase)} onPointerDone={sound.onPointerDone} />
           </div>
+        ) : null}
+        {save !== undefined && save !== null ? (
+          /* P5c: Save, directly above Like (the app's save pill sits left of Like; the column turns it to above). */
+          <SaveButton look="rail" saved={save.saved} busy={save.busy} disabled={noReel} onSave={save.onSave} onSaveTo={save.onSaveTo} />
+        ) : save === null ? (
+          /* No reel yet (the first list is still coming): the place stays held by a disabled Save, so Fill and Sound do not jump up 56 px when the first reel arrives. */
+          <SaveButton look="rail" saved={false} disabled onSave={NO_SAVE} onSaveTo={NO_SAVE} />
         ) : null}
         {like !== undefined ? (
             <Pressable className={classes("ts-icon-btn", "ts-icon-btn--tonal", "ts-like", popping && liked && "is-popping")} componentId="C-R17" ariaLabel={text("feedLike")}

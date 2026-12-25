@@ -1,0 +1,26 @@
+/* TH-02: contrast on Stash's own pages (browse review, owner 2026-12-22). What TH-01 cannot hold because it is not a plain color on the body
+   scope: fades taken off, a slider's thickness, two images Stash draws in white, and Delete in three looks. Colors of the same rows are in TH-01.
+   Unchanged on purpose: text on pictures, rating ribbons, decorative outlines (D18). */
+body:not(.toasty-theme-off) {
+  & input[type=range].zoom-slider::-moz-range-progress { height: 5px; border-radius: 3px; }
+  /* pointing at a button: the hover layer over the same fill (the hover fill equals the resting fill in the dark looks) */
+  & .btn-secondary:where(:not(select)):not(:disabled):not(.disabled):not(.active):not(:active):not(.minimal):hover{background-color:var(--X);background-image:linear-gradient(var(--H),var(--H))}
+  /* faded by Stash: at full strength (TH-01 gives the quiet ones the quiet text color) */
+  & .sidebar-toggle-button-container .sidebar-toggle-button{ opacity: 1; }
+  & :is(:is(.selectable-filter, .sidebar-list-filter) ul,ul.selectable-list) .unselected-object{ opacity: 1; }
+  & :is(.sidebar-list-filter ul, ul.selectable-list, .selectable-filter ul) .modifier-object :is(.selected-object-label, .unselected-object-label){ opacity: 1; }
+  & .tag-item :is(.btn,.icon-wrapper,.tag-icon){ opacity: 1; }
+  /* D264: Stash's play button stays in its place; only its drawing is the app's plain play icon (play_arrow_rounded), in the icon's own box, so it
+     grows with the text like its neighbors */
+  & .play-button svg path { d: path("M78 67v379c0 29 32 46 56 31l298-189c23-14 23-47 0-62L134 36C110 20 78 38 78 67z"); }
+}
+[data-ts-light] body:not(.toasty-theme-off) {
+  /* the arrows of the per-page field, drawn white by Stash. An image cannot read a token: the fill is Toasty Light's --ts-text */
+  & select:is(.form-control, .custom-select).btn-secondary{ background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4.95 10' fill='%2325211D'><polygon points='1.41 4.67 2.48 3.18 3.54 4.67 1.41 4.67'/><polygon points='3.54 5.33 2.48 6.82 1.41 5.33 3.54 5.33'/></svg>"); }
+  /* the empty heart on tag and studio cards stands on the card color, not on a picture */
+  & :is(.tag-card,.studio-card) button.btn.favorite-button.not-favorite.favorite-button{color:var(--T);filter:drop-shadow(0 0 1.7px var(--S)) drop-shadow(0 0 1.7px var(--S))}
+  /* Stash's white stand-in pictures (Q2: dark gray) */
+  & :is(.grid-card, .detail-header-image) img[src*="default=true"]:not([src*="performer"]){ filter: brightness(0) opacity(.56); }
+}
+/* Delete, in the three looks where red on the button fill is too low */
+:is([data-ts-look="classic"], [data-ts-look="graphite"], [data-ts-look="naturalDim"]) body:not(.toasty-theme-off) .btn-danger:not(:hover):not(:disabled):not(.active) { background-color: var(--ts-wall); color: var(--ts-danger-ink); border-color: var(--ts-danger-ink); }

@@ -8,17 +8,24 @@
    fade; the times fade with the column and the title (.is-idle). The preview bubble stands above the pointer, on the picture's own look.
    Local motion constants (no token: the app's tokens.dart has no Reels curve): ReelsLook.ease = Cubic(0, 0, 0.2, 1) and the bar's _grow 150 ms
    (reels_progress_bar.dart 53, 108-112, 199-202); the same curve as in rl-06.css. */
-:root { --rl-ease-reels: cubic-bezier(0, 0, 0.2, 1); --rl-dur-scrub-grow: 150ms; }
+body:not(.toasty-theme-off), body.toasty-active, .ts-root { --rl-ease-reels: var(--ts-ease-bars); } :root { --rl-dur-scrub-grow: 150ms; }
 .ts-reel-scrub { position: relative; display: block; height: var(--rl-foot, 2rem); touch-action: none; cursor: pointer; --rl-track-rail: color-mix(in srgb, var(--ts-text) 28%, transparent); --rl-time-w: 3.5rem; }
 .ts-reels--desk > .ts-reel-scrub, .ts-reels--phone > .ts-reel-scrub { position: absolute; inset-block-end: 0; inset-inline: var(--rl-foot-side, 24px); }
 .ts-reels--phone > .ts-reel-scrub { --rl-foot-side: 16px; }
 .ts-reel-scrub__strip { position: absolute; inset: 0; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
 /* the track lies between the two times (the two places never change its length, rule 33) */
 .ts-reel-scrub__rail { position: absolute; inset-inline: calc(var(--rl-time-w) + 0.5rem); top: 0; bottom: 0; pointer-events: none; }
-.ts-reel-scrub__track { position: absolute; inset-inline: 0; top: calc(50% - var(--ts-reel-track) / 2); height: var(--ts-reel-track); border-radius: var(--ts-reel-track); background: var(--rl-track-rail); transition: height var(--rl-dur-scrub-grow) var(--rl-ease-reels), top var(--rl-dur-scrub-grow) var(--rl-ease-reels); }
-.ts-reel-scrub__fill { position: absolute; inset-block: 0; inset-inline-start: 0; width: calc(var(--ts-reel-pos, 0) * 100%); border-radius: var(--ts-reel-track); background: var(--ts-accent); }
+.ts-reel-scrub__track { position: absolute; inset-inline: 0; top: calc(50% - var(--ts-reel-track) / 2); height: var(--ts-reel-track); border-radius: var(--ts-reel-track); overflow: hidden; background: var(--rl-track-rail); transition: height var(--rl-dur-scrub-grow) var(--rl-ease-reels), top var(--rl-dur-scrub-grow) var(--rl-ease-reels); }
+/* The played part and the thumb move by `transform` (compositor only), never by width or inset: a width written on every animation frame made the
+   browser lay the page out 60 times a second while a reel played (load report B, finding 2). The fill is the full track slid left by the unplayed
+   part (the track clips its start, so the start end stays round); the thumb sits in a carrier as wide as the rail, and the carrier slides. */
+.ts-reel-scrub__fill { position: absolute; inset-block: 0; inset-inline: 0; border-radius: var(--ts-reel-track); background: var(--ts-accent); will-change: transform;
+  transform: translateX(calc((var(--ts-reel-pos, 0) - 1) * 100%)); }
+.ts-reel-scrub:dir(rtl) .ts-reel-scrub__fill { transform: translateX(calc((1 - var(--ts-reel-pos, 0)) * 100%)); }
 .ts-reel-scrub__marker { position: absolute; top: 0; bottom: 0; inset-inline-start: var(--m); width: 2px; margin-inline-start: -1px; background: var(--ts-wall); }
-.ts-reel-scrub__thumb { position: absolute; top: 50%; inset-inline-start: calc(var(--ts-reel-pos, 0) * 100%); width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--ts-accent);
+.ts-reel-scrub__thumbpos { position: absolute; inset-inline: 0; top: 0; bottom: 0; pointer-events: none; will-change: transform; transform: translateX(calc(var(--ts-reel-pos, 0) * 100%)); }
+.ts-reel-scrub:dir(rtl) .ts-reel-scrub__thumbpos { transform: translateX(calc(var(--ts-reel-pos, 0) * -100%)); }
+.ts-reel-scrub__thumb { position: absolute; top: 50%; inset-inline-start: 0; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--ts-accent);
   opacity: 0; transform: scale(0.6); } /* the app draws the thumb at once (no fade or scale: a plain `if`, reels_progress_bar.dart 169) */
 .ts-reel-scrub__times { position: absolute; inset-inline: 0; top: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; font: var(--ts-label-md); line-height: var(--rl-foot-line, 1rem); font-weight: var(--ts-weight-medium); font-variant-numeric: tabular-nums; color: var(--ts-text-muted);
   opacity: 1; pointer-events: none; transition: opacity var(--ts-dur-chrome-fade) var(--rl-ease-reels); }

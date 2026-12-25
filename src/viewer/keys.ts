@@ -11,6 +11,7 @@
  *                                FIRST press pans (panUp / panDown) and the repeats zoom (IV-F11).
  *   zoomed (IV-205, IV-206)      Left / Right / Up / Down pan (Left and Right also on a repeat, as the app: its pan check has no
  *                                key-down test); Escape returns to fit.
+ *   not zoomed (REFINE-C 8)     Home / End: the first / last photo (the grid: the first / last page), ONE move per press.
  *   not zoomed (IV-203, IV-204)  Left / Right: previous / next, ONE move per press (a key repeat is not a key-down event in the
  *                                app, so a held arrow pages once); Escape closes the viewer.
  *   Enter, Space, Select (IV-210) show the overlay (a fresh press), zoomed or not.
@@ -40,6 +41,8 @@ export type ViewerKeyAction =
   | "none"
   | "previous"
   | "next"
+  | "first"
+  | "last"
   | "panLeft"
   | "panRight"
   | "panUp"
@@ -133,6 +136,8 @@ export function createViewerKeys(): ViewerKeys {
       } else if (fresh) {
         if (k === "ArrowLeft") return "previous";
         if (k === "ArrowRight") return "next";
+        if (k === "Home") return "first"; // the first / last photo (single view), the first / last page (the grid keys in Layer.tsx)
+        if (k === "End") return "last";
         if (vertical) {
           pendingVertical = k; // acted on at the key-up, when no repeat came
           return "none";
@@ -303,3 +308,63 @@ export function createStashKeyPause(lib: () => PluginKeyLibraries | null = stash
 
 /** The one shared pause of this page (Reels and the viewer count on it together). */
 export const stashKeyPause: StashKeyPause = createStashKeyPause();
+
+// ---- the page under the viewer must not see the viewer's keys (Stash's gallery paging is a plain document listener) -------
+
+/** Keys the viewer acts on or reserves while open (arrows, Home / End, Page keys, the Back keys, zoom). Enter and Space are
+ *  left to the control that has focus, so they are not here. */
+export function viewerKeyReserved(key: string): boolean {
+  return OWN_ARROWS.has(key) || isBackKey(key) || key === "=" || key === "+" || key === "-";
+}
+
+export interface ViewerKeyShield {
+  /** While held, a reserved key (and no Ctrl / Alt / Meta) the viewer takes by the focus rules (viewerKeyGate) stops at the
+   *  window's capture phase, so no page listener (Stash's own paging, the shell's) sees it. Counted; resume once. Never throws.
+   *  The viewer's own key handlers must listen on window with capture: they still run (stopPropagation, not immediate). */
+  hold(layerRoot: () => HTMLElement | null): () => void;
+  readonly depth: number;
+}
+
+export function createViewerKeyShield(win: Window | null = typeof window === "undefined" ? null : window): ViewerKeyShield {
+  const roots: Array<() => HTMLElement | null> = [];
+  const onKey = (e: KeyboardEvent): void => {
+    try {
+      if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || !viewerKeyReserved(e.key)) return;
+      const root = roots.length > 0 ? roots[roots.length - 1]() : null;
+      if (root === null || !root.isConnected || viewerLayerOpen(root)) return;
+      if (!viewerKeyGate(viewerFocusOf(null, root), e.key)) return;
+      e.stopPropagation();
+    } catch {
+      /* the key goes on to the page */
+    }
+  };
+  const types = ["keydown", "keypress", "keyup"] as const;
+  return {
+    get depth() {
+      return roots.length;
+    },
+    hold(layerRoot) {
+      if (win === null) return () => undefined;
+      roots.push(layerRoot);
+      if (roots.length === 1) for (const t of types) win.addEventListener(t, onKey, true);
+      let done = false;
+      return () => {
+        if (done) return;
+        done = true;
+        const i = roots.indexOf(layerRoot);
+        if (i >= 0) roots.splice(i, 1);
+        if (roots.length === 0) for (const t of types) win.removeEventListener(t, onKey, true);
+      };
+    },
+  };
+}
+
+/** The one shield of this page: the viewer layer holds it while it is open. */
+export const viewerKeyShield: ViewerKeyShield = createViewerKeyShield();
+
+/** An open window, menu, sheet or dialog outside the viewer layer's root (it takes the keys, wherever focus is). */
+export function viewerLayerOpen(root: HTMLElement): boolean {
+  const all = root.ownerDocument.querySelectorAll(LAYER_SELECTOR);
+  for (let i = 0; i < all.length; i++) if (all[i] !== root && !root.contains(all[i])) return true;
+  return false;
+}

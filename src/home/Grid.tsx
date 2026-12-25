@@ -14,6 +14,7 @@ import { VirtualList } from "../ui/VirtualList";
 import type { VirtualListExtras } from "../ui/VirtualList";
 import { gridColumnsFor } from "./shelfLayout";
 import { RowCard, DroppedRowCard } from "./RowCard";
+import { cardPrefs } from "../core/cardPrefs";
 
 export type RowGridKind = "media" | "gallery" | "image";
 
@@ -120,7 +121,7 @@ function RowGridBase(props: RowGridProps): React.ReactElement {
         if (item === null) return <DroppedRowCard componentId="C-H21" shape={shape} onNeeded={onNeedHead} />;
         return (
           <RowCard componentId="C-H21" item={item} variant={item.kind === "gallery" ? "gallery" : item.kind === "image" ? "image" : item.kind === "scene" ? "scene" : "entity"}
-            showPerformer={true} organizedBadge={false} previewEnabled={true} folded={folds(item.kind + "-" + item.id)}
+            showPerformer={true} organizedBadge={cardPrefs().showOrganizedBadge} previewEnabled={cardPrefs().homePreviews} folded={folds(item.kind + "-" + item.id)}
             href={hrefOf ? hrefOf(item) : undefined} sortKey={sortKey} onOpenPerformer={onOpenPerformer}
             onPress={(info) => onOpen(item, info)} onMenu={(info) => onMenu(item, info)} />
         );

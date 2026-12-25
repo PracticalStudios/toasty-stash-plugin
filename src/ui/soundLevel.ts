@@ -1,10 +1,10 @@
 // The pure rules of the shared sound control (src/ui/SoundControl.tsx): the Reels top row (layout "drop") and the watch page
 // (layout "inline"). [desktop] No imports from the page, the player or React: a test checks every rule with plain values.
-// Level: what the user chose, 0.05..1. Heard level: what comes out now (0 when muted or when the page's sound is not unlocked).
+// Level: what the user chose, 0.01..1. Heard level: what comes out now (0 when muted or when the page's sound is not unlocked).
 
 /** The smallest stored level (= MIN_VOLUME of src/player/sound.ts, = REELS_PREFS_MIN_VOLUME of src/reels/prefs.ts). */
-export const SOUND_LEVEL_MIN = 0.05;
-export const SOUND_LEVEL_STEP = 0.05;
+export const SOUND_LEVEL_MIN = 0.01;
+export const SOUND_LEVEL_STEP = 0.01;
 /** From this heard level on the icon shows two waves. */
 export const SOUND_ICON_HIGH_FROM = 0.5;
 /** A mute toggle this soon (ms) after the unlock is ignored: the unlocking click only unlocks. */
@@ -19,14 +19,14 @@ export const SOUND_WHEEL_MAX_STEPS = 2;
 export interface SoundChoice { readonly muted: boolean; readonly volume: number }
 export type SoundIconName = "volume-off" | "volume-down" | "volume-up";
 
-/** The nearest multiple of 0.05 inside 0..1, with two decimals; a value that is not a number gives 0. */
+/** The nearest multiple of 0.01 inside 0..1, with two decimals; a value that is not a number gives 0. */
 export function snapLevel(v: number): number {
   if (typeof v !== "number" || !Number.isFinite(v)) return 0;
   const s = Math.round(v / SOUND_LEVEL_STEP) * SOUND_LEVEL_STEP;
   return Number(Math.min(1, Math.max(0, s)).toFixed(2));
 }
 
-/** What comes out: 0 when muted or not audible, else the level (0.05..1; not a number counts as 1). */
+/** What comes out: 0 when muted or not audible, else the level (0.01..1; not a number counts as 1). */
 export function heardLevel(c: SoundChoice, audible: boolean): number {
   if (c.muted || !audible) return 0;
   const v = typeof c.volume === "number" && Number.isFinite(c.volume) ? c.volume : 1;
@@ -50,7 +50,7 @@ export function choiceAtSlider(c: SoundChoice, value: number): SoundChoice {
 }
 
 /** The choice after `steps` steps (+ louder) counted from the stored level (a muted control stands at 0). While the page's sound is
- *  still locked the heard level is 0, but a step starts from the STORED level (60 % then 65 %), so the choice is not lost. */
+ *  still locked the heard level is 0, but a step starts from the STORED level (60 % then 61 %), so the choice is not lost. */
 export function choiceAfterSteps(c: SoundChoice, _audible: boolean, steps: number): SoundChoice {
   if (steps === 0) return c;
   return choiceAtSlider(c, heardLevel(c, true) + steps * SOUND_LEVEL_STEP);

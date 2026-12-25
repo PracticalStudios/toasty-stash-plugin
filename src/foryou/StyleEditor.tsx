@@ -19,6 +19,7 @@ import type { PinnedState, Text, ToastHost } from "../ui/props";
 import { resolveText, text } from "../ui/text";
 import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
 import { ForYouAutoInputs, ForYouSlider, ForYouStyle, forYouPresets } from "../engine/knobs";
 import type { ForYouKnobs, ForYouPreset } from "../engine/knobs";
 import { hasStyle, isEdited, valuesOf } from "../engine/styles";
@@ -115,7 +116,7 @@ export function StyleEditorView(props: StyleEditorViewProps): React.ReactElement
   const page = (body: React.ReactNode, footer?: React.ReactNode): React.ReactElement => (
     <section className="ts-fys-page" data-component="C-Y29" aria-label={r(text("forYouEditStyleTitle"))}>
       {header}
-      <div className="ts-sheet__body">{body}</div>
+      <div className="ts-sheet__body"><PaneCrossfade contentKey={view.loading ? "loading" : "content"}>{body}</PaneCrossfade></div>
       {footer}
     </section>
   );

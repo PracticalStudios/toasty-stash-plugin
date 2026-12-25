@@ -3,11 +3,11 @@
   box-shadow: var(--ts-shadow-window); transform: translate(-50%, -50%) scale(0.96); opacity: 0; visibility: hidden;
   /* M-011 / M-012: the dialog fades and scales 0.96 to 1 in 180 ms (StashWindowLook.fade, stash_windows.dart:61; the written spec says 360 ms but the code wins), in on the
      sheet curve, out on easeOut flipped (this closed state carries --ts-ease-out). The close timer of Dialog.tsx reads this transition's duration, so the two
-     cannot drift; the scrim of the dialog (ts-scrim--dialog) uses the same time (a dialog's barrier fades with its route). Token wanted: --ts-dur-dialog 180 ms. */
-  --ts-dialog-dur: 180ms;
+     cannot drift; the scrim of the dialog (ts-scrim--dialog) uses the same time (a dialog's barrier fades with its route). Token: --ts-dur-dialog, 180 ms. */
+  --ts-dialog-dur: var(--ts-dur-dialog);
   transition: transform var(--ts-dialog-dur) var(--ts-ease-out), opacity var(--ts-dialog-dur) var(--ts-ease-out), visibility 0s var(--ts-dialog-dur); }
 .ts-dialog.is-open { transform: translate(-50%, -50%); opacity: 1; visibility: visible; transition-delay: 0s; transition-timing-function: var(--ts-ease-sheet); }
-.ts-scrim.ts-scrim--dialog { --ts-dialog-dur: 180ms; transition-duration: var(--ts-dialog-dur); }
+.ts-scrim.ts-scrim--dialog { --ts-dialog-dur: var(--ts-dur-dialog); transition-duration: var(--ts-dialog-dur); }
 /* reduced motion: the app's dialog route has no duration (still): it appears and goes at once; the close timer reads 0 */
 @media (prefers-reduced-motion: reduce) { .ts-dialog { --ts-dialog-dur: 0ms; transition: none; } .ts-scrim.ts-scrim--dialog { --ts-dialog-dur: 0ms; } }
 .ts-dialog__title { margin: 0 0 var(--ts-space-2); font: var(--ts-title-lg); overflow-wrap: anywhere; }

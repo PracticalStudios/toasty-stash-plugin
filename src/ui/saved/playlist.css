@@ -1,0 +1,62 @@
+/* family: saved; blocks: ts-pl (a playlist's page: hero, actions, rows), ts-plrow (one video row). Screens stylesheet. Tokens only. */
+/* The app's playlist_hero.dart / _PlaylistRow: a stacked cover across the top with the name and count over a gradient; YouTube-style rows (16:9 picture 210 px wide, title 2 lines, studio line, "res . duration"). No dark box behind text (owner 2026-11-14): the gradient is the only backing. */
+.ts-pl { display: block; padding: var(--ts-space-4) var(--ts-gutter) var(--ts-space-6); box-sizing: border-box; }
+.ts-pl > * { max-width: 1200px; margin-inline: auto; }
+.ts-pl__hero { position: relative; min-height: 220px; border-radius: var(--ts-radius-lg); overflow: hidden; color: var(--ts-media-ink); background: var(--ts-media-backdrop); }
+.ts-pl__stack { position: absolute; inset: 0; display: block; }
+.ts-pl__cover { position: absolute; inset: 0; display: block; }
+.ts-pl__cover .ts-thumb { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
+/* The cover fits whole (the app draws it best-fit): the bars are the media backdrop in every theme, so the arrow and menu read over any cover. */
+.ts-pl__cover .ts-thumb--fit { background: transparent; }
+.ts-pl__plate { display: none; }
+.ts-pl__shade { position: absolute; inset: 0; background: linear-gradient(to bottom, var(--ts-media-scrim-top) 0%, transparent 38%, transparent 45%, var(--ts-media-scrim-bottom) 100%); pointer-events: none; }
+.ts-pl__top { position: absolute; top: var(--ts-space-2); inset-inline: var(--ts-space-2); display: flex; align-items: center; justify-content: space-between; gap: var(--ts-space-2); }
+.ts-pl__title { position: relative; display: flex; flex-direction: column; justify-content: flex-end; gap: var(--ts-space-1); min-height: 220px; box-sizing: border-box; padding: var(--ts-space-4); padding-top: calc(var(--ts-space-2) + 48px + var(--ts-space-1)); pointer-events: none; }
+.ts-pl__name { margin: 0; font: var(--ts-headline-sm); font-weight: var(--ts-weight-bold); line-height: var(--ts-leading-120); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; text-shadow: 0 1px 3px var(--ts-media-shadow); }
+.ts-pl__count { font: var(--ts-body-md); color: var(--ts-media-ink-muted); text-shadow: 0 1px 3px var(--ts-media-shadow); }
+.ts-pl__actions { display: flex; flex-wrap: wrap; gap: var(--ts-space-3); margin-top: var(--ts-space-4); margin-bottom: var(--ts-space-4); }
+.ts-pl__sentinel { height: 1px; }
+.ts-pl__more { display: flex; justify-content: center; padding: var(--ts-space-3) 0; }
+
+.ts-plrow { position: relative; display: flex; align-items: flex-start; gap: var(--ts-space-1); padding: var(--ts-space-2) 0; border-bottom: 1px solid var(--ts-outline-variant); background: var(--ts-wall); }
+.ts-plrow__link { display: flex; flex: 1; min-width: 0; gap: var(--ts-space-3); align-items: flex-start; color: inherit; text-decoration: none; border-radius: var(--ts-radius-sm); }
+.ts-plrow__media { display: block; flex: none; width: 210px; max-width: 42vw; border-radius: var(--ts-radius-sm); overflow: hidden; }
+.ts-plrow__text { display: flex; flex-direction: column; flex: 1; min-width: 0; padding-top: var(--ts-space-1); }
+.ts-plrow__title { font: var(--ts-title-sm); line-height: var(--ts-leading-140); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
+.ts-plrow__sub, .ts-plrow__meta { font: var(--ts-body-sm); color: var(--ts-text-muted); overflow-wrap: break-word; }
+@media (max-width: 560px) {
+  .ts-plrow__media { width: 30vw; }
+  .ts-plrow__title { -webkit-line-clamp: 4; }
+  /* the kebab and the handle stack in one narrow column so the text keeps the room (words stay whole) */
+  .ts-plrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; column-gap: var(--ts-space-1); }
+  .ts-plrow__link { grid-column: 1; grid-row: 1 / span 2; }
+  .ts-plrow__menu { grid-column: 2; grid-row: 1; }
+  .ts-plrow__handle { grid-column: 2; grid-row: 2; }
+}
+.ts-plrow__meta { font-weight: 400; }
+@media (hover: hover) { .ts-plrow__link:hover .ts-plrow__title { text-decoration: underline; } }
+.ts-plrow.is-dragging { opacity: 0.55; }
+.ts-plrow.is-over { box-shadow: inset 0 2px 0 var(--ts-accent); }
+.ts-plrow.is-over-after { box-shadow: inset 0 -2px 0 var(--ts-accent); }
+.ts-plrow__handle { display: inline-flex; align-items: center; justify-content: center; flex: none; padding: var(--ts-space-2); color: var(--ts-text-muted); cursor: grab; touch-action: none; border-radius: var(--ts-radius-sm); background: none; border: 0; }
+.ts-plrow__handle:active { cursor: grabbing; }
+/* Row motion (TRANSITIONS.md L1, D-6). Every row sits in a slot: a one-row grid whose track is 1fr; a removed row stays as a ghost (text only, no picture) that
+   fades over --ts-dur-pane-fade and then closes its slot over the same time (1fr -> 0fr; the picture is not drawn, so the layout property is allowed here).
+   Undo is the reverse: the slot opens, then the row fades in. The clip only clips while the slot moves. Reduced motion: no animation (the script draws no ghost). */
+.ts-pl__rows { display: flex; flex-direction: column; }
+.ts-plslot { display: grid; grid-template-rows: 1fr; }
+.ts-plslot__clip { min-height: 0; min-width: 0; }
+.ts-plslot.is-closing > .ts-plslot__clip, .ts-plslot.is-opening > .ts-plslot__clip { overflow: hidden; }
+.ts-plslot.is-closing { pointer-events: none; }
+@keyframes ts-plrow-fade { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ts-plrow-appear { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ts-plslot-close { from { grid-template-rows: 1fr; } to { grid-template-rows: 0fr; } }
+@keyframes ts-plslot-open { from { grid-template-rows: 0fr; } to { grid-template-rows: 1fr; } }
+@media (prefers-reduced-motion: no-preference) {
+  .ts-plslot.is-closing { animation: ts-plslot-close var(--ts-dur-pane-fade) var(--ts-ease-out) var(--ts-dur-pane-fade) forwards; }
+  .ts-plslot.is-closing .ts-plrow { animation: ts-plrow-fade var(--ts-dur-pane-fade) var(--ts-ease-out) forwards; }
+  .ts-plslot.is-opening { animation: ts-plslot-open var(--ts-dur-pane-fade) var(--ts-ease-out); }
+  .ts-plslot.is-opening .ts-plrow { animation: ts-plrow-appear var(--ts-dur-pane-fade) var(--ts-ease-out) var(--ts-dur-pane-fade) backwards; }
+}
+@media (prefers-reduced-motion: no-preference) { .ts-plrow { transition: opacity var(--ts-dur-fade) var(--ts-ease-out); } }
+.ts-plrow__menu { display: inline-flex; flex: none; }

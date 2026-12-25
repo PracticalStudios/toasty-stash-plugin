@@ -72,7 +72,8 @@ function useNearViewport(ref: React.RefObject<HTMLElement>, eager = false): Near
 export function Picture(props: PictureProps): React.ReactElement {
   const { src, alt, shape = "wide", fit = "cover", placeholder = "breathing", onLoaded } = props;
   const frame = React.useRef<HTMLSpanElement>(null);
-  const near = useNearViewport(frame, props.eager === true);
+  const seen = useNearViewport(frame, props.eager === true);
+  const near = props.urgent === true ? 2 : seen;
   const [loaded, setLoaded] = React.useState(false);
   const [attempt, setAttempt] = React.useState(0);
   const [failed, setFailed] = React.useState(false);
@@ -103,7 +104,11 @@ export function Picture(props: PictureProps): React.ReactElement {
     if (el === null) {
       const gone = imgEl.current;
       imgEl.current = null;
-      if (gone !== null && !gone.complete) gone.removeAttribute("src"); // no src attribute: the request is dropped and no error event fires
+      if (gone !== null && !gone.complete) {
+        gone.removeAttribute("src"); // no src attribute: the request is dropped and no error event fires, and the picture stays as it is while it is still in the page
+        // Chromium keeps an image alive for good when the attribute is removed AFTER it left the page (measured); an empty src never does. Done only for one already out of the page, so it never shows a broken picture.
+        if (!gone.isConnected) gone.src = "";
+      }
       return;
     }
     imgEl.current = el;

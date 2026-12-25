@@ -153,12 +153,14 @@ export { toastyError, isToastyError, ok, fail, isConnectivityError } from "./err
  * is the one subscriber. Built (D-01 online.ts createSessionWatch; the two clients take it as an optional argument).
  */
 export interface SessionWatch {
-  /** True after the first 401 of this page load; never goes back (a reload starts over). */
+  /** True from the first 401 until restore() (or a reload). */
   lost(): boolean;
-  /** Called once, on the first 401. */
+  /** Called on the first 401, and again by restore(); lost() says which. */
   subscribe(listener: () => void): Unsubscribe;
   /** Called by the clients with every failure; only kind "unauthorized" changes anything. */
   record(error: ToastyError): void;
+  /** The login is back (signed in again in another tab): lost() is false again and the next 401 is told anew. */
+  restore(): void;
 }
 export { createSessionWatch } from "./online";
 
@@ -653,6 +655,11 @@ export type StorePutOutcome =
 export interface BackendClient {
   /** Last known state; "unknown" before detect(). */
   state(): BackendState;
+  /** True while the state is still "unknown" but the first ping of the running detection failed with an error answer (the program is absent or
+   *  refuses; the second ping may still succeed). A first ping that only timed out does not count: a slow healthy backend may still answer. The listeners are told when this becomes true. Optional (a test double may omit it). */
+  firstPingFailed?(): boolean;
+  /** True while the state is still "unknown" and the first ping of the running detection ran out of time (no answer yet; the backend may still be starting). */
+  firstPingTimedOut?(): boolean;
   subscribe(listener: (state: BackendState) => void): Unsubscribe;
   /** The ping rule of 1.5 (ping, 1 s wait, one 15 s retry). Called at plugin start (there is no settings page). */
   detect(opts?: RequestOptions): Promise<BackendState>;
@@ -755,8 +762,9 @@ export interface LibraryIndex {
    *  followJob), else read `status` once; while another job holds the lease it asks again every OTHERS_POLL_MS, and after a
    *  failed read or a lost follow it retries on the usual delays, both again as observe. It never starts a task or an
    *  operation (no build, incremental, verify or prune call), never decides "due", never re-detects an unavailable
-   *  backend, and a real refresh() queued behind it still runs as a real one. Never awaits. */
-  observe(): void;
+   *  backend, and a real refresh() queued behind it still runs as a real one. Never awaits.
+   *  With a copy already known to exist it looks at nothing, unless `read` asks (the settings page shows the counts). */
+  observe(opts?: { readonly read?: boolean }): void;
   /** Resolves when the copy is complete, or with the current view after `timeoutMs` (the app's ready(timeout)). */
   ready(timeoutMs: number, opts?: RequestOptions): Promise<IndexView>;
   /** The Feed sheet's "Verify index" row (force: true; BACKEND-CONTRACT 5.4) and the weekly deep verify (force:
@@ -1026,7 +1034,8 @@ export { createSharedLikes } from "./likes";
 export interface PlaySave {
   readonly sceneId: string;
   /** Seconds; already 0 when at or past resumeClearPercent. */
-  readonly resumeTimeSec: number;
+  /** Null: leave the stored resume point as it is (a list playing a video from the beginning, before it reaches that point). */
+  readonly resumeTimeSec: number | null;
   /** Playing time since the last save, seconds; null under 1 ms. */
   readonly playDurationSec: number | null;
   /** Add one play in this save (at most once per tracker). */

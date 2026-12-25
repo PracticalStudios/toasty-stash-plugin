@@ -3,8 +3,9 @@
  * and ONE results page that lists matching videos (scenes) with Home's scene card, plus a row of links to Stash's own
  * list pages of the other kinds with the query filled in. All of it is built: the query logic (SR-01), the field (SR-02) and the page (SR-03, SR-04).
  *
- * Not built (scope correction 1 item 10; the app's search screen): recent searches, suggestions while typing, the
- * "Search in" chips, the names band, grouped sections, the top result card, "your performers" and "top tags".
+ * Built later (REFINE-E 6): the suggestion panel (SG-01, earlier searches on an empty focused field too) and the page before typing
+ * (Discover.tsx: recent searches, "Search in", your performers, top tags). Still not built (scope correction 1 item 10): the names
+ * band, grouped sections and the top result card.
  *
  * Implemented by (piece: file):
  *   SR-01: src/search/state.ts (pure rules: constants, address, ranking, scene filters), source.ts (createSearchSource),
@@ -38,8 +39,11 @@
 import type { Online, Platform, RequestOptions, Result, StashData, ToastyError, Unsubscribe } from "../core/api";
 import type { BrowseItem } from "../home/api";
 import type { SearchLinkKind } from "./state";
+import type { SearchSortPick } from "./sort";
 
-export { SEARCH_PAGE_SIZE, SEARCH_MIN_CHARS, SEARCH_STALL_MS, SEARCH_LINK_KINDS, SEARCH_ENTITY_KINDS } from "./state";
+export type { SearchSortPick } from "./sort";
+
+export { SEARCH_PAGE_SIZE, SEARCH_TOP_SCENES_SHOWN, SEARCH_MIN_CHARS, SEARCH_STALL_MS, SEARCH_LINK_KINDS, SEARCH_ENTITY_KINDS } from "./state";
 export type { SearchLinkKind } from "./state";
 
 // =====================================================================================================================
@@ -49,6 +53,8 @@ export type { SearchLinkKind } from "./state";
 export interface SearchRoute {
   /** Trimmed; "" = nothing searched yet (the page shows its empty state). */
   readonly q: string;
+  /** The page's Sort pick (the address's `sort`, `dir`, `seed`: src/search/sort.ts); absent = newest first. */
+  readonly sort?: SearchSortPick;
 }
 /**
  * Built (state.ts), re-exported here:
@@ -79,9 +85,20 @@ export interface SearchEntity {
   readonly kind: SearchEntityKind;
   readonly id: string;
   readonly name: string;
+  /** Stage 2 (the top result card and the names band): the picture's path as Stash sent it (the page makes the address) and the scenes it has. */
+  readonly imagePath?: string | null;
+  readonly sceneCount?: number;
 }
-/** A read that can fail and be retried on its own: a name read, or "union" (the matched name's scenes). */
-export type SearchReadKind = SearchEntityKind | "union";
+/** The names band (stage 2; search_results.dart:157-169): the other matching names, each kind ranked by the words, the top result left out. */
+export interface SearchNames {
+  readonly performers: ReadonlyArray<SearchEntity>;
+  /** Studios, then groups, then tags. */
+  readonly others: ReadonlyArray<SearchEntity>;
+  /** The performers read came back full (SEARCH_NAME_READ_SIZE): there may be more, so the band links to the whole list. */
+  readonly performersFull: boolean;
+}
+/** A read that can fail and be retried on its own: a name read, "union" (the matched name's scenes) or "text" (the scenes whose title has the words). */
+export type SearchReadKind = SearchEntityKind | "union" | "text";
 export type SearchPhase = "idle" | "loading" | "ready" | "empty" | "error";
 export interface SearchState {
   /** The text the results are for (trimmed); "" = no search ("idle"). */
@@ -104,18 +121,33 @@ export interface SearchState {
   readonly failedKinds: ReadonlyArray<SearchReadKind>;
   /** The route's words are shorter than SEARCH_MIN_CHARS (S8): nothing ran; phase is "idle". */
   readonly tooShort: boolean;
+  /** The order `items` are in (default newest first). */
+  readonly sort: SearchSortPick;
+  /** A new order was asked for and its first page is on its way: `items` are still the old order. */
+  readonly reordering: boolean;
+  /** The names band: the other names the four name reads found (empty while loading and in the error phase). */
+  readonly names: SearchNames;
+  /** "Scenes with X" (the app's top.page): the top name's OWN scenes only, the first SEARCH_TOP_SCENES_SHOWN of them in the page's order; empty
+   *  without a top name or when it has none. `items` are the text matches (the app's "Scenes" section), without these. */
+  readonly topScenes: ReadonlyArray<SearchScene>;
+  /** The count of the top name's own scenes (the card's count and "All N"); null when not read. */
+  readonly topTotal: number | null;
 }
 
 // =====================================================================================================================
 // Reads (S1, S3)
 // =====================================================================================================================
 
+/** What a scene read may add: `withTotal` reads CountScenes too; `sort` is the page's Sort pick (default newest first); `perPage` the
+ *  page size (default SEARCH_PAGE_SIZE; the watch page's Up next reads its own size). */
+export type SearchSceneReadOptions = RequestOptions & { readonly withTotal?: boolean; readonly sort?: SearchSortPick; readonly perPage?: number };
+
 export interface SearchSource {
-  /** FindScenesCards with q (page from 1, SEARCH_PAGE_SIZE, newest first); `withTotal` also reads CountScenes. */
-  scenes(q: string, page: number, opts?: RequestOptions & { readonly withTotal?: boolean }): Promise<Result<SearchPage>>;
-  /** NEW in SR-01: the union read: scenes whose title has the words of `q` or that are linked to `entity`, newest first. */
-  scenesOf(q: string, entity: SearchEntity, page: number, opts?: RequestOptions & { readonly withTotal?: boolean }):
-    Promise<Result<SearchPage>>;
+  /** FindScenesCards with q (page from 1, SEARCH_PAGE_SIZE, newest first unless `sort`); `withTotal` also reads CountScenes. */
+  scenes(q: string, page: number, opts?: SearchSceneReadOptions): Promise<Result<SearchPage>>;
+  /** The name's own scenes ("Scenes with X", search_rank.dart searchScenesWith): the scenes linked to `entity` only (`q` is not used: the text
+   *  matches are the `scenes` read), newest first unless `sort`. */
+  scenesOf(q: string, entity: SearchEntity, page: number, opts?: SearchSceneReadOptions): Promise<Result<SearchPage>>;
   /** NEW in SR-01: up to 8 names of one kind matching q (the server's q), most scenes first. */
   entities(kind: SearchEntityKind, q: string, opts?: RequestOptions): Promise<Result<ReadonlyArray<SearchEntity>>>;
 }

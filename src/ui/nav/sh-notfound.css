@@ -1,0 +1,2 @@
+/* The not-found block of an unknown address under /plugins/toasty/ (src/shell/NotFound.tsx): fills the page area beside the side panel and the strip. */
+.ts-notfound { position: fixed; z-index: 1; top: var(--toasty-s, 0px); left: var(--toasty-side-w, 0px); right: 0; bottom: 0; display: flex; align-items: center; justify-content: center; padding: var(--ts-space-4) var(--ts-gutter, var(--ts-space-4)); overflow: auto; background: var(--ts-wall); color: var(--ts-text); }

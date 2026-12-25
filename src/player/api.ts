@@ -149,6 +149,8 @@ export interface ReelsPlayerPool {
   seek(page: number, positionMs: number): void;
   setSpeed(page: number, speed: number): void;
   stopSlots(slots: ReadonlyArray<number>): void;
+  /** The server is reachable again: the settled reel whose scene could not be read is asked for again. */
+  retryUnread?(): void;
   stopAndClearAll(): void;
   /** Hiding Reels, leaving the page: every element emptied (R-006). */
   releaseAll(): void;
@@ -186,6 +188,9 @@ export interface PreviewRequest {
   readonly fallbackSrc: string | null;
   readonly startSec: number;
   readonly loop: boolean;
+  /** What the element may load before it plays; absent = "auto" (a small preview clip). The Feed asks "metadata" for every card, because
+   *  its source is the scene's whole original file: a card that is only prepared then reads no more than the file's head (play() raises it to "auto"). */
+  readonly preload?: "metadata" | "auto";
 }
 export interface PreviewHandle {
   readonly key: string;
@@ -213,7 +218,7 @@ export { createPreviewPool } from "./pool";
 export interface SoundStateView {
   /** The user's choice (reels_prefs.reels_muted). */
   readonly muted: boolean;
-  /** 0.05..1 (reels_prefs.reels_volume). */
+  /** 0.01..1 (reels_prefs.reels_volume). */
   readonly volume: number;
   /** A user gesture has happened on the page since load, so sound may play. */
   readonly unlocked: boolean;

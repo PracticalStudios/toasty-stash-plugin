@@ -7,8 +7,9 @@ import { Avatar } from "../ui/Performer";
 import { Pressable, classes } from "../ui/Pressable";
 import { LikeButton } from "../ui/LikeButton";
 import { IconButton } from "../ui/IconButton";
+import { SaveButton } from "../ui/SaveButton";
 import { text, resolveText } from "../ui/text";
-import type { CardHeaderProps, MehButtonProps, PinnedState } from "../ui/props";
+import type { CardHeaderProps, MehButtonProps, PinnedState, SaveSlot } from "../ui/props";
 
 /** The header's data: the Feed card's header props without the kind (a scene card is always a scene). */
 export type SceneHeaderProps = Omit<CardHeaderProps, "kind"> & {
@@ -109,12 +110,15 @@ export function CardFooter(props: {
   readonly onLike: (liked: boolean) => void;
   readonly onMeh: (on: boolean) => void;
   readonly pins?: CardPins;
+  /** Video cards only: the Save button between "meh" and Like (a gallery cannot be saved). Absent = not drawn. */
+  readonly save?: SaveSlot | null;
 }): React.ReactElement {
-  const { liked, meh, onLike, onMeh, pins = {} } = props;
+  const { liked, meh, onLike, onMeh, pins = {}, save } = props;
   return (
     <div className="ts-feed-card__footer" data-component="C-F24">
       <div className="ts-feed-card__reactions" data-component="C-F25">
         <NotForMeButton on={meh} onToggle={onMeh} pin={pins.meh} forcePop={pins.mehPop} />
+        {save ? <SaveButton look="plain" saved={save.saved} busy={save.busy} onSave={save.onSave} onSaveTo={save.onSaveTo} /> : null}
         <LikeButton componentId="C-F27" liked={liked} onToggle={onLike} />
       </div>
     </div>

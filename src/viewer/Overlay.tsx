@@ -61,6 +61,9 @@ export interface ViewerOverlayProps {
   readonly onDismiss?: () => void;
   /** The pinned grid button; no button when absent (not a gallery's photo). */
   readonly onGrid?: () => void;
+  /** Owner 2026-11-19 (items 2, 3): false draws neither pinned round button: the viewer's top bar holds the close button and the view
+   *  chips and stays over the overlay. Default true (the overlay on its own, as the component gallery and its tests draw it). */
+  readonly pins?: boolean;
   readonly onRate: (rating100: number | null) => void;
   readonly onAddO: () => void;
   readonly onOMenu: (anchor: HTMLElement | null) => void;
@@ -213,10 +216,12 @@ export function ViewerOverlay(props: ViewerOverlayProps): React.ReactElement {
         onClick={onRootClick}
       >
         <div className="ts-ivo__dim" data-ivo-dim="" />
-        <Pressable className="ts-ivo__pin is-close" labelText={t("imageDetailsClose")} onPress={onClose} attrs={{ "data-ivo-close": "" }}>
-          <Icon name="arrow-back" />
-        </Pressable>
-        {onGrid ? (
+        {props.pins === false ? null : (
+          <Pressable className="ts-ivo__pin is-close" labelText={t("imageDetailsClose")} onPress={onClose} attrs={{ "data-ivo-close": "" }}>
+            <Icon name="arrow-back" />
+          </Pressable>
+        )}
+        {onGrid && props.pins !== false ? (
           <Pressable className="ts-ivo__pin is-grid" labelText={t("imageShowGrid")} onPress={onGrid} attrs={{ "data-ivo-grid": "" }}>
             <span className="ts-icon ts-icon--iv-grid" aria-hidden="true" />
           </Pressable>

@@ -32,7 +32,8 @@ import type { ForYouFeedback, CardFold, ForYouFolds, FeedbackToken, FoldSurface 
 import { stashHref } from "../home/itemOpen";
 import { routeUrl } from "../shell/routes";
 import { PLUGIN_GALLERY_PAGE } from "../viewer/flag";
-import { feedCardMenuItems } from "../ui/cardMenus";
+import { feedCardMenuItems, oPlusItem, saveToItem } from "../ui/cardMenus";
+import { oPlusRow } from "../home/oPlus";
 import type { AppText, MenuItemSpec, ToastHost } from "../ui/props";
 import { text } from "../ui/text";
 import type { FeedActions, FeedController, FeedEditData } from "./api";
@@ -327,10 +328,10 @@ export function createFeedActions(deps: FeedActionsDeps, surface: FoldSurface = 
 // =====================================================================================================================
 
 /** The Feed's menu rows, in the app's order: More like this, Less like this, Never show (only when the card has a
- *  performer, studio or tag), a divider, Info, Open page ("Details"), Hide from feed. Right-click: pass the result to
- *  withOpenInNewTab(items, href). The rows the app also has (Go to, Rate, Add tag, Save to, O-counter) are Stash's own
- *  actions or on hold (scope correction 1) and are not built. */
-export function feedCardMenu(actions: FeedActions, item: FeedItem, index: number): MenuItemSpec[] {
+ *  performer, studio or tag), a divider, Details, Open scene page (a gallery: Open page), Hide from feed. Right-click: pass the result to
+ *  withOpenInNewTab(items, href). Save to and "O-counter +1" (video posts) are built; the rows the app also has (Go to,
+ *  Rate, Add tag) are Stash's own actions or on hold (scope correction 1) and are not built. */
+export function feedCardMenu(actions: FeedActions, item: FeedItem, index: number, offline = false): MenuItemSpec[] {
   const rows: MenuItemSpec[] = [
     { id: "more", text: text("forYouMoreLikeThis"), icon: "thumb-up", onSelect: () => actions.moreLikeThis(item) },
     { id: "less", text: text("forYouLessLikeThis"), icon: "thumb-down", onSelect: () => actions.lessLikeThis(item) },
@@ -338,10 +339,15 @@ export function feedCardMenu(actions: FeedActions, item: FeedItem, index: number
   if (feedNeverChoices(item.post).length > 0) {
     rows.push({ id: "never", text: text("forYouNeverShowMenu"), icon: "block", onSelect: () => actions.neverShowFrom(item) });
   }
+  // P5b: "Save to" for a video post (the app's card menu row; a gallery cannot be saved), first of the card's own rows.
+  const saveTo = item.post.type === "scene" ? saveToItem({ sceneId: item.post.id, disabled: offline }) : [];
+  // The O-counter +1 row (card_menu.dart:224): a video post only, greyed offline, after Save to.
+  const oPlus = item.post.type === "scene" ? oPlusItem(oPlusRow(item.post.id, offline)) : [];
   const own = feedCardMenuItems({
     onInfo: () => actions.info(item),
     onDetails: () => actions.openPage(item),
     onHide: () => actions.hide(item, index),
+    gallery: item.post.type !== "scene",
   });
-  return [...rows, ...own.map((r, i) => (i === 0 ? { ...r, dividerBefore: true } : r))];
+  return [...rows, ...[...saveTo, ...oPlus, ...own].map((r, i) => (i === 0 ? { ...r, dividerBefore: true } : r))];
 }

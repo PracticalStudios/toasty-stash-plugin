@@ -3,8 +3,10 @@
 // 4 the queue, 6 the control row's extra) by calling `fillSeams` when their module loads (Takeover.tsx imports them), so none of them edits
 // index.tsx. The names and signatures are the contract of the design (SCENE-OPEN-DESIGN section 6).
 import type * as React from "react";
+import type { Result } from "../core/api";
 import type { SceneCardFields } from "../core/contract";
 import type { WatchStageHandle } from "../watch/Stage";
+import type { UpNextSource } from "../watch/upNextFeed";
 
 /** SO-10 to SO-14 (piece 2): Stash's scene panel beside / under the Home player. */
 export interface PanelSeam {
@@ -32,6 +34,15 @@ export interface QueueSeam {
   nextCard(): SceneCardFields | null;
   /** Scene ids Up next must not suggest (read by the feed in piece 4). */
   excludeIds(): ReadonlyArray<string>;
+  /** Play all (D260): the queue came from Stash's play button, so Up next is the list itself. Its source; null for every other queue. */
+  listed?(): boolean;
+  listSource?(): UpNextSource | null;
+  /** Play all: a move to a video of the list (Stash's own queue move), and that video's link. */
+  /** Play all: every id of the list, and the name of the page it was started on. */
+  listRead?(): (() => Promise<Result<ReadonlyArray<string>>>) | null;
+  listName?(): string;
+  pick?(sceneId: string): void;
+  hrefOf?(sceneId: string): string;
 }
 
 /** SO-15 to SO-18 (piece 3): the stand-in Stash reads, attached to the stage. */

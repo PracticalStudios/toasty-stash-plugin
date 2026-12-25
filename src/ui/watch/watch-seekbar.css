@@ -12,7 +12,6 @@
 /* the stage may not cut the knob's lower part (design 3.10): it hangs 4 px (5 dragging) below the video's edge over the page's gap. `clip` with a margin
    keeps the picture, the cover and the layers clipped to the stage and lets only the 6 px next to its edge show. */
 .ts-watch-stage-wrap .ts-watch-stage { overflow: clip; overflow-clip-margin: 6px; }
-.ts-wc .ts-wc__casing { bottom: var(--ts-wc-lift); }
 
 /* the zone: 24 px, the same with the controls hidden */
 .ts-wc .ts-wc-bar { height: var(--ts-wc-zone); }
@@ -20,7 +19,7 @@
 .ts-wc .ts-wc-bar.is-mouse-focus { outline: none; }
 /* the track is only the box that the pieces stand on; the rail is each piece's own background */
 .ts-wc .ts-wc-bar__track { bottom: var(--ts-wc-lift); background: transparent; }
-.ts-wc-seg { position: absolute; bottom: 0; height: var(--ts-wc-rail); overflow: hidden; background: var(--ts-wc-rail-color);
+.ts-wc-seg { position: absolute; bottom: 0; height: var(--ts-wc-rail); overflow: hidden; background: var(--ts-wc-rail-color); box-shadow: var(--ts-media-shadow); /* the rail's own shadow: no shading strip under the bar (owner 2026-12-08) */
   transition: height var(--ts-dur-controls-fade) var(--ts-wc-out); }
 .ts-wc.is-shown .ts-wc-seg, .ts-wc .ts-wc-bar:focus-visible .ts-wc-seg { height: var(--ts-wc-track); transition-timing-function: var(--ts-wc-in); }
 .ts-wc .ts-wc-bar.is-hover .ts-wc-seg.is-hot { height: var(--ts-wc-track-hot); }
@@ -32,18 +31,25 @@
 /* right to left: the whole track is mirrored (the pieces are placed from the left, the played part grows from the left of the mirrored track), the knob
    is placed from the right; SeekBar.tsx puts the hover card at the pointer's real place */
 [dir="rtl"] .ts-wc .ts-wc-bar__track { transform: scaleX(-1); }
-[dir="rtl"] .ts-wc .ts-wc-bar__thumb { left: auto; right: clamp(6px, calc(var(--ts-wc-frac) * 100%), calc(100% - 6px)); margin: 0 calc(var(--ts-wc-thumb) / -2) 0 0;
-  /* W2-11: glides like the left-to-right knob (that one animates `left`; this one `right`) */
-  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), width 180ms var(--ts-wc-out), height 180ms var(--ts-wc-out), margin 180ms var(--ts-wc-out), bottom 180ms var(--ts-wc-out), right 250ms linear; }
-[dir="rtl"] .ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumb { left: auto; right: clamp(9px, calc(var(--ts-wc-frac) * 100%), calc(100% - 9px)); margin: 0 calc(var(--ts-wc-thumb-drag) / -2) 0 0; }
+[dir="rtl"] .ts-wc .ts-wc-bar__thumbpos { transform: translateX(calc(-1 * clamp(6px, calc(var(--ts-wc-frac) * 100%), calc(100% - 6px)))); }
+[dir="rtl"] .ts-wc .ts-wc-bar__thumb { left: auto; right: 0; margin: 0 calc(var(--ts-wc-thumb) / -2) 0 0;
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), transform var(--ts-dur-chrome-fade) var(--ts-wc-out); }
+[dir="rtl"] .ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumbpos { transform: translateX(calc(-1 * clamp(9px, calc(var(--ts-wc-frac) * 100%), calc(100% - 9px)))); }
 
 /* the knob: centered on the line, a whole circle; sideways its center stops one radius inside the stage */
-.ts-wc .ts-wc-bar__thumb { bottom: calc(var(--ts-wc-lift) - 4px); left: clamp(6px, calc(var(--ts-wc-frac) * 100%), calc(100% - 6px)); width: var(--ts-wc-thumb); height: var(--ts-wc-thumb);
+/* The knob moves by `transform` on its carrier (the carrier is as wide as the bar, so the percent is the bar's width), never by `left`: a `left`
+   transition that restarts at every 250 ms report made the browser lay the page out on every frame while a video played (load report B, finding 2).
+   A transform glides on the compositor and costs no layout. */
+.ts-wc .ts-wc-bar__thumbpos { position: absolute; left: 0; right: 0; bottom: 0; height: 0; pointer-events: none; will-change: transform;
+  transform: translateX(clamp(6px, calc(var(--ts-wc-frac) * 100%), calc(100% - 6px))); transition: transform 250ms linear; }
+.ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumbpos { transform: translateX(clamp(9px, calc(var(--ts-wc-frac) * 100%), calc(100% - 9px))); transition: none; }
+.ts-wc .ts-wc-bar__thumb { bottom: calc(var(--ts-wc-lift) - 4px); left: 0; width: var(--ts-wc-thumb); height: var(--ts-wc-thumb);
   margin: 0 0 0 calc(var(--ts-wc-thumb) / -2); box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
-  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), width 180ms var(--ts-wc-out), height 180ms var(--ts-wc-out), margin 180ms var(--ts-wc-out), bottom 180ms var(--ts-wc-out), left 250ms linear; }
-.ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumb { bottom: calc(var(--ts-wc-lift) - 5px); left: clamp(9px, calc(var(--ts-wc-frac) * 100%), calc(100% - 9px)); width: var(--ts-wc-thumb-drag); height: var(--ts-wc-thumb-drag);
-  margin: 0 0 0 calc(var(--ts-wc-thumb-drag) / -2);
-  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), width 180ms var(--ts-wc-out), height 180ms var(--ts-wc-out), margin 180ms var(--ts-wc-out), bottom 180ms var(--ts-wc-out); }
+  transition: opacity var(--ts-dur-controls-fade) var(--ts-wc-out), transform var(--ts-dur-chrome-fade) var(--ts-wc-out); }
+/* L2: the knob grows by `transform`, never by width / height / margin / bottom (those laid the page out on every frame of the 180 ms). The dragging knob
+   is --ts-wc-thumb-drag (18 px) wide: the 12 px knob scaled by 1.5 about its center (both sizes are px, the same at every text size), its center 2 px higher
+   ((18 / 2 - 5) - (12 / 2 - 4), the old `bottom` step). Left to right and right to left use the same transform (the origin is the knob's own center). */
+.ts-wc .ts-wc-bar.is-dragging .ts-wc-bar__thumb { transform: translateY(-2px) scale(1.5); box-shadow: 0 0 1.3333px rgba(0, 0, 0, 0.9); /* x 1.5 = the 2 px shadow */ }
 
 /* the hover card (SeekBubble.tsx), L2: the app's media pill (player_stage_preview.dart _timeBubble: mediaPill, black at 60 %, radiusSm, 8 x 4 padding, labelLarge in
    the media ink with tabular digits; no outline, no shadow), 12 px above the line, kept 8 px inside the stage by the piece */
@@ -56,6 +62,6 @@
 @keyframes ts-wc-bub-in { from { opacity: 0; transform: translate(-50%, 4px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ts-wc-seg, .ts-wc-seg__buf, .ts-wc .ts-wc-bar__thumb, [dir="rtl"] .ts-wc .ts-wc-bar__thumb { transition: none; }
+  .ts-wc-seg, .ts-wc-seg__buf, .ts-wc .ts-wc-bar__thumb, .ts-wc .ts-wc-bar__thumbpos, [dir="rtl"] .ts-wc .ts-wc-bar__thumb { transition: none; }
   .ts-wc-bub { animation: none; }
 }

@@ -15,4 +15,7 @@
 .ts-reel-page__media.is-ready > video { opacity: 1; }
 .ts-reel-page__body.is-paused .ts-reel-page__media > video { opacity: 1; }
 .ts-reel-frame.is-cover .ts-reel-page__poster, .ts-reel-frame.is-cover .ts-reel-page__media > video { object-fit: cover; }
+/* L2: while the picture moves (src/reels/frameFlight.ts, data-rf) the frame lets it stand past the final box inside the frame's clip; where the picture is bigger than the frame (Fill) the picture layers keep the size of the whole picture, centered on the frame */
+.ts-reel-frame[data-rf] { overflow: visible; }
+.ts-reel-frame[data-rf] .ts-reel-page__poster, .ts-reel-frame[data-rf] .ts-reel-page__media { inset: auto; left: var(--rf-l, 0px); top: var(--rf-t, 0px); width: var(--rf-w, 100%); height: var(--rf-h, 100%); }
 @media (prefers-reduced-motion: reduce) { .ts-reel-page__media > video { transition: none; } }

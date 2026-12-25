@@ -3,6 +3,7 @@
 .ts-sound { position: relative; display: inline-flex; align-items: center; flex: none; }
 .ts-sound__drop { opacity: 1; transition: opacity var(--ts-dur-controls-fade) var(--ts-ease-out); --ts-slider-color: var(--ts-media-accent); }
 .ts-sound--inline:not(.is-open) .ts-sound__drop { opacity: 0; pointer-events: none; }
+.ts-sound--inline .ts-sound__panel .ts-slider { --ts-slider-color: var(--ts-media-accent); } /* fill and knob on the picture wear the media accent, as the track beside them wears the media rail */
 .ts-sound--inline .ts-sound__panel .ts-slider__track { background: var(--ts-media-rail); }
 /* drop (Reels): ONE capsule that grows down out of the disc (design REELS-STAGE-SOUND-DESIGN B1): the panel is the single ground, 40 x 40 closed (the disc itself),
    40 x 168 open, same left and top as the disc, the button lies over its top 40 px without a ground of its own. Colors are set on the elements themselves
@@ -42,7 +43,7 @@
 /* column (Reels desktop form, design 3 decision 3a): the SAME one object turned a quarter turn. One capsule that grows out of its own disc toward the
    start: 48 x 48 closed (the disc itself), 176 x 48 open (radius 24); its end edge, top and height are the disc's. The speaker stays in the end 48 x 48.
    The track is 4 px high and 100 px long, horizontal, centered in the height, starting 14 px from the capsule's start edge and ending 14 px before the
-   speaker's cell (start end = 0, the end next to the speaker = 100 %); the knob is 16 px (5 px per 5 % step); the press area is 48 px high, from 6 px to
+   speaker's cell (start end = 0, the end next to the speaker = 100 %); the knob is 16 px (1 px per 1 % step); the press area is 48 px high, from 6 px to
    122 px from the capsule's start edge. It stands on the wall, so it wears the page's colors: ground --ts-fill (with the hover layer while the pointer is
    on it or a drag runs), glyph --ts-text, track --ts-text at 28 % (the app's track strength), fill and knob --ts-accent; no rim. */
 /* The column's button size is --rl-rail-btn (48 px; 40 px in a very low window, rl-04b.css compression); the open width is 128 px + that size. */
@@ -52,9 +53,9 @@
   transition: width var(--ts-dur-controls-fade) var(--ts-ease-out), background-color var(--ts-dur-controls-fade) var(--ts-ease-out); }
 .ts-sound--column.is-open .ts-sound__panel { width: calc(128px + var(--ts-col-btn)) /* typed: 14 + 100 track + 14 + the speaker's cell (48: 176 in all); the design's capsule; no token */; pointer-events: auto; }
 .ts-sound--column.is-hot .ts-sound__panel { background-image: linear-gradient(var(--ts-hover-layer), var(--ts-hover-layer)); }
-.ts-sound--column.is-open:has(> .ts-icon-btn:focus-visible) .ts-sound__panel { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: var(--ts-focus-ring-offset); }
+.ts-sound--column.is-open:has(> .ts-icon-btn:focus-visible) .ts-sound__panel { outline: var(--ts-focus-ring-w) solid var(--ts-focus-ring); outline-offset: var(--ts-focus-ring-offset); }
 .ts-sound--column.is-open > .ts-icon-btn:focus-visible { outline: none; box-shadow: none; }
-.ts-sound--column.is-track-focus .ts-sound__panel .ts-slider__thumb { outline: var(--ts-focus-ring-w) solid var(--ts-accent); outline-offset: var(--ts-focus-ring-offset); }
+.ts-sound--column.is-track-focus .ts-sound__panel .ts-slider__thumb { outline: var(--ts-focus-ring-w) solid var(--ts-focus-ring); outline-offset: var(--ts-focus-ring-offset); }
 /* faded as a plain disc: if the column is told to hide while the capsule is open, it folds into the disc */
 .ts-reel-fade.is-faded .ts-sound--column .ts-sound__panel { width: var(--ts-col-btn); transition: none; }
 .ts-sound--column > .ts-icon-btn { position: relative; z-index: 1; width: var(--ts-col-btn); height: var(--ts-col-btn); border-radius: 50%; background: transparent; box-shadow: none; color: var(--ts-text); }

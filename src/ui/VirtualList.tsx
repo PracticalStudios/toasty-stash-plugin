@@ -2243,11 +2243,12 @@ export function VirtualList<T>(props: VirtualListProps<T> & VirtualListExtras<T>
       const r = rootRef.current;
       const notOurs = e.expectY === null || Math.abs(pageScrollY() - e.expectY) >= 1;
       // The new list kept under the reader (keepPageUntil) and a scroll the engine did not cause. With another page height than the keep last
-      // saw it is the browser's own move while the new rows are laid out (a clamp to a shorter page, its scroll anchoring): the page goes back.
-      // At the same height it is the reader (a scrollbar drag sends no wheel, key or, in some browsers, press): the keep ends.
+      // saw AND ending at the page's end it is the browser's own move while the new rows are laid out (its clamp to a shorter page, or its
+      // follow of the end): the page goes back. Any other move is the reader (a scrollbar drag sends no wheel, key or, in some browsers,
+      // press; also in the same frame as a height change, K1): the keep ends. (A drag to the very end in that frame is put back: K3, tools/model/home-again.)
       if (r && !scrollNeeded.current && keepPageUntil.current > nowMs() && keepY.current !== null && Math.abs(pageScrollY() - keepY.current) >= 1 && notOurs) {
         const se = document.scrollingElement || document.documentElement;
-        if (se.scrollHeight !== keepH.current) {
+        if (se.scrollHeight !== keepH.current && pageAtEnd()) {
           window.scrollTo(0, keepY.current);
           e.expectY = pageScrollY();
           keepH.current = se.scrollHeight;

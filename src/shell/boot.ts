@@ -60,6 +60,8 @@ export function missingPluginApi(api: unknown = typeof PluginApi !== "undefined"
   });
 }
 
+// The start-up look (the hint `toasty.look` on <html>, before the first paint) is applied by src/entry.ts, the first code that runs; the look styles load through watchLooks.
+
 let started = false;
 
 export default function boot(): void {
@@ -68,15 +70,15 @@ export default function boot(): void {
   try {
     const missing = missingPluginApi();
     if (missing.length > 0) {
-      console.error("[toasty] plugin did not start; Stash is unaffected (this Stash lacks PluginApi." + missing.join(", PluginApi.") + ")");
+      console.error("[toasty] plugin did not start (this Stash lacks PluginApi." + missing.join(", PluginApi.") + ")");
       return;
     }
     if (!claimPage()) {
-      console.warn("[toasty] the plugin is already running on this page; this second copy did nothing");
+      console.warn("[toasty] the plugin is already running on this page");
       return;
     }
   } catch (e) {
-    console.error("[toasty] plugin did not start; Stash is unaffected", e);
+    console.error("[toasty] plugin did not start", e);
     return;
   }
   try {
@@ -85,8 +87,18 @@ export default function boot(): void {
     provideShellChrome(ShellFrame);
     installFrontPage();
     watchLooks(); // the looks other than Toasty load when one is chosen (src/shell/looks.ts)
+    // Play all (D260): the list query that is live when Stash's Play is pressed (the button; the menu's Play in a narrow window). queue.ts reads it.
+    document.addEventListener("click", (e) => {
+      if (!(e.target as Element).closest(".play-button,.play-item")) return;
+      for (const q of (PluginApi as unknown as { utils: { StashService: { getClient(): { getObservableQueries(): Map<string, { queryName?: string; variables?: unknown }> } } } }).utils.StashService.getClient().getObservableQueries().values()) {
+        if (q.queryName !== "FindScenes") continue;
+        const press: { v: unknown; title: string; to?: string } = { v: q.variables, title: document.title }; // the title names the page Play was pressed on
+        (window as unknown as { __toastyPlayed?: object }).__toastyPlayed = press;
+        setTimeout(() => { press.to = location.search; }); // where the press led: another later opening never takes it
+      }
+    }, true);
   } catch (e) {
     markShellFailed(); // undo: the safety net's turn-off path (also releases the page marker)
-    console.error("[toasty] plugin did not start; Stash is unaffected", e);
+    console.error("[toasty] plugin did not start", e);
   }
 }

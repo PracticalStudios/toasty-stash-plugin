@@ -16,31 +16,36 @@
  *  V2 No settle delay: the app measures after every frame and every scroll (feed_root_screen.dart 380-395) and starts
  *     the new card at once; the binding measures once per animation frame. Fast scrolling therefore moves the playing
  *     card with the scroll, as in the app.
- *  V3 One card plays (D68, FS-134); the previous card is paused when the playing card changes (FS-156). A card that has
- *     been the playing card is not released while it stays in the plan (FS-136).
+ *  V3 One card plays (D68, FS-134); the previous card is paused when the playing card changes (FS-156). The app keeps that card's
+ *     player while it stays in the plan (FS-136); here it gives its element back and is claimed again as a prepared card, because the
+ *     element now holds the scene's whole file (V5 cost rule).
  *  V4 The plan (planFeedPreviews, feed_tracking.dart 72-100; FS-132, FS-135, FS-154): players = min(maxPlayers, 3).
  *     Preload Off (0): only the playing card holds an element. Normal (1) and More (2): the playing card and the next
  *     scene card (prepared: loading, paused). The card two ahead is KEPT if it already holds
  *     an element but never given one: the app only fetches its start into a video start cache, which the plugin does
  *     not have (PL-02). The card three ahead (More) is never kept: with it, scrolling up held 4 elements against the app's 3
  *     (feed_previews.dart 139). Every card outside the plan gives its element back to the pool (FS-136).
- *  V5 PREVIEW ONLY, NO RETRY (owner 2026-11-15; differs from the app, which plays the original file, D193, and retries
- *     quietly, D150, D199): a card plays only its preview clip, never the scene's real file (the claim carries no
- *     fallback address). When the preview fails (any media error: 404 because Stash made none, undecodable, a network
- *     error) or does not reach its first frame within FEED_PREVIEW_LOAD_TIMEOUT_MS, the card gives its element back
- *     (the request is closed) and is marked "gave up": it holds nothing, `stateOf` is null (the media frame shows the
- *     still picture, no ring, no text) and NOTHING is requested again for it until it has left the view completely
- *     (visible share 0 or not among the measured cards) and comes back, or the list is replaced. "Left" counts only
- *     after a visit: a card that gave up while only prepared (the next card, off screen) is not asked again while it waits
- *     there, and not when it comes into view either; only after that visit.
+ *  V5 THE ORIGINAL FILE, QUIET RETRY (owner 2026-12-08: "the actual videos played"; the app: feed_previews.dart `_source = originalSource`,
+ *     D193, D150, D199; an earlier rule, 2026-11-15, that played only Stash's preview clip was a misreading and is gone): a card plays the
+ *     scene's ORIGINAL file (the assembly's `mediaFor`: the Direct stream, no fallback address, never a converted stream), muted and looping,
+ *     from its start (the app opens a card with startAt zero). When the file cannot play (any media error) the card keeps its element in
+ *     phase "failed", which the media frame draws as the loading look (a ring, never an error text, D199), and, only while it is the playing
+ *     card, the quiet retry opens it again after 5, 15, 30, 60, 60 ... s, at most QUIET_RETRY_LIMIT (10) times per card in this Feed
+ *     (feed_previews_retry.dart, stream_fallback.dart; src/player/retry.ts); after the cap it keeps the loading look and nothing more is
+ *     asked until the card has played or the list is replaced. A change of the playing card cancels the waiting retry (the count stays); a
+ *     card that plays again resets its count (FS-143). There is no first-frame timeout (the app has none): a slow file keeps its loading look.
+ *     Cost (the app reads at most 30 s ahead for the playing card and 3 MiB for a prepared one; a browser cannot be told that): every card
+ *     is claimed with preload "metadata" (the file's head only) and the pool raises it to "auto" only when the card plays; a card that
+ *     has played and stops playing gives its element back at once (empty src + load closes the request; a card still in the plan is claimed
+ *     again as a prepared card), and a card outside the plan gives its element back (V4), so at most 3 elements and one reads the file body.
  *  V6 Sound (decision D68 and this piece's ruling; FS-144, FS-146, FS-147; C-F23): every preview starts muted, every
  *     time a card becomes the playing card. `setMuted(false)` unmutes ONLY the playing card (the pool keeps any other
  *     element muted and plays it only once the page has had a user gesture, PL-02 P12); the next card that plays starts
  *     muted again. Stash's "sound on preview" setting is never read. Each unmute reports the card as played
  *     (`onPlayed`, the controller's cardPlayed: FS-121).
  *  V7 Nothing plays by itself when `setAllowed(false)`: the binding passes false with reduced motion on, with the
- *     previews setting off (ScreenSettings.homePreviews, D68.4) and in a layout of more than one column (D68.2; the
- *     plan row). Every element is then given back.
+ *     previews setting off (ScreenSettings.homePreviews, D68.4). Two columns play too (owner 2026-11-19; the app has no column rule:
+ *     the same pick as in one column, so still one card plays). Every element is then given back.
  *  V8 Hidden (Platform.lifecycle "hidden" / "leaving", FD-01 fix 1) or suspended (a sheet, the pager): every element is
  *     given back (FS-158, F-031); the playing card's position is returned by `suspend` for the pager. Visible again and
  *     resumed: the card is picked again from the last measure and plays (FS-159).
@@ -59,6 +64,7 @@
 
 import * as React from "react";
 import type { ItemKey, Platform, Unsubscribe } from "../core/api";
+import { QUIET_RETRY_LIMIT, quietRetryDelayMs } from "../player/retry";
 import type { PlayerPhase, PreviewHandle, PreviewPool } from "../player/api";
 import type { FeedCardVisibility, FeedPreviewCardState, FeedPreviews, FeedPreviewsDeps } from "./api";
 
@@ -76,10 +82,6 @@ export const PROGRESS_POLL_MS = 250;
 /** Settle delay before a card starts: none. App: feed_root_screen.dart 380-395 and 430-477 measure after every frame
  *  and every scroll and call FeedPreviews.setCurrent at once; state/feed_previews.dart 195-263 opens and plays at once. */
 export const FEED_PREVIEW_SETTLE_MS = 0;
-/** A preview that has not reached its first frame this long after the claim is given up (V5). Previews are small clips;
- *  8 s covers a slow library disk or link and keeps a stuck request from holding a card's element. Web only. */
-export const FEED_PREVIEW_LOAD_TIMEOUT_MS = 8000;
-
 // =====================================================================================================================
 // Pure rules
 // =====================================================================================================================
@@ -145,8 +147,8 @@ interface Slot {
   reported: number;
   /** play() was asked and not undone by a pause (ours or the element's): no second play() per measure. */
   started: boolean;
-  /** A first frame has come (phase "ready" or "playing"): until then every phase, "buffering" included, is still waiting for it. */
-  shown: boolean;
+  /** The card has played (phase "playing" came): the file has been read past its head (V5 cost rule). */
+  played?: boolean;
 }
 
 export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
@@ -157,10 +159,10 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
   let speed = 1;
 
   const slots = new Map<ItemKey, Slot>();
-  /** V5: cards whose preview failed or timed out; nothing is requested for them until they leave the view. */
-  const gaveUp = new Map<ItemKey, boolean>(); // value: the card has been in view since it gave up (or was when it did)
-  /** V5: the load timeout of each claimed card, cleared at its first frame, its release or its give-up. */
-  const loadTimers = new Map<ItemKey, number>();
+  /** V5: quiet retries done per card (the app's _retries); reset when the card plays (FS-143). */
+  const retries = new Map<ItemKey, number>();
+  let retryTimer: number | null = null;
+  let retryKey: ItemKey | null = null;
   const listeners = new Set<(key: ItemKey | null) => void>();
   const noMedia = new Set<ItemKey>();
   let sceneKeys: ReadonlyArray<ItemKey> = [];
@@ -190,31 +192,32 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
     }
   }
 
-  // ---- give up, no retry (V5) ---------------------------------------------------------------------------------------
-  function clearLoadTimer(key: ItemKey): void {
-    const t = loadTimers.get(key);
-    if (t === undefined) return;
-    platform.scheduler.clearTimeout(t);
-    loadTimers.delete(key);
+  // ---- quiet retry (V5) --------------------------------------------------------------------------------------------
+  function cancelRetry(): void {
+    if (retryTimer !== null) platform.scheduler.clearTimeout(retryTimer);
+    retryTimer = null;
+    retryKey = null;
   }
-  function startLoadTimer(key: ItemKey, slot: Slot): void {
-    clearLoadTimer(key);
-    loadTimers.set(key, platform.scheduler.setTimeout(() => {
-      loadTimers.delete(key);
-      // No first frame yet (the pool says "buffering" 1 ms after play() on an empty element), or a stall after it that has lasted the
-      // whole timeout: give up. A slot that has shown a frame and is not stalled now is left alone.
-      if (disposed || slots.get(key) !== slot) return;
-      if (slot.shown ? slot.phase !== "buffering" : (slot.phase === "failed" || slot.phase === "idle")) return;
-      log.info("[toasty] feed preview too slow, shown as a picture", { key });
-      giveUp(key);
-    }, FEED_PREVIEW_LOAD_TIMEOUT_MS));
-  }
-  /** Give the element back (closes the request) and never ask for this card again until it leaves the view. */
-  function giveUp(key: ItemKey): void {
-    gaveUp.set(key, lastCards.some((x) => x.key === key && x.ratio > 0));
-    releaseSlot(key);
-    if (key === current) stopPoll();
-    notify(true);
+  /** feed_previews_retry.dart _scheduleRetry: only the playing card; the card keeps its loading look meanwhile (D199). */
+  function scheduleRetry(key: ItemKey): void {
+    if (disposed || key !== current) return;
+    const done = retries.get(key) ?? 0;
+    if (done >= QUIET_RETRY_LIMIT) {
+      log.info("[toasty] feed preview: quiet retries used up", { key });
+      return;
+    }
+    cancelRetry();
+    retryKey = key;
+    retryTimer = platform.scheduler.setTimeout(() => {
+      retryTimer = null;
+      retryKey = null;
+      const slot = slots.get(key);
+      if (!active() || current !== key || slot === undefined || slot.phase !== "failed") return;
+      retries.set(key, done + 1);
+      releaseSlot(key);
+      current = null;
+      setCurrent(key);
+    }, quietRetryDelayMs(done));
   }
 
   // ---- progress (V10) -----------------------------------------------------------------------------------------------
@@ -250,10 +253,10 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
     const slot = slots.get(key);
     if (slot === undefined) return;
     slots.delete(key); // first: the pool's "idle" event then finds no slot (V11)
-    clearLoadTimer(key);
     slot.handle.release();
   }
   function releaseAll(): void {
+    cancelRetry();
     stopPoll();
     for (const k of [...slots.keys()]) releaseSlot(k);
   }
@@ -267,7 +270,6 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
       return;
     }
     if (container === null) return; // not drawn yet: the next measure tries again
-    if (gaveUp.has(key)) return; // V5: its preview failed or was too slow; the picture stays until the card leaves the view
     const media = deps.mediaFor(key);
     if (media === null) {
       if (!noMedia.has(key)) {
@@ -279,14 +281,13 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
     if (have !== undefined) releaseSlot(key); // the card's frame was drawn again: a new container
     let handle: PreviewHandle;
     try {
-      handle = pool.claim({ key, container, src: media.src, fallbackSrc: media.fallbackSrc, startSec: media.startSec, loop: true });
+      handle = pool.claim({ key, container, src: media.src, fallbackSrc: media.fallbackSrc, startSec: media.startSec, loop: true, preload: "metadata" });
     } catch (err) {
       log.warn("[toasty] feed preview: claim failed", err instanceof Error ? err.message : String(err));
       return;
     }
-    const slot: Slot = { key, handle, container, src: media.src, phase: "loading", muted: true, reported: 0, started: false, shown: false };
+    const slot: Slot = { key, handle, container, src: media.src, phase: "loading", muted: true, reported: 0, started: false };
     slots.set(key, slot);
-    startLoadTimer(key, slot);
     handle.setMuted(true);
     if (speed !== 1) handle.setSpeed(speed);
     if (key === current) playSlot(slot);
@@ -294,7 +295,11 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
 
   function playSlot(slot: Slot): void {
     if (!active() || slot.key !== current) return;
-    if (slot.phase === "failed") return; // V5: a failed slot is given up by the pool event; nothing here
+    if (slot.phase === "failed") {
+      // Becoming the playing card while failed: the quiet retry (the app leaves such a slot failed until it scrolls away; a listed difference).
+      if (retryKey !== slot.key && (retries.get(slot.key) ?? 0) < QUIET_RETRY_LIMIT) scheduleRetry(slot.key);
+      return;
+    }
     if (slot.started) return;
     slot.started = true;
     slot.handle.play();
@@ -312,8 +317,19 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
     if (disposed) return;
     if (key === null) {
       if (current === null) return;
-      pauseSlot(slots.get(current));
+      const c = slots.get(current);
+      const reading = c !== undefined && (c.played === true || c.started || c.phase === "failed"); // read before pauseSlot clears `started`
+      pauseSlot(c);
+      if (c !== undefined && reading) {
+        // V5 cost rule: nothing plays now, so nothing is claimed again; the element goes back and its request closes.
+        if (!c.muted) {
+          c.muted = true;
+          c.handle.setMuted(true);
+        }
+        releaseSlot(current);
+      }
       current = null;
+      cancelRetry();
       stopPoll();
       notify();
       return;
@@ -328,16 +344,22 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
       notify();
       return;
     }
+    if (key !== current) cancelRetry();
     current = key;
     const plan = planFeedPreviews(sceneKeys, key, maxPlayers, ahead);
     if (before !== null && before !== key) {
       const b = slots.get(before);
       if (b !== undefined) {
+        const reading = b.played === true || b.started || b.phase === "failed"; // read before pauseSlot clears `started`
         pauseSlot(b);
         if (!b.muted) {
           b.muted = true;
           b.handle.setMuted(true);
         }
+        // V5 cost rule: a card that has played or was told to play has read (or may read) the file past its head, and a browser keeps filling the
+        // buffer of a paused element; it gives its element back (the request closes) and, if it is still in the plan, is claimed again below as a
+        // prepared card (head only).
+        if (reading) releaseSlot(before);
       }
     }
     const cur = slots.get(key);
@@ -364,32 +386,22 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
     if (e.phase === "idle") {
       // The pool gave the element to another claim: forget it; the next measure claims again.
       slots.delete(e.key);
-      clearLoadTimer(e.key);
       if (e.key === current) stopPoll();
       notify(true);
       return;
     }
     const was = slot.phase;
     slot.phase = e.phase;
-    if (e.phase === "ready" || e.phase === "playing") {
-      slot.shown = true; // the first frame came: the timeout is over
-      clearLoadTimer(e.key);
-    } else if (e.phase === "loading") {
-      if (slot.shown) { // a new source (the fallback) is loading: the first-frame timeout runs again
-        slot.shown = false;
-        startLoadTimer(e.key, slot);
-      }
-    } else if (e.phase === "buffering") {
-      if (slot.shown && !loadTimers.has(e.key)) startLoadTimer(e.key, slot); // a stall after the first frame: the same 8 s
-    } else if (slot.shown) {
-      clearLoadTimer(e.key); // paused, ended or failed after a frame: nothing to wait for
-    }
+    if (e.phase === "playing") slot.played = true; // its buffer is filling (V5 cost rule)
     if (e.phase === "paused" || e.phase === "failed" || e.phase === "ended") slot.started = false;
     if (e.phase === "failed" && was !== "failed") {
-      log.info("[toasty] feed preview failed, shown as a picture", { key: e.key });
-      giveUp(e.key); // V5: no retry, no fallback to the real file; giveUp notifies
-      return;
+      log.info("[toasty] feed preview failed", { key: e.key, retry: e.key === current });
+      if (e.key === current) {
+        stopPoll();
+        scheduleRetry(e.key);
+      }
     } else if (e.phase === "playing") {
+      retries.delete(e.key); // FS-143
       if (e.key === current) startPoll();
     }
     notify(true);
@@ -414,18 +426,6 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
     visibility(cards) {
       if (disposed) return;
       lastCards = cards;
-      // V5: a card that has left the view completely (share 0, or not measured) may ask for its preview again.
-      if (gaveUp.size > 0) {
-        // A card is asked again only after it has been in view and left it. One that gave up while only prepared (the next card, off
-        // screen) is not asked again while it waits there (no retry every 8 s), nor when it comes into view: it shows its picture,
-        // and may ask again after that visit.
-        for (const [k, seen] of [...gaveUp]) {
-          const c = cards.find((x) => x.key === k);
-          const inView = c !== undefined && c.ratio > 0;
-          if (inView && !seen) gaveUp.set(k, true);
-          else if (seen && !inView) gaveUp.delete(k);
-        }
-      }
       if (!active()) {
         if (allowed) current = pickPlayingCard(cards, current); // remembered while hidden or suspended
         return;
@@ -477,7 +477,7 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
       current = null;
       offPool();
       offLife();
-      gaveUp.clear();
+      retries.clear();
       notify();
       listeners.clear();
     },
@@ -490,7 +490,7 @@ export function createFeedPreviews(deps: FeedPreviewsDeps): FeedPreviews {
       current = null;
       lastCards = [];
       noMedia.clear();
-      gaveUp.clear();
+      retries.clear();
       notify();
     },
     setAllowed(next) {
@@ -551,7 +551,7 @@ export interface UseFeedPreviewsArgs {
   readonly sceneKeys: ReadonlyArray<ItemKey>;
   /** The list's generation (FeedViewState.generation): a change gives every element back (V9). */
   readonly generation: number;
-  /** Columns of the list: autoplay only in one column (D68). */
+  /** Columns of the list (kept for callers; the column count no longer decides whether a card plays, owner 2026-11-19). */
   readonly columns: number;
   /** ScreenSettings.homePreviews ("Preview videos", D68.4). */
   readonly previewsOn: boolean;
@@ -660,7 +660,7 @@ export function useFeedPreviews(args: UseFeedPreviewsArgs): FeedPreviews {
   }, [ctl, args.generation, queue]);
 
   React.useEffect(() => {
-    ctl.setAllowed(args.columns === 1 && args.previewsOn && !reduced);
+    ctl.setAllowed(args.previewsOn && !reduced);
     queue();
   }, [ctl, args.columns, args.previewsOn, reduced, queue]);
 

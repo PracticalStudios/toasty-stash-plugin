@@ -215,6 +215,11 @@ export function createSessionWatch(): SessionWatch {
       isLost = true;
       for (const l of [...listeners]) { try { l(); } catch { /* ignore */ } }
     },
+    restore() {
+      if (!isLost) return;
+      isLost = false;
+      for (const l of [...listeners]) { try { l(); } catch { /* ignore */ } }
+    },
   };
 }
 

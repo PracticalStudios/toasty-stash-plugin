@@ -3,6 +3,9 @@
 /* The layer covers the page and our navigation (the app's full screen hides every bar); below our toasts (--ts-z-toast). */
 .ts-feedplay__layer { position: fixed; inset: 0; z-index: var(--ts-z-sheet); background: var(--ts-media-bg); color: var(--ts-media-ink); overflow: hidden; overscroll-behavior: contain; }
 .ts-feedplay__video { position: absolute; inset: 0; background: var(--ts-media-bg); }
+/* One page of the pager's slide (src/feedplay/Slide.tsx): a whole video layer, moved as one by script (220 ms, easeOutCubic); the page going out takes no pointer. */
+.ts-feedplay__page { position: absolute; inset: 0; background: var(--ts-media-bg); will-change: transform; }
+.ts-feedplay__page.is-leaving { pointer-events: none; }
 
 /* The watch page's stage fills the layer (its own 16:9 box is for the page; here the video is contained in the whole window). */
 .ts-feedplay .ts-watch-stage-wrap { position: absolute; inset: 0; width: 100%; height: 100%; background: var(--ts-media-bg); }
@@ -24,7 +27,7 @@
 .ts-wc.is-shown ~ .ts-feedplay__chrome.is-follow, .ts-feedplay__chrome.is-follow:focus-within { opacity: 1; transition-timing-function: ease-out; }
 .ts-feedplay__head { position: absolute; top: 0; left: 0; right: calc(var(--ts-space-12, 96px) + var(--ts-space-4)); display: flex; align-items: flex-start; gap: var(--ts-space-2);
   padding: var(--ts-space-1); }
-.ts-feedplay__titles { min-width: 0; padding-top: var(--ts-space-2); text-shadow: var(--ts-media-text-shadow, 0 1px 3px rgb(0 0 0 / 0.6)); }
+.ts-feedplay__titles { min-width: 0; padding-top: var(--ts-space-2); text-shadow: var(--ts-media-text-shadow); }
 .ts-feedplay__title { margin: 0; font: var(--ts-title-md); color: var(--ts-media-ink); overflow-wrap: anywhere;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ts-feedplay__sub { font: var(--ts-body-sm); color: var(--ts-media-ink); opacity: 0.85; overflow-wrap: anywhere;
@@ -36,10 +39,10 @@
 .ts-feedplay__chrome.is-always .ts-feedplay__slot, .ts-wc.is-shown ~ .ts-feedplay__chrome .ts-feedplay__slot, .ts-feedplay__chrome.is-follow:focus-within .ts-feedplay__slot { pointer-events: auto; }
 .ts-feedplay__rail .ts-icon-btn[disabled], .ts-feedplay__rail .ts-icon-btn[aria-disabled="true"] { opacity: 0.38; }
 
-/* The open motion (app: PageOpenStyle.pop, durOpenFullscreen 100 ms, curve cubic-bezier(0.2, 0.6, 0.1, 1)): the page fades in and scales
+/* The open motion (app: PageOpenStyle.pop, durOpenFullscreen 100 ms, curve --ts-ease-open): the page fades in and scales
    from 0.96 about the tapped card (transform-origin is set inline from the card); the close control and Escape run it back. */
-.ts-feedplay__layer.is-opening { animation: ts-feedplay-open var(--ts-dur-open-fullscreen) cubic-bezier(0.2, 0.6, 0.1, 1) both; }
-.ts-feedplay__layer.is-leaving { animation: ts-feedplay-leave var(--ts-dur-open-fullscreen) cubic-bezier(0.2, 0.6, 0.1, 1) both; }
+.ts-feedplay__layer.is-opening { animation: ts-feedplay-open var(--ts-dur-open-fullscreen) var(--ts-ease-open) both; }
+.ts-feedplay__layer.is-leaving { animation: ts-feedplay-leave var(--ts-dur-open-fullscreen) var(--ts-ease-open) both; }
 @keyframes ts-feedplay-open { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 @keyframes ts-feedplay-leave { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(0.96); } }
 

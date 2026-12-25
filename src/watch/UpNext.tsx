@@ -15,18 +15,31 @@ export interface WatchUpNextProps {
   readonly list: string | null;
   /** The list itself; absent today (the slot shows the app's empty line). */
   readonly children?: React.ReactNode;
+  /** P8b: the playlist header (PlaylistHeader.tsx), drawn between the heading and the list while a playlist plays. */
+  readonly header?: React.ReactNode;
+  /** Play all: the children draw their own headings (PlayAll.tsx). */
+  readonly bare?: boolean;
 }
 
 export function WatchUpNext(props: WatchUpNextProps): React.ReactElement {
-  const { sceneId, list, children } = props;
+  const { sceneId, list, children, header } = props;
   // SO-22 (piece 4): the Queue block (QueueBlock.tsx, put in `children` by the page's queue seam) is drawn BEFORE the heading "Up next"; the rest is the list.
   const parts = children === undefined || children === null ? null : React.Children.toArray(children);
   const queueBlock = parts === null ? [] : parts.filter(isQueueBlock);
   const rest = parts === null ? null : parts.filter((c) => !isQueueBlock(c));
+  if (props.bare === true) {
+    return (
+      <section className="ts-watch-upnext" aria-label={resolveText(text("playerUpNext"))} data-testid="watch-upnext" data-scene={sceneId} data-list={list ?? undefined}>
+        {queueBlock}
+        <div className="ts-watch-upnext__body" data-testid="watch-upnext-body">{rest}</div>
+      </section>
+    );
+  }
   return (
     <section className="ts-watch-upnext" aria-labelledby="ts-watch-upnext-title" data-testid="watch-upnext" data-scene={sceneId} data-list={list ?? undefined}>
       {queueBlock}
       <h2 id="ts-watch-upnext-title" className="ts-watch-upnext__title">{resolveText(text("playerUpNext"))}</h2>
+      {header ?? null}
       <div className="ts-watch-upnext__body" data-testid="watch-upnext-body">
         {rest !== null
           ? rest

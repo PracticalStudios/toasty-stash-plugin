@@ -30,6 +30,8 @@ import { createNameSource } from "../filters/names";
 import { autoReadsOf } from "./service";
 import { IconButton } from "../ui/IconButton";
 import { resolveText, text, webText } from "../ui/text";
+import { SlowBackendContext } from "./SlowNote";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
 import { StateBlock } from "../ui/StateBlock";
 import { topLayer } from "../ui/focusLayers";
 import { feedEditEntry } from "../feed/pipeline";
@@ -197,9 +199,14 @@ function focusOnArrival(pick: () => HTMLElement | null, fallbackToH1: boolean): 
 
 // ---- no backend ------------------------------------------------------------------------------------------------------------------
 
-/** True while the backend client says "unavailable" and the saved values have not been read: the pages would load forever. */
+/** True while the backend client says "unavailable", or its first ping failed with an error answer (an absent program; a first ping that only timed out
+ *  is not a failure yet: a slow healthy backend keeps the loading look until the second ping has also failed, then this is "unavailable"), and the saved values have not been read: the pages would load forever. Until one of those the loading look stays (a healthy backend
+ *  can take seconds to start under load); the state flips to the content the moment the backend answers. */
 function useBackendDown(s: ScreenServices): boolean {
-  const calc = (): boolean => s.backend.state() === "unavailable" && s.forYouSettings.view().loading;
+  const calc = (): boolean => {
+    const st = s.backend.state();
+    return (st === "unavailable" || (st === "unknown" && s.backend.firstPingFailed?.() === true)) && s.forYouSettings.view().loading;
+  };
   const [down, setDown] = React.useState(calc);
   React.useEffect(() => {
     const check = (): void => setDown(calc());
@@ -209,6 +216,20 @@ function useBackendDown(s: ScreenServices): boolean {
     return () => { offBackend(); offSettings(); };
   }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
   return down;
+}
+
+/** True while the first ping ran out of time (about 5 s) and the saved values are still unread: the loading look carries one calm line. Never an error. */
+function useBackendSlow(s: ScreenServices): boolean {
+  const calc = (): boolean => s.backend.state() === "unknown" && s.backend.firstPingTimedOut?.() === true && s.forYouSettings.view().loading;
+  const [slow, setSlow] = React.useState(calc);
+  React.useEffect(() => {
+    const check = (): void => setSlow(calc());
+    check();
+    const offBackend = s.backend.subscribe(check);
+    const offSettings = s.forYouSettings.subscribe((_v: ForYouSettingsViewFull) => check());
+    return () => { offBackend(); offSettings(); };
+  }, [s]); // eslint-disable-line react-hooks/exhaustive-deps
+  return slow;
 }
 
 /** The kit's error state: the title the Home For you list uses for a list that would not load, the backend notice's own wording, Retry. */
@@ -266,6 +287,7 @@ export default function ForYou(): React.ReactElement {
   const pageKey = page.kind === "editor" ? "editor:" + page.id : kind;
   const fromFeed = new URLSearchParams(loc.search).get("from") === "feed";
   const down = useBackendDown(s);
+  const slow = useBackendSlow(s);
 
   // A page opens at its top, except the controls page reached by Back, which returns to where it was.
   React.useEffect(() => {
@@ -323,7 +345,7 @@ export default function ForYou(): React.ReactElement {
       : <ControlsPage s={s} overlays={overlays} go={go} fromFeed={fromFeed} onClose={leaveControls} />;
   return (
     <ScreenFrame screen="forYou" className="ts-foryou">
-      {body}
+      <SlowBackendContext.Provider value={slow}><PaneCrossfade contentKey={down ? "down" : "content"}>{body}</PaneCrossfade></SlowBackendContext.Provider>
       <ScreenToast host={s.toasts} />
     </ScreenFrame>
   );

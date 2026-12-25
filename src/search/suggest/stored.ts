@@ -23,6 +23,10 @@ export interface StoredSearch {
   recent(): RecentScene[];
   /** Records a text as the newest earlier search (the app: search_history.dart add). */
   addSearch(text: string): void;
+  /** Takes one earlier search out (the app: search_history.dart remove; equal text ignoring case). */
+  removeSearch(text: string): void;
+  /** Forgets every earlier search (the app: search_history.dart clear). */
+  clearSearches(): void;
   /** Records a scene as the newest opened one (the app: recent_scenes.dart record). */
   addScene(scene: RecentScene): void;
   /** Called when the stored lists may have changed (loaded, another tab, our own save). */
@@ -52,6 +56,8 @@ export function createStoredSearch(store: StoredStore, nowMs: () => number): Sto
     const e: PrefsEditEntry = { target: "prefs", doc: "home_prefs", set: { [key]: value }, id: store.newEditId(), at: nowMs() };
     try { store.edit(e); } catch { /* the list stays as it was */ }
   };
+  /** Settings > Search > Remember searches (home_prefs `ui_search_history`, settings/prefs.ts): only an explicit false stops the saving. */
+  const remembering = (): boolean => docOf(store)["ui_search_history"] !== false;
   const history = (): string[] => readHistory(docOf(store)[SEARCH_HISTORY_KEY]);
   const recent = (): RecentScene[] => readRecent(docOf(store)[SEARCH_RECENT_KEY]);
   const later = (fn: () => void): void => {
@@ -74,17 +80,32 @@ export function createStoredSearch(store: StoredStore, nowMs: () => number): Sto
     history,
     recent,
     addSearch(text) {
+      if (!remembering()) return;
       later(() => {
+        if (!remembering()) return;
         const cur = history();
         const next = withSearch(cur, text);
         if (next.length === cur.length && next.every((x, i) => x === cur[i])) return;
         save(SEARCH_HISTORY_KEY, next);
       });
     },
+    removeSearch(text) {
+      later(() => {
+        const cur = history();
+        const lower = text.trim().toLowerCase();
+        const next = cur.filter((h) => h.toLowerCase() !== lower);
+        if (next.length !== cur.length) save(SEARCH_HISTORY_KEY, next);
+      });
+    },
+    clearSearches() {
+      later(() => { if (history().length > 0) save(SEARCH_HISTORY_KEY, []); });
+    },
     addScene(scene) {
       // a scene without an id or a title is ignored before anything is sent (rules.ts withRecentScene)
       if (scene.id === "" || scene.title.trim() === "") return;
+      if (!remembering()) return;
       later(() => {
+        if (!remembering()) return;
         const cur = recentForStore(recent());
         const next = recentForStore(withRecentScene(recent(), scene));
         if (JSON.stringify(cur) === JSON.stringify(next)) return; // nothing would change: no edit

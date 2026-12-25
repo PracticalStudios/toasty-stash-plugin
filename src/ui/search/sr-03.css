@@ -23,15 +23,9 @@
 .ts-search-links__item { margin: 0; padding: 0; min-width: 0; }
 .ts-search-links__link { display: inline-block; padding: var(--ts-space-1) 0; color: var(--ts-link); text-decoration: none; overflow-wrap: anywhere; }
 /* the shared a:hover rule (ui-01.shell.css) turns links plain ink; these keep their link color on hover and press */
-.ts-search-links__link:hover, .ts-search-links__link:active, .ts-search-links__link:focus-visible,
-.ts-search-top__name:hover, .ts-search-top__name:active { color: var(--ts-link); }
+.ts-search-links__link:hover, .ts-search-links__link:active, .ts-search-links__link:focus-visible { color: var(--ts-link); }
 .ts-search-links__link:hover, .ts-search-links__link:focus-visible { text-decoration: underline; text-underline-offset: 0.18em; }
-.ts-search-links__link:focus-visible, .ts-search-top__name:focus-visible { outline: 2px solid var(--ts-accent); outline-offset: 2px; border-radius: var(--ts-radius-sm); }
-
-/* the one line that names the entity the scenes belong to */
-.ts-search-top { margin: 0; padding: var(--ts-space-3) var(--ts-gutter) 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
-@media (min-width: 600px) { .ts-search-top { padding-inline: var(--ts-gutter-roomy); } }
-.ts-search-top__name { color: var(--ts-link); text-decoration: underline; text-underline-offset: 0.18em; }
+.ts-search-links__link:focus-visible { outline: 2px solid var(--ts-focus-ring); outline-offset: 2px; border-radius: var(--ts-radius-sm); }
 
 /* the stalled line and a failed read's line line up with the heading and the grid (the kit's quiet line has the compact gutter only) */
 @media (min-width: 600px) { .ts-search-page .ts-quiet-line { padding-inline: var(--ts-gutter-roomy); } }
@@ -45,7 +39,53 @@
 /* the skeleton's cards sit under the heading like the real ones; dimmed while the stalled line is up (the app's disabled opacity) */
 .ts-search-loading.is-dim { opacity: 0.5; }
 
-/* the reveal: one fade of the data region over 200 ms (search_state.dart searchRevealFade); instant under reduced motion */
-.ts-search-page__data.is-reveal { animation: ts-search-reveal 200ms ease-out both; }
+/* the reveal: one fade of the data region over --ts-dur-fade, 220 ms (search_state.dart searchRevealFade); instant under reduced motion */
+.ts-search-page__data.is-reveal { animation: ts-search-reveal var(--ts-dur-fade) var(--ts-ease-sheet) both; }
 @keyframes ts-search-reveal { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .ts-search-page__data.is-reveal { animation: none; } }
+
+/* stage 1 of the app's page: the row above the scenes, Play all (the primary pill) and the Sort pill; wraps at 200 % text and at 420 px.
+   A new order is on its way: the old list stays, dimmed, and ignores presses (the app holds the old cards the same way). */
+.ts-search-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--ts-space-3); padding: var(--ts-space-3) var(--ts-gutter) 0; min-width: 0; }
+@media (min-width: 600px) { .ts-search-bar { padding-inline: var(--ts-gutter-roomy); } }
+.ts-search-page__list.is-reordering { opacity: 0.5; pointer-events: none; }
+
+/* stage 2 of the app's page: the top result card and the names band (search_top_result.dart). The card is the 72 px picture, the name, the sub line and the two pills;
+   with other names found they sit beside it from 840 px (the app's expanded width, search_results.dart:235), else under it. From 1024 px the picture grows to 96 px (the
+   channel card of YouTube's results page has a larger picture on desktop). Everything wraps or clips at 200 % text and at 420 px. */
+.ts-search-lead { min-width: 0; padding-inline: var(--ts-gutter); }
+@media (min-width: 600px) { .ts-search-lead { padding-inline: var(--ts-gutter-roomy); } }
+@media (min-width: 840px) { .ts-search-lead.has-band { display: grid; grid-template-columns: minmax(0, 536px) minmax(0, 1fr); column-gap: var(--ts-space-5); align-items: start; } }
+.ts-search-top-card { display: flex; align-items: flex-start; gap: var(--ts-space-3); min-width: 0; max-width: 536px; padding: var(--ts-space-3) 0; }
+.ts-search-top-card__pic { flex: none; padding: 0; border: 0; background: transparent; color: inherit; text-decoration: none; cursor: pointer; border-radius: var(--ts-radius-md); }
+.ts-search-top-card__body { flex: 1 1 auto; min-width: 0; }
+.ts-search-top-card__name { margin: 0; font: var(--ts-title-md); color: var(--ts-text); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ts-search-top-card__sub { margin: 0; font: var(--ts-body-md); color: var(--ts-text-muted); overflow-wrap: anywhere; }
+.ts-search-top-card__actions { display: flex; flex-wrap: wrap; gap: var(--ts-space-2); margin-top: var(--ts-space-2); }
+/* a picture: round for a performer; the others are rounded squares with the name on the neutral fill when there is no picture */
+.ts-search-pic { position: relative; display: grid; place-items: center; flex: none; overflow: hidden; background: var(--ts-fill-strong); color: var(--ts-text); border-radius: var(--ts-space-2); }
+.ts-search-pic--top { width: 72px; height: 72px; }
+.ts-search-pic--band { width: 64px; height: 64px; }
+@media (min-width: 1024px) { .ts-search-pic--top { width: 96px; height: 96px; } }
+.ts-search-pic--round { border-radius: 50%; }
+.ts-search-pic > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+.ts-search-pic__name { box-sizing: border-box; max-width: 100%; max-height: 100%; padding: var(--ts-space-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  overflow: hidden; text-align: center; overflow-wrap: anywhere; font: var(--ts-title-sm); font-weight: var(--ts-weight-semibold); color: var(--ts-text-muted); }
+/* the name's own scenes are a short section with the text matches after it: no end slot between them */
+.ts-search-page__list--top .ts-list-end { display: none; }
+.ts-search-pic--top .ts-search-pic__name { -webkit-line-clamp: 3; }
+@media (min-width: 1024px) { .ts-search-pic--top .ts-search-pic__name { -webkit-line-clamp: 4; } }/* the band */
+.ts-search-band { min-width: 0; }
+.ts-search-band__people { min-width: 0; }
+.ts-search-band__head { display: flex; align-items: center; justify-content: space-between; gap: var(--ts-space-3); min-width: 0; padding-top: var(--ts-space-3); }
+.ts-search-band__title { margin: 0; font: var(--ts-title-sm); color: var(--ts-text); min-width: 0; overflow-wrap: anywhere; }
+.ts-search-band__row { display: flex; gap: var(--ts-space-1); margin: 0; padding: var(--ts-space-2) 0 var(--ts-space-1); list-style: none; overflow-x: auto; overscroll-behavior-x: contain; }
+.ts-search-band__person { flex: none; width: calc(64px + var(--ts-space-3)); min-width: 0; }
+.ts-search-band__person-main { display: flex; flex-direction: column; align-items: center; gap: var(--ts-space-2); width: 100%; padding: 0; border: 0; background: transparent; color: var(--ts-text); text-decoration: none; cursor: pointer; }
+.ts-search-band__person-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; max-width: 100%; text-align: center; font: var(--ts-body-sm); overflow-wrap: anywhere; }
+.ts-search-band__chips { display: flex; gap: var(--ts-space-2); margin: 0; padding: var(--ts-space-2) 0; list-style: none; overflow-x: auto; overscroll-behavior-x: contain; }
+.ts-search-band__chip-item { flex: none; min-width: 0; max-width: 100%; }
+.ts-search-band__count { color: var(--ts-text-muted); font-weight: 400; }
+/* the heading of the scenes ("Scenes with X") sits at the start of the row of the Sort pill */
+.ts-search-bar { justify-content: space-between; }
+.ts-search-scenes-title { margin: 0; flex: 1 1 12rem; min-width: 0; font: var(--ts-title-md); color: var(--ts-text); overflow-wrap: anywhere; }

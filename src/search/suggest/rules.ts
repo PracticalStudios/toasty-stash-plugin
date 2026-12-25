@@ -191,6 +191,14 @@ export type SuggestRow =
   | { readonly type: "recent"; readonly scene: RecentScene }
   | { readonly type: "name"; readonly name: NameRow };
 
+/** search_discover_view.dart searchRecentShown: the earlier searches shown on an empty field. */
+export const SUGGEST_EMPTY_SHOWN = 5;
+
+/** An empty field: the newest earlier searches alone (no "Search" row, no names). */
+export function buildEmptyRows(history: ReadonlyArray<string>): SuggestRow[] {
+  return history.slice(0, SUGGEST_EMPTY_SHOWN).map((text): SuggestRow => ({ type: "history", text }));
+}
+
 /** "Search q", then up to 3 earlier searches, up to 2 recent scenes, then the names (up to 12). `q` is the trimmed text. */
 export function buildRows(q: string, history: ReadonlyArray<string>, recent: ReadonlyArray<RecentScene>, names: ReadonlyArray<NameRow>): SuggestRow[] {
   return [

@@ -28,8 +28,7 @@
 .ts-iv8__spin .ts-spinner::before { border-top-color: var(--ts-accent); }
 /* a loading mark is a meaningful graphic: 3 : 1 against the ring's track (--ts-fill-strong) in every look. In the four light looks the accent has 2.69 / 2.88 / 2.57 / 2.50 : 1
    there, so they use the accent's pressed shade (4.05 / 3.69 / 3.29 / 3.20 : 1); the dark looks keep the accent (3.35 to 6.78 : 1). */
-[data-ts-look="light"] .ts-iv8__spin .ts-spinner::before, [data-ts-look="naturalLight"] .ts-iv8__spin .ts-spinner::before,
-[data-ts-look="paper"] .ts-iv8__spin .ts-spinner::before, [data-ts-look="soft"] .ts-iv8__spin .ts-spinner::before { border-top-color: var(--ts-accent-pressed); }
+[data-ts-light] .ts-iv8__spin .ts-spinner::before { border-top-color: var(--ts-accent-pressed); } /* [data-ts-light] on <html>: the one light-look signal (src/entry.ts, src/settings/applyLook.ts, src/shell/looks.ts) */
 
 /* the clip: the video fills the box; the poster (the thumbnail layer) fades out over the poster fade once it plays */
 .ts-iv8__clip { position: absolute; inset: 0; }

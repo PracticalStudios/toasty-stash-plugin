@@ -39,7 +39,7 @@ export interface ScrubBarExtras {
  *  frame, only while `on` (playing, not dragged, not reduced motion). It never draws the position going backwards for a
  *  report that lags the glide a little (a report behind the glide by less than HOLD_MS is held until the glide catches
  *  up); a pause, a seek or a far report snaps to the report. Without a report for HORIZON_MS it stops (a stalled stream).
- *  Reduced motion: the report as it is. It writes --ts-reel-pos on the bar itself, so a frame re-renders nothing; the one
+ *  Reduced motion: the report as it is. It writes --ts-reel-pos on the rail (the fill and the thumb read it; they move by transform, so a frame costs no layout), so a frame re-renders nothing; the one
  *  animation frame in flight is cancelled on unmount. */
 const GLIDE_HORIZON_MS = 1000; // ProgressGlide.horizon
 const GLIDE_HOLD_MS = 750; // ProgressGlide.hold
@@ -240,13 +240,13 @@ export function ScrubBar(props: ScrubBarFrameProps): React.ReactElement {
   const ticks = tickPercents(viewIn.markerFractions);
   const inert: Record<string, string> = hidden ? { inert: "" } : {};
   const rootRef = React.useRef<HTMLDivElement>(null);
-  useProgressGlide(rootRef, positionMs, durationMs, gliding === true && !dragging);
+  useProgressGlide(railRef, positionMs, durationMs, gliding === true && !dragging);
 
   return (
     <div data-component="C-R18" ref={rootRef}
       className={classes("ts-reel-scrub", viewIn.showTimeRow && "is-paused", dragging && "is-dragging", hovering && "is-hover", bubbleOn && !dragging && "has-bubble",
         hidden && "is-hidden", idle && "is-idle")}
-      style={{ ["--ts-reel-pos" as string]: String(fraction) } as React.CSSProperties} {...inert}>
+      {...inert}>
       <button ref={stripRef} type="button" role="slider" tabIndex={hidden ? -1 : 0}
         className={classes("ts-reel-scrub__strip", pin === "focus" && "is-focus")}
         aria-label={resolveText(text("playerSeek"))} aria-valuemin={aria.min} aria-valuemax={aria.max} aria-valuenow={aria.now}
@@ -256,12 +256,12 @@ export function ScrubBar(props: ScrubBarFrameProps): React.ReactElement {
         onPointerLeave={onPointerLeave} onKeyDown={onKeyDown}
         onFocus={() => { setWanted(true); onFocus(true); }} onBlur={() => onFocus(false)} />
       <div className="ts-reel-scrub__times" aria-hidden="true"><span>{positionText}</span><span>{durationText}</span></div>
-      <div ref={railRef} className="ts-reel-scrub__rail">
+      <div ref={railRef} className="ts-reel-scrub__rail" style={{ ["--ts-reel-pos" as string]: String(fraction) } as React.CSSProperties}>
         <div className="ts-reel-scrub__track">
           <i className="ts-reel-scrub__fill" />
           {ticks.map((p, i) => <i key={i} className="ts-reel-scrub__marker" style={{ ["--m" as string]: p + "%" } as React.CSSProperties} />)}
         </div>
-        <i className="ts-reel-scrub__thumb" />
+        <i className="ts-reel-scrub__thumbpos"><i className="ts-reel-scrub__thumb" /></i>
       </div>
       {bubbleOn ? (
         <div className="ts-reel-scrub__bubble" style={{ ["--ts-reel-pos" as string]: String(shownFraction) } as React.CSSProperties}>

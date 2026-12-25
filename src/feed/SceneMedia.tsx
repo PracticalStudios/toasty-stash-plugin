@@ -33,9 +33,17 @@ function useElementFrame(ref: React.RefObject<HTMLElement>): boolean {
     const box = ref.current;
     if (!box) return undefined;
     let el: HTMLVideoElement | null = null;
-    const read = (): void => {
-      const ok = el !== null && el.readyState >= HAVE_CURRENT_DATA && el.videoWidth > 0 && el.videoHeight > 0
-        && (el.currentSrc !== "" || el.getAttribute("src") !== null);
+    // Latch (app: _Surface with FirstFrameGate, feed_scene_overlays.dart 143-162): once the element has shown a real frame it stays shown while the
+    // element keeps its source, however its readyState dips (a seek or a loop makes it 1 for a moment, which restarted the 220 ms fade). It un-shows
+    // only when the element is gone or emptied, or a new source loads into it.
+    let latched = false;
+    const read = (e?: Event): void => {
+      const hasSrc = el !== null && (el.currentSrc !== "" || el.getAttribute("src") !== null);
+      if (e !== undefined && (e.type === "emptied" || e.type === "loadstart" || e.type === "abort")) latched = false;
+      const real = el !== null && el.readyState >= HAVE_CURRENT_DATA && el.videoWidth > 0 && el.videoHeight > 0 && hasSrc;
+      if (real) latched = true;
+      else if (el === null || !hasSrc) latched = false;
+      const ok = latched;
       setHas((prev) => (prev === ok ? prev : ok));
     };
     const unbind = (): void => { if (el) for (const n of ELEMENT_EVENTS) el.removeEventListener(n, read); el = null; };
@@ -44,6 +52,7 @@ function useElementFrame(ref: React.RefObject<HTMLElement>): boolean {
       if (next === el) return;
       unbind();
       el = next;
+      latched = false;
       if (el) for (const n of ELEMENT_EVENTS) el.addEventListener(n, read);
       read();
     };

@@ -6,6 +6,7 @@
 import * as React from "react";
 import type { GqlClient } from "../core/api";
 import type { GalleryRefFields, GroupRefFields, PerformerRefFields, SceneDetailFields, StudioRefFields, TagRefFields } from "../core/contract";
+import { sceneLinks } from "../playlists/layout";
 import { coverFromFrame, editScene, rescanFile } from "./sceneEditOps";
 import type { SceneEditAnswer, SceneEditInput } from "./sceneEditOps";
 import { formatClock } from "./format";
@@ -69,6 +70,8 @@ export interface SceneEditorOptions {
   readonly onSceneDeleted?: () => void;
   /** A picture address as Stash gave it -> the address the browser loads (null: none). */
   readonly mediaUrl?: (u: string | null) => string | null;
+  /** The ids of the Playlists root and the playlist groups (D104 8): the group picker never shows them, and a group edit keeps the scene's links to them. */
+  readonly hiddenGroupIds?: () => ReadonlySet<string>;
 }
 
 /** How long after the last arrow key the rating is written. */
@@ -83,6 +86,7 @@ export class SceneEditor {
   private readonly onSceneChanged: (() => void) | undefined;
   private readonly onSceneDeleted: (() => void) | undefined;
   private readonly media: ((u: string | null) => string | null) | undefined;
+  private readonly hiddenGroups: (() => ReadonlySet<string>) | undefined;
   private patch: Patch = {};
   private readonly busy = new Set<string>();
   private readonly subs = new Set<() => void>();
@@ -98,6 +102,7 @@ export class SceneEditor {
     this.onSceneChanged = opts.onSceneChanged;
     this.onSceneDeleted = opts.onSceneDeleted;
     this.media = opts.mediaUrl;
+    this.hiddenGroups = opts.hiddenGroupIds;
   }
 
   /** The page reads the scene again (what was changed elsewhere shows). */
@@ -156,6 +161,11 @@ export class SceneEditor {
     return d !== null && d.organized === true;
   }
 
+  /** True for the Playlists root and the playlist groups: not offered by the group picker. */
+  isHiddenGroup(id: string): boolean {
+    return this.hiddenGroups !== undefined && this.hiddenGroups().has(id);
+  }
+
   /** The rows a picker starts with for a kind (what the scene has now). */
   currentRows(kind: PickKind): PickRow[] {
     const d = this.current();
@@ -165,7 +175,7 @@ export class SceneEditor {
       case "performer": return d.performers.map((t) => ({ id: t.id, name: t.name, imageUrl: t.image_path }));
       case "studio": return d.studio !== null ? [{ id: d.studio.id, name: d.studio.name, imageUrl: d.studio.image_path }] : [];
       case "gallery": return d.galleries.map((g) => ({ id: g.id, name: galleryName(g), imageUrl: g.paths !== undefined && g.paths !== null && g.paths.cover !== "" ? g.paths.cover : null }));
-      default: return d.groups.map((g) => ({ id: g.group.id, name: g.group.name, imageUrl: (g.group as { front_image_path?: string | null }).front_image_path ?? null, sceneIndex: g.scene_index }));
+      default: return d.groups.filter((g) => !this.isHiddenGroup(g.group.id)).map((g) => ({ id: g.group.id, name: g.group.name, imageUrl: (g.group as { front_image_path?: string | null }).front_image_path ?? null, sceneIndex: g.scene_index }));
     }
   }
 
@@ -283,21 +293,25 @@ export class SceneEditor {
     if (before.length === rows.length && before.every((b, i) => b.id === rows[i].id)) return true;
     const hadKey = key in this.patch;
     const prior = (this.patch as Record<string, unknown>)[key];
-    const next = this.build(kind, rows, d);
+    let next = this.build(kind, rows, d);
+    // The links to the Playlists root and the playlists are not in the picker's rows: they stay on the scene (a group edit never takes a video out of its playlists).
+    if (kind === "group") next = [...(next as GroupLink[]), ...d.groups.filter((g) => this.isHiddenGroup(g.group.id))];
     (this.patch as Record<string, unknown>)[key] = next;
     this.setBusy(key, true);
     const ids = rows.map((x) => x.id);
-    let input: SceneEditInput;
+    let input: SceneEditInput | null;
     switch (kind) {
       case "tag": input = { tag_ids: ids }; break;
       case "performer": input = { performer_ids: ids }; break;
       case "studio": input = { studio_id: ids.length > 0 ? ids[0] : null }; break;
       case "gallery": input = { gallery_ids: ids }; break;
-      default: input = { groups: (next as GroupLink[]).map((g) => ({ group_id: g.group.id, scene_index: g.scene_index })) };
+      // The write starts from the server's links of this moment (not the page's cached copy, which a save to a playlist may have outdated): only what the picker added or removed changes.
+      default: input = await this.groupInput(before, rows); break;
     }
-    const r = await editScene(this.gql, this.sceneId, input);
     if (this.disposed) return false;
-    if (!r.ok) {
+    const r = input === null ? null : await editScene(this.gql, this.sceneId, input);
+    if (this.disposed) return false;
+    if (r === null || !r.ok) {
       if (hadKey) (this.patch as Record<string, unknown>)[key] = prior; else delete (this.patch as Record<string, unknown>)[key];
       this.setBusy(key, false);
       this.toast(webText("webSceneEditFailed"));
@@ -308,6 +322,19 @@ export class SceneEditor {
     if (opts?.undo === true) this.toast(text("editUndone"));
     else this.toast(opts?.removed !== undefined ? text("tagPickerRemoved", { names: opts.removed }) : savedText(kind), { label: text("sceneUndo"), onAction: () => { void this.commit(kind, before, { undo: true }); } });
     return true;
+  }
+
+  /** The scene's group links as the server has them now, minus the groups the picker removed, plus the ones it added (nothing else changes: no playlist or other link is dropped). Null when the links could not be read. */
+  private async groupInput(before: ReadonlyArray<PickRow>, rows: ReadonlyArray<PickRow>): Promise<SceneEditInput | null> {
+    const links = await sceneLinks(this.gql, [this.sceneId]);
+    const now = links.ok ? links.value.get(this.sceneId) : undefined;
+    if (now === undefined) return null;
+    const keep = new Set(rows.map((x) => x.id));
+    const had = new Set(before.map((x) => x.id));
+    const out = new Map<string, number | null>(now);
+    for (const b of before) if (!keep.has(b.id)) out.delete(b.id);
+    for (const x of rows) if (!had.has(x.id) && !out.has(x.id)) out.set(x.id, x.sceneIndex ?? null);
+    return { groups: Array.from(out, ([group_id, scene_index]) => ({ group_id, scene_index })) };
   }
 
   private takeAnswer(kind: PickKind, a: SceneEditAnswer): void {

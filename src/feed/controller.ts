@@ -35,7 +35,8 @@ import type {
   FeedSort, FeedVerifyRow, FeedViewState,
 } from "./api";
 import { feedEditKinds } from "./editKinds";
-import { FEED_PLACE_KEY_PREFIX, FEED_WINDOW_ITEMS } from "./constants";
+import { FEED_COLD_CACHE_KEY, FEED_WINDOW_ITEMS } from "./constants";
+import { feedPlaceKeyOf } from "./placeKey";
 import {
   FeedPipeline, applyFeedPassiveStep, emptyFeedFilters, feedConstraintsOf, feedEditEntry, feedFiltersConstrained,
   feedFiltersEqual, feedGalleryInput, feedItemLight, feedSceneInput, feedSearchKey, feedSortRanked, parseFeedSort,
@@ -44,7 +45,8 @@ import {
 import type { FeedProducedPage, FeedRankInputs } from "./pipeline";
 import { FeedEngagementTracker, feedExitSignal } from "./tracking";
 import type { FeedCardExit } from "./tracking";
-import type { Result } from "../core/api";
+import type { InitSession, Result } from "../core/api";
+import { watchIndexChanged } from "../core/indexChanged";
 
 // ---- constants (app files and lines in the comments) ----------------------------------------------------------------
 
@@ -52,12 +54,26 @@ import type { Result } from "../core/api";
 export const FEED_SETTLE_MS = 300;
 /** feed_background_build.dart:74 feedFirstChunkWait: the Feed waits at most one chunk for the library copy. */
 export const FEED_READY_WAIT_MS = 1000;
+/** First paint never waits longer than this for the plugin's backend (the saved state, the session rows): after it the Feed
+ *  paints from its caches or from the server's own order, and takes the backend's answer in when it comes. */
+export const FEED_FIRST_PAINT_CAP_MS = 1500;
+/** A saved place whose card is not in the first paint waits at most this long for the page that has it. */
+export const FEED_PLACE_WAIT_MS = 20_000;
+/** ... and is given up when the list has grown this many cards past the saved index without it (the list was ordered again). */
+export const FEED_PLACE_SEEK_MARGIN = 40;
+/** A saved card is brought back only when this many cards follow it (or the list has ended): with fewer the page is too short to put the card at the
+ *  top, the browser clamps the scroll to the page's end, and the cards that arrive afterwards leave it one card low (the place is applied once). */
+export const FEED_PLACE_TAIL = 3;
+/** True when a card at `at` of a list of `length` cards has room below it to stand at the top of the view (or the list has ended). */
+export function feedPlaceTailOk(length: number, at: number, exhausted: boolean): boolean {
+  return exhausted || length - at - 1 >= FEED_PLACE_TAIL;
+}
 /** feed_controller_actions.dart:84: a control change reloads after 200 ms. */
 export const FEED_RESET_RELOAD_MS = 200;
 /** feed_controller.dart:489: a failed hydrate is tried once more after 5 s. */
 export const FEED_HYDRATE_RETRY_MS = 5000;
-/** Platform.kv key of the cold cache (FE2: the app kept it in the saved state as `coldCache`). */
-export const FEED_COLD_CACHE_KEY = "toasty.feed.coldCache";
+/** Platform.kv key of the cold cache (FE2: the app kept it in the saved state as `coldCache`); defined in constants.ts, shared with the first-visit peek. */
+export { FEED_COLD_CACHE_KEY };
 /** feed_controller.dart:62-72: settings whose change reloads the list (`forYou`: its ranking part only). */
 export const FEED_RELOADING_SETTINGS: ReadonlyArray<string> = [
   "discoverVsFamiliar", "sceneMix", "galleryMix", "advancedWeights", "maxRecentlyShown", "galleryMinImages",
@@ -177,11 +193,23 @@ class FeedControllerImpl implements FeedController {
   private unseen: FeedEditData[] = [];
   private recycledGen = -1;
   private prefetch: Prefetch | null = null;
+  /** Counts the library copy's "changed" updates: a read that began before one and came back empty asks once more. */
+  private changeTick = 0;
   private harvest: FeedItem[][] = [];
 
   private started = false;
   private disposed = false;
   private stateLoaded = false;
+  /** The cap ran out before the saved state was read: the Feed runs on the defaults until the store has a view (shown as stateUnverified). */
+  private assumeInitial = false;
+  /** The cap ran out and the store's first answer has not come yet: the next saved-state change is that late answer (consumed by onStore). */
+  private lateOpen = false;
+  /** The reader has scrolled, pressed a control or refreshed since the Feed started: a late saved mode then never reloads the list under them. */
+  private interacted = false;
+  /** A reload that keeps the cards on screen until the new first page is ready (the late saved mode, nobody has touched the Feed yet). */
+  private replacing = false;
+  /** The session seed of this start, kept so a late answer of the backend blends into the same pool order. */
+  private sessionSeedNow: number | null = null;
   private visible = true;
   private readonly whenLoaded: Array<() => void> = [];
   private pendingSettings: Record<string, unknown> | null = null;
@@ -277,6 +305,7 @@ class FeedControllerImpl implements FeedController {
         this.deps.platform.log.error("feed: a view subscriber threw", String(e));
       }
     }
+    if (this.wantedPlace !== null && (patch.items !== undefined || patch.exhausted !== undefined)) this.seekWanted();
   }
   private live(run: number): boolean {
     return !this.disposed && run === this.run;
@@ -287,7 +316,7 @@ class FeedControllerImpl implements FeedController {
   // ===================================================================================================================
 
   private unverified(): boolean {
-    return this.deps.store.status().phase === "read_failed";
+    return this.deps.store.status().phase === "read_failed" || (this.assumeInitial && this.deps.store.feedState() === null);
   }
   private storeState(): FeedAlgorithmState | null {
     const s = this.deps.store.feedState() as FeedAlgorithmState | null;
@@ -398,6 +427,16 @@ class FeedControllerImpl implements FeedController {
     const d = this.deps;
     this.unsubs.push(d.store.subscribe((c) => this.onStore(c)));
     this.unsubs.push(d.index.subscribe((v) => this.onIndex(v)));
+    // An update of the library copy took in new videos (a Stash scan): the candidate pool is dropped so the next page can draw them;
+    // the cards on screen stay where they are.
+    // A list that had already reached its end asks again (new cards are appended after the last one; an empty answer ends it again).
+    this.unsubs.push(watchIndexChanged(d.index, (kind) => {
+      if (kind !== "changed" || this.disposed) return;
+      this.pipeline.pool.invalidate();
+      this.changeTick++;
+      this.prefetch = null; // a read-ahead made before the update cannot hold the new videos
+      if (this.state.exhausted && this.state.items.length > 0 && !this.loading) { this.page = 0; this.emit({ exhausted: false }); void this.loadPage(); } // page 0: new videos rank on the first page, and it restarts the cursor (the shown keys stay excluded)
+    }));
     this.unsubs.push(d.folds.subscribe(() => this.pruneUnfolded()));
     this.unsubs.push(d.online.subscribe((on) => this.onOnline(on)));
     this.unsubs.push(d.platform.lifecycle.subscribe((ph) => this.onLifecycle(ph)));
@@ -431,24 +470,69 @@ class FeedControllerImpl implements FeedController {
     return new Promise<void>((res) => this.loadedWaiters.push(res));
   }
 
+  /** `p`, or "not done" when `ms` pass first (the platform scheduler, so tests drive it). A rejection of `p` before then is passed on (the start fails as it did). */
+  private capped<T>(p: Promise<T>, ms: number): Promise<{ done: true; value: T } | { done: false }> {
+    return new Promise((res, rej) => {
+      const sch = this.deps.platform.scheduler;
+      const t = sch.setTimeout(() => res({ done: false }), ms);
+      p.then((value) => { sch.clearTimeout(t); res({ done: true, value }); }, (e: unknown) => { sch.clearTimeout(t); rej(e); });
+    });
+  }
+
+  /** Whether a saved page could be painted now (read only; the same two caches the first paint uses). */
+  private savedPageAvailable(): boolean {
+    if (!this.rankedUnconstrained()) return false;
+    if (this.instant.read("smart", this.algo().settings.filterMode, "") !== null) return true;
+    const cold = this.readCold();
+    return cold !== null && isColdCacheUsable(cold, this.signature(), this.deps.platform.clock.nowMs());
+  }
+
   private async open(run: number): Promise<void> {
     // D58.3: the Feed never builds; it asks the shared background work and waits at most one chunk.
     this.deps.index.refresh("page_open");
-    await this.waitLoaded();
+    const openedAt = this.deps.platform.clock.nowMs();
+    // The backend may be slow or silent: the saved state is waited for a few seconds only, then the Feed starts on the
+    // defaults (the store's late answer is taken in by onStore, as a change from elsewhere).
+    // With a saved page to show (the instant or the cold cache) the wait is skipped, as on the warm path: the page paints at once and the late saved
+    // state removes hidden and Never-show cards and, when its mode differs, replaces the list in one step (onStore, lateOpen). With nothing to paint
+    // the wait stays (up to the cap): reading the first list on the defaults and re-reading it would reorder what the reader already sees.
+    const got = !this.stateLoaded && this.savedPageAvailable()
+      ? { done: false as const }
+      : await this.capped(this.waitLoaded(), FEED_FIRST_PAINT_CAP_MS);
     if (!this.live(run)) return;
+    if (!got.done && !this.stateLoaded) {
+      this.assumeInitial = true;
+      this.lateOpen = true;
+      this.deps.platform.log.warn("feed: saved state not read in time; starting on the defaults");
+      this.onLoaded();
+      this.emit({ stateUnverified: true });
+    }
     let painted = false;
     let instant: ReturnType<FeedInstantCache["read"]> = null;
     if (this.rankedUnconstrained()) {
       instant = this.instant.read("smart", this.algo().settings.filterMode, "");
       if (instant !== null) painted = this.paint(instant.pages);
     }
+    // The saved pages paint at once, before the library copy and the session are waited for: a cached Feed never waits on the backend.
+    if (!painted && this.rankedUnconstrained()) {
+      const cold = this.readCold();
+      if (cold !== null && isColdCacheUsable(cold, this.signature(), this.deps.platform.clock.nowMs())) {
+        const shown = new Set<string>(this.algo().recentlyShown);
+        painted = this.paint(cold.pages.map((pg) => pg.filter((p) => !shown.has(p.key))));
+      }
+    }
     try {
-      await this.deps.index.ready(FEED_READY_WAIT_MS);
+      // A backend that did not give the saved state in time is not asked to have the library copy ready either.
+      // ... nor when it is already known not to run, and never past the first-paint budget as a whole.
+      if (!this.assumeInitial && this.deps.backend.state() !== "unavailable") {
+        const left = Math.max(0, FEED_FIRST_PAINT_CAP_MS - (this.deps.platform.clock.nowMs() - openedAt));
+        await this.deps.index.ready(Math.min(FEED_READY_WAIT_MS, left));
+      }
     } catch (e) {
       this.deps.platform.log.warn("feed: library copy readiness not known", String(e));
     }
     if (!this.live(run)) return;
-    await this.startSession(run);
+    await this.startSession(run, Math.max(0, FEED_FIRST_PAINT_CAP_MS - (this.deps.platform.clock.nowMs() - openedAt)));
     if (!this.live(run)) return;
     // The instant paint's full signature must still match (FS-009).
     if (painted && instant !== null && instant.signature !== this.signature()) {
@@ -456,13 +540,6 @@ class FeedControllerImpl implements FeedController {
       this.clearShown();
       painted = false;
       this.emit({ items: [], fromCache: false });
-    }
-    if (!painted && this.rankedUnconstrained()) {
-      const cold = this.readCold();
-      if (cold !== null && isColdCacheUsable(cold, this.signature(), this.deps.platform.clock.nowMs())) {
-        const shown = new Set<string>(this.algo().recentlyShown);
-        painted = this.paint(cold.pages.map((pg) => pg.filter((p) => !shown.has(p.key))));
-      }
     }
     if (painted) {
       this.page = 1;
@@ -489,16 +566,35 @@ class FeedControllerImpl implements FeedController {
   /** Session start (feed_controller_unverified.dart:42-70, FS-055): profile rows, precomputed lifts and coverage from
    *  the library copy, a new session seed, the blend with the learned overlay. Without a usable backend (or when the
    *  read fails, logged) the session ranks with no rows, as an empty copy would. */
-  private async startSession(run: number): Promise<void> {
+  private async startSession(run: number, capMs: number = FEED_FIRST_PAINT_CAP_MS): Promise<void> {
+    const d = this.deps;
+    const bs = d.backend.state();
+    this.sessionSeedNow = generateSessionSeed(d.platform.random);
+    let session: Result<InitSession> | null = null;
+    if (bs === "ready" || bs === "unknown") {
+      const pending = d.backend.initSession({ docs: [], perPage: 1 });
+      const got = await this.capped(pending, capMs);
+      if (!this.live(run)) return;
+      if (got.done) session = got.value;
+      else {
+        // No answer in time: rank with no rows now; the answer, when it comes, blends in for the pages still to be read.
+        d.platform.log.warn("feed: session inputs slow; ranking without the library copy for now");
+        void pending.then((late) => {
+          if (this.live(run) && late.ok) this.applySession(late);
+        }, () => undefined);
+      }
+    }
+    this.applySession(session);
+  }
+
+  /** Builds the session's profile and rank inputs from the backend's answer (null or a failure: no rows, as an empty copy). */
+  private applySession(r: Result<InitSession> | null): void {
     const d = this.deps;
     let rows: ProfileRow[] = [];
     let pre = null as null | { tag: Map<string, number>; perf: Map<string, number>; studio: Map<string, number>;
       shares: LibraryShares; base: number };
     let db = new DbState();
-    const bs = d.backend.state();
-    if (bs === "ready" || bs === "unknown") {
-      const r = await d.backend.initSession({ docs: [], perPage: 1 });
-      if (!this.live(run)) return;
+    if (r !== null) {
       if (r.ok) {
         rows = [...r.value.profile_rows] as ProfileRow[];
         const p = r.value.precomputed;
@@ -522,7 +618,8 @@ class FeedControllerImpl implements FeedController {
       shares: pre?.shares,
       basePlayRate: pre?.base ?? 0,
       dbState: db,
-      sessionSeed: generateSessionSeed(d.platform.random),
+      // A late answer keeps the seed the list already runs on (a Refresh may have changed it).
+      sessionSeed: this.inputs?.precomputed.sessionSeed ?? this.sessionSeedNow ?? generateSessionSeed(d.platform.random),
       nowMs: d.platform.clock.nowMs(),
     });
     this.base = start.baseProfile;
@@ -646,11 +743,13 @@ class FeedControllerImpl implements FeedController {
     this.loading = true;
     this.listStarted = true;
     const token = ++this.loadToken;
+    const tick = this.changeTick;
     const gen = this.gen;
     const page = this.page;
-    const first = this.state.items.length === 0;
+    const replacing = this.replacing;
+    const first = this.state.items.length === 0 || replacing;
     this.emit({
-      phase: first ? "loading" : this.state.phase,
+      phase: first && !replacing ? "loading" : this.state.phase,
       loadingMore: !first,
       moreFailure: null,
       failure: first ? null : this.state.failure,
@@ -677,6 +776,12 @@ class FeedControllerImpl implements FeedController {
     if (this.disposed || gen !== this.gen) return;
     if (!r.ok) {
       const failure: ToastyError = r.error;
+      if (replacing) {
+        // The late-mode reload failed: the cards on screen stay; the next reload (a press, Refresh) tries again.
+        this.replacing = false;
+        this.emit({ loadingMore: false });
+        return;
+      }
       this.emit(first ? { phase: "error", failure, loadingMore: false } : { moreFailure: failure, loadingMore: false });
       return;
     }
@@ -695,7 +800,7 @@ class FeedControllerImpl implements FeedController {
       }
     }
     // Not on screen, not hidden, and once per page (fix 1, finding 5).
-    const have = new Set<string>(this.state.items.map((i) => i.post.key));
+    const have = new Set<string>(replacing ? [] : this.state.items.map((i) => i.post.key));
     items = items.filter((i) => {
       if (have.has(i.post.key) || this.state.hidden.has(i.post.key)) return false;
       have.add(i.post.key);
@@ -703,6 +808,11 @@ class FeedControllerImpl implements FeedController {
     });
     if (value.items.length === 0) {
       if (first && this.recycleShown(gen)) return this.loadPage();
+      if (tick !== this.changeTick && !replacing) { this.page = 0; return this.loadPage(); } // an update landed while this read ran: ask again before ending
+      if (replacing) {
+        this.replacing = false;
+        this.emit({ items: [] });
+      }
       this.emit({
         exhausted: true,
         loadingMore: false,
@@ -713,8 +823,14 @@ class FeedControllerImpl implements FeedController {
       return;
     }
     this.page++;
+    if (replacing && items.length === 0) {
+      // Every card of this page was filtered out: the old list stays until a page with cards comes.
+      void this.loadPage();
+      return;
+    }
     // B2-4: a bounded window; the oldest cards leave the head.
-    let next = [...this.state.items, ...items];
+    let next = replacing ? items : [...this.state.items, ...items];
+    this.replacing = false;
     let dropped = 0;
     if (next.length > FEED_WINDOW_ITEMS) {
       dropped = next.length - FEED_WINDOW_ITEMS;
@@ -851,7 +967,14 @@ class FeedControllerImpl implements FeedController {
   /** Shuffle / pull to refresh (FS-042): the library copy is asked to refresh, a new session seed, the pool dropped,
    *  then a reset. Resolves when the reload's first page is in (or at once when nothing reloads). */
   private shuffleThen(): Promise<void> {
+    this.interacted = true;
     this.deps.index.refresh("pull");
+    // Pressed while the first start is still waiting for the backend: it is a retry of that start (a new try with a new cap).
+    if (this.inputs === null && this.state.items.length === 0 && this.state.phase === "starting") {
+      const run = ++this.run;
+      this.emit({ phase: "starting", failure: null });
+      return this.openGuarded(run);
+    }
     const inputs = this.inputs;
     if (inputs !== null) {
       const p = inputs.precomputed;
@@ -872,13 +995,14 @@ class FeedControllerImpl implements FeedController {
   /** Every control change (FS-041): page work of the old generation dropped, folds cleared, pipeline reset, prefetch and
    *  harvest dropped, instant cache cleared, shown history emptied, list emptied, reload after 200 ms. False when a
    *  failed start keeps its own Reload. */
-  private reset(loadDelayMs: number = FEED_RESET_RELOAD_MS): boolean {
+  private reset(loadDelayMs: number = FEED_RESET_RELOAD_MS, keepCards = false): boolean {
     if (this.state.phase === "error" && this.inputs === null) return false;
     this.gen++;
     if (this.settleTimer !== null) this.deps.platform.scheduler.clearTimeout(this.settleTimer);
     this.settleTimer = null;
     this.flushSettleWaiters();
     this.listSettings = null;
+    this.placeSettings = null;
     this.deps.folds.surfaceReset("feed");
     this.pipeline.reset(this.constraints());
     this.prefetch = null;
@@ -886,10 +1010,15 @@ class FeedControllerImpl implements FeedController {
     this.instant.clear();
     this.clearShown();
     const now = this.deps.platform.clock.nowMs();
-    for (const i of this.state.items) this.exit(this.tracker.removed(i.post.key, now));
+    this.replacing = keepCards;
+    // keepCards: the cards on screen stay (no blank, the scroll place holds) until the first page of the new list replaces them;
+    // the tracker lets go of each card when the list drops it (cardRemoved).
+    if (!keepCards) for (const i of this.state.items) this.exit(this.tracker.removed(i.post.key, now));
     this.page = 0;
     this.loading = false;
-    this.emit({
+    this.emit(keepCards ? {
+      exhausted: false, failure: null, moreFailure: null, fromCache: false, generation: this.gen, restoreIndex: null,
+    } : {
       items: [], exhausted: false, phase: "loading", failure: null, moreFailure: null, fromCache: false,
       generation: this.gen, restoreIndex: null,
     });
@@ -915,11 +1044,13 @@ class FeedControllerImpl implements FeedController {
     this.applySettings({ filterMode: mode });
   }
   setSearch(search: string): void {
+    this.interacted = true;
     if (search === this.state.filters.search) return;
     this.emit({ filters: { ...this.state.filters, search } });
     this.reset();
   }
   setFilters(filters: FeedFilters): void {
+    this.interacted = true;
     if (feedFiltersEqual(filters, this.state.filters)) return;
     this.emit({ filters });
     this.reset();
@@ -928,6 +1059,7 @@ class FeedControllerImpl implements FeedController {
   /** feed_controller_actions.dart:141-168: a change that changes nothing is not recorded; a ranking change reloads;
    *  every change clears the instant cache and re-blends. Before the state is read it waits (FS-068). */
   applySettings(partial: Readonly<Record<string, unknown>>): void {
+    this.interacted = true;
     if (!this.stateLoaded && this.state.phase !== "error") {
       // One pending action, not one per press: later presses overwrite the same keys of it (a press on another knob adds that knob only).
       this.pendingSettings = { ...(this.pendingSettings ?? {}), ...partial };
@@ -1152,20 +1284,110 @@ class FeedControllerImpl implements FeedController {
   // the saved place (FE2, FS-012, FS-126): Platform.kv, one per list
   // ===================================================================================================================
 
+  /** The settings the list on screen was built from, while the shown settings differ from them (the store's late saved sort or mode,
+   *  taken in without reloading the list under a reader who had started): the saved place belongs to that list, so its key follows it. */
+  private placeSettings: FeedSettings | null = null;
   private placeKey(): string {
-    const s = this.algo().settings;
+    const s = this.placeSettings ?? this.algo().settings;
     const f = this.state.filters;
+    return feedPlaceKeyOf(s.sortValue, s.filterMode, f.search, f.sceneChip, f.galleryChip, f.scenes.criteria, f.galleries.criteria);
+  }
+  /** The list whose saved place the windowed list is bringing back (its key): saves for it are ignored until restored(). */
+  private heldPlaceKey: string | null = null;
+  /** The saved place of the held list, whose card is not in the list yet: the page that has it is waited for (awaitPlace). */
+  private wantedPlace: FeedPlace | null = null;
+  /** droppedHead when the wait began: the wanted index counts from the list's real head, so the give-up margin is reachable
+   *  inside the window of FEED_WINDOW_ITEMS cards (the window slides as pages are read). */
+  private wantedBase = 0;
+  private wantedTimer: number | null = null;
+  holdPlace(): void {
+    this.releasePlace();
+    this.heldPlaceKey = this.placeKey();
+    this.armRelease();
+  }
+  /** A hold never lasts longer than FEED_PLACE_WAIT_MS (a place that cannot be found must not block the saves for good). */
+  private armRelease(): void {
+    this.wantedTimer = this.deps.platform.scheduler.setTimeout(() => {
+      this.wantedTimer = null;
+      this.releasePlace();
+    }, FEED_PLACE_WAIT_MS);
+  }
+  awaitPlace(place: FeedPlace): void {
+    this.releasePlace();
+    this.heldPlaceKey = this.placeKey();
+    this.wantedPlace = place;
+    this.wantedBase = this.state.droppedHead;
+    this.armRelease();
+    // Not in this call: the list asks while it renders, and a view change there would update the screen during its child's render.
+    this.deps.platform.scheduler.setTimeout(() => { if (!this.disposed) this.seekWanted(); }, 0);
+  }
+  releasePlace(dropIndex = false): void {
+    // The reader moved while the Feed withheld the index from a cut or short list: it must never be given later in this mount.
+    if (dropIndex && this.state.restoreIndex !== null) this.emit({ restoreIndex: null });
+    this.heldPlaceKey = null;
+    this.wantedPlace = null;
+    if (this.wantedTimer !== null) {
+      this.deps.platform.scheduler.clearTimeout(this.wantedTimer);
+      this.wantedTimer = null;
+    }
+  }
+  /** After the list changed: the waited-for card is in it now (the list scrolls to it), or the wait is over (the list ended, or grew
+   *  past the place without the card: the saved index), or more of the list is asked for. Never while the list is for another sort or filter. */
+  private seekWanted(): void {
+    const w = this.wantedPlace;
+    if (w === null || w.key === null) return;
+    if (this.replacing) return; // the cards on screen are the old list's: the new list's first page comes (it emits items)
+    if (this.heldPlaceKey !== this.placeKey()) {
+      this.releasePlace();
+      return;
+    }
+    const items = this.state.items;
+    const at = items.findIndex((i) => i.post.key === w.key);
+    if (at >= 0) {
+      if (!feedPlaceTailOk(items.length, at, this.state.exhausted) && this.state.moreFailure === null) {
+        // Too near the end of what is read: the page could not put the card at the top; the next page comes first (its emit asks again).
+        if (!this.state.loadingMore && this.state.phase === "ready") void this.loadMore();
+        return;
+      }
+      this.wantedPlace = null;
+      this.emit({ restoreIndex: at });
+      return;
+    }
+    // The saved index counts from the list's head; the window may have dropped cards from it since the wait began.
+    const wantedAt = w.index + this.wantedBase - this.state.droppedHead;
+    if (this.state.exhausted || items.length > wantedAt + FEED_PLACE_SEEK_MARGIN) {
+      // The card is not coming (the list was ordered again, or it is gone): the saved index, as the app does when the card is not listed.
+      if (wantedAt > 0 && wantedAt < items.length) {
+        this.wantedPlace = null;
+        this.emit({ restoreIndex: wantedAt });
+      } else {
+        this.releasePlace();
+      }
+      return;
+    }
+    if (!this.state.loadingMore && this.state.moreFailure === null && this.state.phase === "ready") void this.loadMore();
+  }
+  savedPlace(): FeedPlace | null {
+    let raw: string | null = null;
     try {
-      return FEED_PLACE_KEY_PREFIX + jsJsonEncode([
-        s.sortValue.length === 0 ? "smart" : s.sortValue, s.filterMode, f.search.trim(), f.sceneChip, f.galleryChip,
-        f.scenes.criteria, f.galleries.criteria,
-      ]);
+      raw = this.deps.platform.kv.getString(this.placeKey());
     } catch {
-      return FEED_PLACE_KEY_PREFIX + s.sortValue + "|" + s.filterMode;
+      return null;
+    }
+    if (raw === null) return null;
+    try {
+      const p = JSON.parse(raw) as { index?: unknown; key?: unknown };
+      if (typeof p.index !== "number" || !Number.isInteger(p.index) || p.index < 0) return null;
+      return { index: Math.max(0, p.index - this.state.droppedHead), key: typeof p.key === "string" ? p.key : null };
+    } catch {
+      return null;
     }
   }
   saveScrollIndex(place: FeedPlace): void {
     const key = this.placeKey();
+    // A saved place the list has not brought back yet is the reader's place, not the list's first paint at the top (one store, one owner).
+    if (this.heldPlaceKey === key) return;
+    if (place.index > 0) this.interacted = true;
     const text = JSON.stringify({ index: place.index, key: place.key });
     try {
       if (this.deps.platform.kv.getString(key) === text) return;
@@ -1192,10 +1414,13 @@ class FeedControllerImpl implements FeedController {
     }
     const items = this.state.items;
     const at = typeof p.key === "string" ? items.findIndex((i) => i.post.key === p.key) : -1;
+    if (at < 0 && typeof p.key === "string" && !this.state.exhausted) return null; // its page may still come (awaitPlace)
+    if (at >= 0 && !feedPlaceTailOk(items.length, at, this.state.exhausted)) return null; // too near the end to stand at the top (awaitPlace)
     const idx = at >= 0 ? at : typeof p.index === "number" ? p.index - this.state.droppedHead : -1;
     return Number.isInteger(idx) && idx > 0 && idx < items.length ? idx : null;
   }
   restored(): void {
+    this.releasePlace();
     this.emit({ restoreIndex: null });
   }
 
@@ -1208,18 +1433,21 @@ class FeedControllerImpl implements FeedController {
    *  leave the list (folded cards stay); a reload only when a reload key changed. */
   private onStore(c: StoreChange): void {
     if (c.kind === "status") {
-      const unverified = c.status.phase === "read_failed";
+      const unverified = this.unverified();
       if (unverified !== this.state.stateUnverified) this.emit({ stateUnverified: unverified });
       if (!this.stateLoaded && unverified) this.onLoaded();
       return;
     }
     if (c.kind !== "state") return;
+    if (this.state.stateUnverified && !this.unverified()) this.emit({ stateUnverified: false });
     this.touched();
     if (this.ownWrite > 0) return;
     if (!this.stateLoaded) {
       this.onLoaded();
       return;
     }
+    const late = this.lateOpen && !this.unverified();
+    if (late) this.lateOpen = false;
     const before = this.seen;
     const after = this.algo();
     this.seen = after;
@@ -1247,7 +1475,23 @@ class FeedControllerImpl implements FeedController {
     });
     if (settingsChanged || neverChanged || reacted || before.feedInteractions !== after.feedInteractions
       || before.likedItems.length !== after.likedItems.length) this.instant.clear();
-    if (settingsChanged && feedSettingsReload(before.settings, after.settings)) this.reset();
+    if (settingsChanged && feedSettingsReload(before.settings, after.settings)) {
+      // The store's late first answer (the cap ran out and the Feed started on the defaults) carries a saved mode that differs from the defaults.
+      // Choice: the app reads its state before it starts, so the list the reader sees should be the saved one. If nobody has scrolled, pressed or
+      // refreshed yet, the saved list is read and replaces the cards in one step (no blank list, the top place holds). If they have, the list is
+      // NOT yanked from under them: the saved mode (already shown on the chips and saved) applies at the next natural reload (Refresh, a press
+      // that reloads, a new open), and pages read before that already follow it.
+      if (late && this.interacted) {
+        this.placeSettings ??= before.settings;
+        return;
+      }
+      this.reset(FEED_RESET_RELOAD_MS, late);
+      if (late) {
+        // The Feed started on the defaults and the saved list is read now: the reader's place in THAT list (its own key) is brought back when its cards arrive.
+        const p = this.savedPlace();
+        if (p !== null && p.key !== null && p.index > 0) this.awaitPlace(p);
+      }
+    }
   }
 
   /** D85.5: a hidden or Never-show card whose fold was dropped leaves the list. */
@@ -1316,6 +1560,7 @@ class FeedControllerImpl implements FeedController {
     this.run++;
     const sch = this.deps.platform.scheduler;
     for (const t of [this.loadTimer, this.settleTimer, this.hydrateTimer, this.saveTimer]) if (t !== null) sch.clearTimeout(t);
+    this.releasePlace();
     this.settleTimer = null;
     this.flushSettleWaiters();
     this.loadTimer =this.hydrateTimer = this.saveTimer = null;

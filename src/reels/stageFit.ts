@@ -7,11 +7,12 @@
 
 /** The window width from which the desktop form exists (the shell has no side navigation under it). */
 export const REELS_DESKTOP_MIN_PX = 792;
-/** The room's least height in the desktop form: the column's nine buttons (Full screen joined the list group, owner 2026-11-17), compressed to
- *  their smallest (40 px, 4 px between all of them: 9 x 40 + 8 x 4 = 392), still fit. Owner ruling (fix round 1 of the Reels stage): the column
- *  never loses a button at 792 px wide or more; design 7a's 440 px was the eight-button column at full size (8 x 48 + 7 x 8), now 496 px
- *  (9 x 48 + 8 x 8). Below 392 px the phone form takes over. */
-export const REELS_ROOM_MIN_H_PX = 392;
+/** The room's least height in the desktop form: the column's ten buttons (Full screen joined the list group, owner 2026-11-17; Save joined the
+ *  reel group, P5c), compressed to their smallest (40 px, 4 px between all of them: 10 x 40 + 9 x 4 = 436), still fit. Owner ruling (fix round 1
+ *  of the Reels stage): the column never loses a button at 792 px wide or more; design 7a's 440 px was the eight-button column at full size
+ *  (8 x 48 + 7 x 8), now 552 px (10 x 48 + 9 x 8). Below 436 px the phone form takes over. (Owner bug 2026-11-22: with nine-button numbers the
+ *  Next disc overlapped the Fill disc under RH = 600 px.) */
+export const REELS_ROOM_MIN_H_PX = 436;
 /** The compression's smallest gap (px) and smallest button (px). */
 export const REELS_COLUMN_GAP_MIN_PX = 4;
 export const REELS_COLUMN_BUTTON_MIN_PX = 40;
@@ -54,28 +55,26 @@ export function reelsRoomWidthWithPanel(stageW: number): number {
 }
 
 /** The column's button size and the gap between two buttons for a room (= column) of `columnH` px, the numbers rl-04b.css computes with calc():
- *  the nine buttons need 9 b + 8 g (six gaps inside the three groups and two between them). From 496 px: b = 48, g = 8. Below, first the gaps
- *  shrink (g = (RH - 432) / 8, to 4 px at RH = 464), then the buttons (b = (RH - 32) / 9, to 40 px at RH = 392). Never off the numbers below 392. */
+ *  the ten buttons need 10 b + 9 g (seven gaps inside the three groups and two between them). From 552 px: b = 48, g = 8. Below, first the gaps
+ *  shrink (g = (RH - 480) / 9, to 4 px at RH = 516), then the buttons (b = (RH - 36) / 10, to 40 px at RH = 436). Never off the numbers below 436. */
 export function reelsColumnMetrics(columnH: number): { readonly button: number; readonly gap: number } {
-  const gap = Math.min(8, Math.max(REELS_COLUMN_GAP_MIN_PX, (columnH - 432) / 8));
-  const button = Math.min(48, Math.max(REELS_COLUMN_BUTTON_MIN_PX, (columnH - 32) / 9));
+  const gap = Math.min(8, Math.max(REELS_COLUMN_GAP_MIN_PX, (columnH - 480) / 9));
+  const button = Math.min(48, Math.max(REELS_COLUMN_BUTTON_MIN_PX, (columnH - 36) / 10));
   return { button, gap };
 }
 
 /** Decision 7a (changed by the owner's ruling, see REELS_ROOM_MIN_H_PX): the desktop form when the window is at least 792 px wide and the room is at
- *  least 392 px high; else the phone form. */
+ *  least 436 px high; else the phone form. */
 export function reelsIsDeskForm(windowW: number, stageH: number, footLinePx: number): boolean {
   return windowW >= REELS_DESKTOP_MIN_PX && reelsRoomHeight(stageH, footLinePx) >= REELS_ROOM_MIN_H_PX;
 }
 
 /** Decision 2e (with the Fill button above Sound, amendment A): the first button of the middle group (Previous), measured from the
- *  column's top (the column is RH high): the column's middle (RH / 2 - 52) lifted by a ramp that is 0 at RH >= 552, 1 px per px of RH
- *  below that, and 56 px at RH <= 496, so the three groups never touch (8 px stay at RH = 440) and a live resize never snaps the
- *  buttons. The CSS token `--rl-mid-shift` (src/ui/reels-desktop/rl-04b.css) is `clamp(0px, 552px - RH, 56px)` and must stay equal to the
- *  clamp here. */
+ *  column's top (the column is RH high): the column's middle (RH / 2 - 52), but never lower than the bottom group (five buttons) allows
+ *  (RH - 7 b - 6 g: one gap stays above it) and never higher than packed under the list group's three buttons (3 b + 3 g). The CSS
+ *  (`.ts-reel-rail__group--mid` in src/ui/reels-desktop/rl-04b.css) is `max(3b + 3g, min(50% - 52px, 100% - 7b - 6g))` and must stay equal.
+ *  Continuous in RH, so a live resize never snaps the buttons. */
 export function reelsMiddleGroupTop(columnH: number): number {
-  const shift = Math.min(56, Math.max(0, 552 - columnH));
   const { button, gap } = reelsColumnMetrics(columnH);
-  // packed under the list group's three buttons (3 b + 3 g) while the column is compressed or exactly full (RH <= 496), else the centered place lifted by the ramp
-  return 3 * button + 3 * gap + Math.max(0, columnH / 2 - 52 - shift - 168);
+  return Math.max(3 * button + 3 * gap, Math.min(columnH / 2 - 52, columnH - 7 * button - 6 * gap));
 }

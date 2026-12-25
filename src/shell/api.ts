@@ -22,8 +22,8 @@
  * RULES (binding; a type cannot say them):
  * SH1 Scope (scope correction 1 items 1-9, 11, 14). The plugin draws Home, Feed, Reels (with the Feed's pager), the For
  *     you tuning reached from them, and the search results page. Everything else is Stash's own page with the theme
- *     applied: Settings, the list pages, Stash's Tasks page. No plugin settings page, no Appearance screen, no
- *     "Browse" heading, rail item or sheet.
+ *     applied: Settings, the list pages, Stash's Tasks page. Also the plugin's own settings screen (owner 2026-11-19; it
+ *     supersedes scope correction 1 items 1, 3 and 4). No "Browse" heading, rail item or sheet.
  * SH2 Navigation (items 7, 8, 11): Home, Reels, Feed (our labels and icons), then Stash's own sections, then Stash's own
  *     entries (Settings, Statistics, Help, Donate, Sign out). Stash's items carry Stash's OWN label and icon, read at
  *     run time from Stash (its message ids through its react-intl and its FontAwesome icons, via PluginApi); never a
@@ -64,7 +64,7 @@ function notBuilt(piece: string): never {
 
 /** The plugin's addresses (SH-01 routeTable.ts, a leaf). Home is Stash's front page "/" (replaced by a patch, SH-01
  *  frontPage.ts, not a registered route) AND the registered /plugins/toasty/home (the same screen). Every other path is
- *  under /plugins/toasty/ (Stash answers /plugin/... with 404). No settings route (scope correction 1). */
+ *  under /plugins/toasty/ (Stash answers /plugin/... with 404). The settings screen is the last two rows (owner 2026-11-19; reverses scope correction 1 item 1). */
 export { TOASTY_ROUTES } from "./routeTable";
 import type { TOASTY_ROUTES } from "./routeTable";
 export type RouteName = keyof typeof TOASTY_ROUTES;
@@ -87,6 +87,10 @@ export interface RouteQuery {
   readonly neverShow: Record<string, never>;
   readonly search: { readonly q?: string };
   readonly gallery: { readonly sort?: string; readonly image?: string; readonly list?: string };
+  readonly saved: Record<string, never>;
+  readonly savedList: Record<string, never>;
+  readonly settings: Record<string, never>;
+  readonly settingsSection: Record<string, never>;
 }
 export interface RouteParams {
   readonly home: Record<string, never>;
@@ -100,6 +104,10 @@ export interface RouteParams {
   readonly neverShow: Record<string, never>;
   readonly search: Record<string, never>;
   readonly gallery: { readonly galleryId: string };
+  readonly saved: Record<string, never>;
+  readonly savedList: { readonly id: string };
+  readonly settings: Record<string, never>;
+  readonly settingsSection: { readonly section: string };
 }
 /** Built (SH-01 routes.ts). routeHref(name, params, query?): string, the address of a route (under the page's base,
  *  DATA-CONTRACT rule 1); matchRoute(pathname): { name, params } | null, which route a location is (null: a page of
@@ -111,13 +119,13 @@ export { routeHref, matchRoute } from "./routes";
 // =====================================================================================================================
 
 /** The three ported screens, in this order (item 8). */
-export type ToastyNavId = "home" | "reels" | "feed";
+export type ToastyNavId = "home" | "reels" | "feed" | "saved";
 export interface ToastyNavItem {
   readonly kind: "toasty";
   readonly id: ToastyNavId;
   readonly label: Text;
   readonly icon: { readonly filled: IconName; readonly outline: IconName };
-  readonly route: "home" | "reels" | "feed";
+  readonly route: "home" | "reels" | "feed" | "saved";
 }
 /** Built (SH-02 nav.ts): TOASTY_NAV_ITEMS, Home, Reels, Feed with the app's labels and icons. */
 export { TOASTY_NAV_ITEMS } from "./nav";

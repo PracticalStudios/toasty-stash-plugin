@@ -9,9 +9,11 @@ export const SHELL_MESSAGES = {
   "webNavHomeLink": "Toasty Stash, go to Home",
   "webNavMenuButton": "Menu",
   "webNavReels": "Reels",
+  "webNavSaved": "Saved",
   "webNavTasksRunning": "{name}, tasks running",
   "webPageTitle": "{screen} · Toasty Stash",
   "webSearchLibrary": "Search",
+  "webSettings": "Toasty settings",
 } as const;
 
 export type ShellStringKey = keyof typeof SHELL_MESSAGES;

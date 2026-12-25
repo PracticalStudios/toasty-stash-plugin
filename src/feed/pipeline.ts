@@ -327,6 +327,8 @@ export class FeedPipeline {
   /** Keyset cursors of the backend's random order (ShuffleCursor): page 0 starts them over. */
   private indexCursor: string | null = null;
   private partialCursor: string | null = null;
+  /** The plain Random sort's seed: drawn with page 0 of a generation, kept for its later pages. */
+  private plainSeed: number | null = null;
   /** Bumped by reset() (fix 1, finding 5): a read that started before a reset never writes into the new list's pool,
    *  cursors or server page. */
   private epoch = 0;
@@ -585,12 +587,13 @@ export class FeedPipeline {
   /**
    * One page of a plain sort (:400-456): 40 per kind from the server with the filters and search, both kinds in
    * parallel; a failed kind contributes nothing; the page fails only when every kind asked failed; then shuffled.
-   * `random` draws a new seed per call. No gallery minimum.
+   * `random` draws a new seed with page 0 (a generation starts there) and keeps it for the later pages. No gallery minimum.
    */
   async sortedPage(a: {
     sort: FeedSort; mode: FeedFilterMode; filters: FeedFilters; page: number; hidden: ReadonlySet<string>;
   }): Promise<Result<FeedProducedPage>> {
-    const key = a.sort === "random" ? `random_${this.deps.random.nextInt(FeedConstants.sessionSeedRange)}` : a.sort;
+    if (a.sort === "random" && (a.page === 0 || this.plainSeed === null)) this.plainSeed = this.deps.random.nextInt(FeedConstants.sessionSeedRange);
+    const key = a.sort === "random" ? `random_${this.plainSeed}` : a.sort;
     const direction = a.sort === "title" ? "ASC" : "DESC";
     const per = FeedConstants.queryPageSize;
     const gql = this.deps.stash.gql;

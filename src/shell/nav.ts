@@ -14,12 +14,14 @@
 import * as React from "react";
 import type { NavItem, StashNavItem, ToastyNavItem } from "./api";
 import { webText } from "../ui/text";
+import { tws } from "../core/stringsShell";
 
-/** Home, Reels, Feed, in this order (item 8), with the app's names (navHome, navReels, navFeed) and glyphs. */
+/** Home, Reels, Feed, Saved, in this order (item 8), with the app's names (navHome, navReels, navFeed) and glyphs. */
 export const TOASTY_NAV_ITEMS: ReadonlyArray<ToastyNavItem> = [
   { kind: "toasty", id: "home", label: webText("webNavHome"), icon: { filled: "nav-home-filled", outline: "nav-home-outline" }, route: "home" },
   { kind: "toasty", id: "reels", label: webText("webNavReels"), icon: { filled: "nav-reels-filled", outline: "nav-reels-outline" }, route: "reels" },
   { kind: "toasty", id: "feed", label: webText("webNavFeed"), icon: { filled: "nav-feed-filled", outline: "nav-feed-outline" }, route: "feed" },
+  { kind: "toasty", id: "saved", label: webText("webNavSaved"), icon: { filled: "nav-saved-filled", outline: "nav-saved-outline" }, route: "saved" },
 ];
 
 /** Stash's sections in Stash's own order: menu id (also Stash's message id), page, Stash's own icon (its Font Awesome
@@ -123,7 +125,7 @@ export function expectedSections(menuItems: ReadonlyArray<string> | null): strin
 
 /** Pages of Stash that the side list opens without a reload (Stash's own links are router links). */
 export function isRouterEntry(item: StashNavItem): boolean {
-  return item.group === "section" || item.id === "stats" || item.id === "settings";
+  return "href" in item.target && item.id !== "logout";
 }
 
 /**
@@ -152,6 +154,8 @@ export function readStashNav(stash: unknown, menuItems: ReadonlyArray<string> | 
   const entry = (id: string, target: StashNavItem["target"]) => add(id, "entry", word(ENTRY[id][0]), ENTRY[id][1], target);
   entry("stats", { href: hrefOf("/stats") });
   entry("settings", { href: hrefOf("/settings") });
+  // The plugin's own settings screen (owner 2026-11-19), right below Stash's Settings; Stash's own gear-with-sliders icon.
+  word("settings") && add("tset", "entry", tws("webSettings"), ["faSliders"], { href: hrefOf("plugins/toasty/settings") });
   const helpButton = (): HTMLElement | null => doc.querySelector(BAR + " .navbar-nav > button.nav-utility") as HTMLElement | null;
   // Help opens Stash's own dialog through Stash's own (hidden) Help button: listed only when that button is there.
   if (env.openHelp || helpButton()) entry("help", { onPress: env.openHelp ?? (() => helpButton()?.click()) });

@@ -19,6 +19,7 @@ const esbuild = require("esbuild");
 const fs = require("fs");
 const path = require("path");
 const { scaleRemPlugin } = require("./tools/remPlugin.cjs");
+const { planTies, tiePlugin, norm: tieNorm } = require("./tools/chunkTies.cjs");
 
 const watch = process.argv.includes("--watch");
 const root = __dirname;
@@ -32,6 +33,8 @@ const bootFile = path.resolve(process.env.TOASTY_BOOT_FILE || path.join(root, "s
 // Env (tests): TOASTY_TAKEOVER_FILE, TOASTY_STUB_FILE.
 const stubFile = path.resolve(process.env.TOASTY_STUB_FILE || path.join(root, "src", "sceneopen", "stub.ts"));
 const takeoverFile = path.resolve(process.env.TOASTY_TAKEOVER_FILE || path.join(root, "src", "sceneopen", "Takeover.tsx"));
+// The early starter (src/early.ts): built on its own (no splitting) to dist/app/early.js; not part of the start-up budget. Env (tests): TOASTY_EARLY_FILE.
+const earlyFile = path.resolve(process.env.TOASTY_EARLY_FILE || path.join(root, "src", "early.ts"));
 const build = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
 
 // PluginApi.libraries names are Stash's (see src/stash/pluginApi.d.ts).
@@ -95,7 +98,7 @@ function screens() {
 }
 
 // Virtual entry "toasty-screen:<name>": re-exports the screen wrapped in SafeBoundary (render errors never blank Stash).
-const screenWrapPlugin = (byName) => ({
+const screenWrapPlugin = (byName, ties) => ({
   name: "toasty-screen-wrap",
   setup(b) {
     b.onResolve({ filter: /^toasty-screen:/ }, (a) => ({ path: a.path, namespace: "toasty-screen" }));
@@ -108,7 +111,8 @@ const screenWrapPlugin = (byName) => ({
       return {
         contents:
           `import * as React from "react"; import C from ${file}; import { SafeBoundary } from ${boundary}; import ${registerTexts};\n` +
-          `export default function ToastyScreen(props) { return React.createElement(SafeBoundary, null, React.createElement(C, props)); }`,
+          `export default function ToastyScreen(props) { return React.createElement(SafeBoundary, null, React.createElement(C, props)); }` +
+          (ties ? (ties.virt.get(a.path) || []).map((i) => `\nimport "toasty-tie:${i}";`).join("") : ""),
         resolveDir: root,
         loader: "ts",
       };
@@ -158,6 +162,9 @@ function uiCssFiles() {
 // the shell stylesheet: they go to dist/app/looks.css, loaded on demand when a look is chosen (src/shell/looks.ts). The source
 // file keeps every look (the gallery and the test harnesses read it whole).
 const LOOKS_RE = /\/\*\s*toasty:looks-start[\s\S]*?toasty:looks-end\s*\*\//g;
+// The tokens no shell rule and no boot code reads sit between "toasty:screens-start" and "toasty:screens-end" comments: they go to
+// the screens stylesheet instead (start-up size budget). Same selector and values as before; only the file they are in changes.
+const SCREENS_RE = /\/\*\s*toasty:screens-start[\s\S]*?toasty:screens-end\s*\*\//g;
 const tokensFile = path.join(root, "src", "core", "tokens.css");
 const { scaleRem } = require("./tools/stashRoot.cjs");
 function tokensPart(which) {
@@ -167,7 +174,7 @@ function tokensPart(which) {
       b.onLoad({ filter: /tokens\.css$/ }, (a) => {
         if (path.resolve(a.path).toLowerCase() !== path.resolve(tokensFile).toLowerCase()) return undefined;
         const text = fs.readFileSync(a.path, "utf8");
-        const part = which === "shell" ? text.replace(LOOKS_RE, "") : (text.match(LOOKS_RE) || []).join("\n");
+        const part = which === "shell" ? text.replace(LOOKS_RE, "").replace(SCREENS_RE, "") : (text.match(which === "screens" ? SCREENS_RE : LOOKS_RE) || []).join("\n");
         return { contents: scaleRem(part), loader: "css" };
       });
     },
@@ -182,7 +189,7 @@ function shellCssImports() {
   return importList([path.join(root, "src", "styles.css"), ...tokens, ...uiCssFiles().shell]);
 }
 function screensCssImports() {
-  return importList(uiCssFiles().screens);
+  return importList([...(fs.existsSync(tokensFile) ? [tokensFile] : []), ...uiCssFiles().screens]);
 }
 
 // Fonts (src/ui/fonts/*.woff2 + license) are copied to dist/app/fonts/; stylesheets reach them by the relative address
@@ -240,7 +247,7 @@ function assertNoStashLibraries(...metas) {
 }
 
 // Bytes a Stash page that is NOT ours loads: the entry script, the stylesheet, and src/shell/boot.ts with everything it
-// imports statically. Budget: package.json toasty.budgets.stashPageBytes (plan B9: 100 KB minified on every page; raised to 128 KiB on 2026-11-14 for the theme sheet: see ref/CONVENTIONS.md).
+// imports statically. Budget: package.json toasty.budgets.stashPageBytes (plan B9: 100 KB minified on every page; raised to 128 KiB on 2026-11-14 for the theme sheet and to 132 KiB on 2026-12-22 for the combined launch branch: see ref/CONVENTIONS.md).
 function stashPageBytes(entryBytes, cssBytes, appMeta) {
   let boot = 0, bootFiles = 0;
   const outs = appMeta ? appMeta.outputs : {};
@@ -270,7 +277,9 @@ async function run() {
   const hasBoot = fs.existsSync(bootFile);
   const screensCssFiles = uiCssFiles().screens;
   const hasTakeover = hasBoot && fs.existsSync(takeoverFile) && fs.existsSync(stubFile); // the takeover needs the shell (boot.js) as its frame
-  const manifest = { build, boot: hasBoot, takeover: hasTakeover, screensCss: screensCssFiles.length > 0, screens: list.map((s) => ({ name: s.name, routes: s.routes })) };
+  // The early starter (src/early.ts -> dist/app/early.js) and the merged shared chunks (tools/chunkTies.cjs) belong to the full build (with the shell).
+  const hasEarly = hasBoot && fs.existsSync(earlyFile);
+  const manifest = { build, boot: hasBoot, takeover: hasTakeover, early: hasEarly, screensCss: screensCssFiles.length > 0, screens: list.map((s) => ({ name: s.name, routes: s.routes })) };
 
   const entryJob = {
     ...common,
@@ -290,7 +299,7 @@ async function run() {
   const screensCssJob = {
     ...common,
     stdin: { contents: screensCssImports(), resolveDir: root, loader: "css" },
-    plugins: [scaleRemPlugin()],
+    plugins: [tokensPart("screens"), scaleRemPlugin()],
     external: FONT_EXTERNAL,
     outfile: path.join(out, "app", "screens.css"),
   };
@@ -335,12 +344,70 @@ async function run() {
   let appOutputs = {};
   let appMeta = null;
   if (Object.keys(entryPoints).length) {
-    const r = await esbuild.build(appJob);
+    let r;
+    if (hasEarly && !process.env.TOASTY_NO_TIES) {
+      // Plan on builds that are not written, then write the last one (an earlier pass's chunks must not stay in the output folder).
+      // Screens no link or button leads to may load more than before (tools/chunkTies.cjs): blank (the build's test screen) and the gallery page while it is the placeholder (src/viewer/flag.ts PLUGIN_GALLERY_PAGE = false).
+      const flagFile = path.join(root, "src", "viewer", "flag.ts");
+      const exempt = ["blank"].concat(fs.existsSync(flagFile) && /PLUGIN_GALLERY_PAGE\s*=\s*false/.test(fs.readFileSync(flagFile, "utf8")) ? ["gallery"] : []);
+      const state = { root, ties: new Map(), inject: new Map(), virt: new Map() };
+      const planJob = { ...appJob, write: false, plugins: [screenWrapPlugin(byName, state), stashGlobals, tiePlugin(state)] };
+      let meta = (await esbuild.build({ ...planJob, plugins: [screenWrapPlugin(byName), stashGlobals] })).metafile;
+      for (let pass = 0; pass < 6; pass++) {
+        const plan = planTies(meta, root, pass === 0 ? console.log : null, exempt, state);
+        if (!plan.length) break;
+        for (const g of plan) {
+          const id = String(state.ties.size);
+          state.ties.set(id, g);
+          for (const e of g.entries) {
+            const ep = meta.outputs[e].entryPoint;
+            const target = ep.startsWith("toasty-screen:") ? state.virt : state.inject;
+            const k = ep.startsWith("toasty-screen:") ? ep.replace(/^toasty-screen:/, "") : tieNorm(path.resolve(root, ep)); // the metafile names a virtual entry "<namespace>:<path>"
+            if (!target.has(k)) target.set(k, []);
+            target.get(k).push(id);
+          }
+        }
+        meta = (await esbuild.build(planJob)).metafile;
+      }
+      r = await esbuild.build({ ...appJob, plugins: planJob.plugins });
+    } else {
+      r = await esbuild.build(appJob);
+    }
     appMeta = r.metafile;
     assertSingleCopies(er.metafile, r.metafile);
     assertNoStashLibraries(er.metafile, r.metafile);
     appOutputs = r.metafile.outputs;
     fs.writeFileSync(out + ".meta.json", JSON.stringify(r.metafile));
+    if (hasEarly) {
+      // For each screen: its module and every chunk it imports (statically, transitively), as paths under dist/app: what the early starter preloads.
+      const outs = r.metafile.outputs;
+      const rel = (k) => k.replace(/\\/g, "/").slice(k.replace(/\\/g, "/").lastIndexOf("/app/") + 5);
+      const lists = {};
+      for (const s of list) {
+        const key = Object.keys(outs).find((k) => rel(k) === `screens/${s.name}.js`);
+        if (!key) continue;
+        const seen = new Set();
+        const stack = [key];
+        while (stack.length) {
+          const x = stack.pop();
+          if (seen.has(x) || !outs[x]) continue;
+          seen.add(x);
+          for (const i of outs[x].imports) if (i.kind === "import-statement") stack.push(i.path);
+        }
+        lists[s.name] = [rel(key), ...[...seen].filter((k) => k !== key).sort((a, b) => outs[b].bytes - outs[a].bytes).map(rel)];
+      }
+      const er2 = await esbuild.build({
+        ...common,
+        format: "esm",
+        entryPoints: [earlyFile],
+        outfile: path.join(out, "app", "early.js"),
+        metafile: true,
+        define: { ...common.define, __TOASTY_PRELOAD__: JSON.stringify(lists) },
+        plugins: [stashGlobals, manifestPlugin(manifest)],
+      });
+      assertNoStashLibraries(er2.metafile);
+      fs.writeFileSync(out + ".early-meta.json", JSON.stringify(er2.metafile));
+    }
   } else {
     assertNoStashLibraries(er.metafile);
   }

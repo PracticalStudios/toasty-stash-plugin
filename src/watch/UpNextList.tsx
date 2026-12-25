@@ -86,6 +86,7 @@ import { Skeleton } from "../ui/Skeleton";
 import { Spinner } from "../ui/Spinner";
 import { resolveText, text } from "../ui/text";
 import { UpNextFeed } from "./upNextFeed";
+import { cardPrefs } from "../core/cardPrefs";
 import type { UpNextState } from "./upNextFeed";
 import { WatchLayoutContext, WatchUpNextHostContext } from "./Shell";
 
@@ -147,6 +148,9 @@ export interface UpNextListProps {
   readonly onOpenPerformer: (performerId: string) => void;
   /** True for the page's own list: it may continue under the two columns (only where the shell offers the host). The panel's list does not pass it. */
   readonly split?: boolean;
+  /** Play all (PlayAll.tsx): what stands before the cards, in the first column: one card's place, or `span` rows of it (the opened list); `full` takes
+   *  the whole width. With it the list never cross-fades (the lead would blink with it). */
+  readonly lead?: { readonly node: React.ReactNode; readonly span: number; readonly full?: boolean } | undefined;
 }
 
 function CardSlots(props: { readonly st: UpNextState; readonly ghost: boolean; readonly from: number; readonly to: number } & Pick<UpNextListProps, "hrefOf" | "onPick" | "onOpenPerformer">): React.ReactElement {
@@ -160,7 +164,7 @@ function CardSlots(props: { readonly st: UpNextState; readonly ghost: boolean; r
     const playing = c.id === st.playingId;
     slots.push(
       <div key={c.id} className={"ts-upnext__slot" + (playing ? " is-playing" : "")} data-testid={ghost ? undefined : "watch-upnext-card"} data-scene-id={c.id}>
-        <RowCard componentId="C-H21" item={itemOf(c)} variant="scene" showPerformer={true} organizedBadge={false} previewEnabled={!ghost}
+        <RowCard componentId="C-H21" item={itemOf(c)} variant="scene" showPerformer={true} organizedBadge={cardPrefs().showOrganizedBadge} previewEnabled={!ghost}
           valueOverride={playing ? resolveText(text("playerNowPlaying")) : undefined}
           href={ghost ? undefined : hrefOf(c)} onPress={ghost ? undefined : () => onPick(c)}
           onOpenPerformer={ghost ? undefined : onOpenPerformer} disabled={ghost || playing ? true : undefined} />
@@ -243,7 +247,13 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
   const ctxColsRef = React.useRef(ctxCols);
   ctxColsRef.current = ctxCols;
   const setK = (nk: number): void => setSp({ k: nk, c: ctxColsRef.current });
-  const sideEnd = splitOn ? Math.min(Math.max(k, 1) * cols, total) : total;
+  const lead = props.lead;
+  const used = lead === undefined ? 0 : Math.max(1, lead.span); // the places the lead takes among the rows of the first columns
+  const spanned = lead !== undefined && lead.span > 1;
+  const minRows = lead === undefined ? 1 : spanned ? lead.span : cols === 1 ? 2 : 1;
+  const leadRef = React.useRef({ used, spanned, minRows });
+  leadRef.current = { used, spanned, minRows };
+  const sideEnd = splitOn ? Math.max(0, Math.min(Math.max(k, minRows) * cols - used, total)) : total;
   const colsRef = React.useRef(cols);
   colsRef.current = cols;
   const formRef = React.useRef(form);
@@ -292,10 +302,11 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
     const fm = formRef.current;
     const edge = info.getBoundingClientRect().bottom;
     const end = edge - 0.01;
-    const kids = list.children;
+    const ld = leadRef.current;
+    const kids = ld.spanned ? Array.from(list.children).slice(1) : list.children; // a spanning lead is not a row of its own
     const n = kids.length;
     if (n === 0) return null;
-    const tot = totalRef.current;
+    const tot = totalRef.current + ld.used; // the places of the whole list
     const c = colsRef.current;
     const width = page === null ? 0 : (page as HTMLElement).clientWidth;
     const top0 = kids[0].getBoundingClientRect().top;
@@ -303,9 +314,12 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
     for (let i = 0; i < n; i++) b.push(kids[i].getBoundingClientRect().bottom);
     // ROWS: R rows drawn (the last one may be short only when it holds the list's end); a row's bottom is its lowest card's (cards of one row
     // may differ in height); totRows rows hold the whole list
-    const R = Math.ceil(n / c);
+    const tops: number[] = [];
+    if (ld.spanned) for (let i = 0; i < n; i++) { const y = Math.round(kids[i].getBoundingClientRect().top); if (!tops.some((v) => Math.abs(v - y) < 3)) tops.push(y); }
+    const R = ld.spanned ? tops.length : Math.ceil(n / c);
     const rb: number[] = [];
-    for (let r = 0; r < R; r++) {
+    if (ld.spanned) for (const y of tops) { let m = 0; for (let i = 0; i < n; i++) if (Math.abs(kids[i].getBoundingClientRect().top - y) < 3 && b[i] > m) m = b[i]; rb.push(m); }
+    else for (let r = 0; r < R; r++) {
       let m = b[r * c];
       for (let i = r * c + 1; i < Math.min(n, r * c + c); i++) if (b[i] > m) m = b[i];
       rb.push(m);
@@ -340,13 +354,14 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
     const fromRest = chainRef.current.length === 0 && restedRef.current;
     let t = -1;
     for (let r = 0; r < R; r++) if (rb[r] >= end) { t = r + 1; break; }
-    if (t < 0 && n >= tot) t = R;
+    if (t < 0 && n >= (ld.spanned ? totalRef.current : tot)) t = R;
     if (t < 0) {
       const pitch = R >= 2 ? (rb[R - 1] - rb[0]) / (R - 1) : rb[0] - top0;
       const need = pitch > 0 ? Math.ceil((end - rb[R - 1]) / pitch) : R;
       const add = Math.max(1, need, growRef.current * 2);
       t = Math.min(totRows, R + add);
     }
+    if (ld.used > 0) t = Math.max(t, Math.min(ld.minRows, totRows)); // the lead's rows are always beside the video
     if (t === R) {
       endChain();
       restedRef.current = true;
@@ -448,7 +463,7 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
   const lastRef = React.useRef<UpNextState>(st);
   const [ghost, setGhost] = React.useState<UpNextState | null>(null);
   React.useLayoutEffect(() => {
-    if (st.generation !== lastRef.current.generation && lastRef.current.items.length > 0) {
+    if (props.lead === undefined && st.generation !== lastRef.current.generation && lastRef.current.items.length > 0) {
       if (!reducedMotion()) setGhost(lastRef.current); // reduced motion: no ghost, the new cards replace the old at once
     }
     lastRef.current = st;
@@ -475,20 +490,29 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
     return () => io.disconnect();
   }, [feed, st.items.length, st.loadingMore, st.moreFailed, hasCards, contCount > 0]);
 
+  const listClass = "ts-upnext__list" + (lead !== undefined || (!firstAppearance && st.generation === mountGen.current) ? " is-still" : "");
+  const swap = st.generation % 2 === 0 ? "a" : "b";
+  const leadEl = lead === undefined ? null : (
+    <div key="lead" className="ts-pa__lead" style={lead.full === true ? { gridColumn: "1 / -1" } : spanned ? { gridRow: "span " + lead.span } : undefined}>{lead.node}</div>
+  );
+  // With a lead the status lines stand in the same grid as the cards, so the lead stays mounted when the cards land.
+  const withLead = (status: React.ReactElement): React.ReactElement => (lead === undefined ? status : (
+    <div className="ts-upnext" data-testid="watch-upnext-list" data-generation={st.generation}>
+      <div ref={sideListRef} className={listClass} data-swap={swap}>{leadEl}{status}</div>
+    </div>
+  ));
   if (!hasCards) {
     if (st.failed) {
-      return (
+      return withLead(
         <div data-testid="watch-upnext-failed">
           <QuietLine text={text("playerUpNextFailed")} action={{ text: text("playerRetry"), onPress: () => feed.retry() }} />
-        </div>
+        </div>,
       );
     }
-    if (st.loading || !st.started) return <SkeletonCards />;
+    if (st.loading || !st.started) return withLead(<SkeletonCards />);
     // Read and nothing came back: the app's empty line (playerUpNextNone), the same one the slot draws without children.
-    return <p className="ts-watch-upnext__empty" data-testid="watch-upnext-empty">{resolveText(text("playerUpNextNone"))}</p>;
+    return withLead(<p className="ts-watch-upnext__empty" data-testid="watch-upnext-empty">{resolveText(text("playerUpNextNone"))}</p>);
   }
-  const listClass = "ts-upnext__list" + (!firstAppearance && st.generation === mountGen.current ? " is-still" : "");
-  const swap = st.generation % 2 === 0 ? "a" : "b";
   const ghostTotal = ghost !== null ? ghost.items.length + ghost.gap : 0;
   const slotProps = { hrefOf, onPick, onOpenPerformer };
   // the loading row, the failed row and the next-page trigger: after the last entry (the continuation's end when there is one)
@@ -509,6 +533,7 @@ export function UpNextList(props: UpNextListProps): React.ReactElement {
   return (
     <div className="ts-upnext" data-testid="watch-upnext-list" data-generation={st.generation}>
       <div ref={sideListRef} className={listClass} data-swap={swap}>
+        {leadEl}
         <CardSlots st={st} ghost={false} from={0} to={sideEnd} {...slotProps} />
       </div>
       {ghost !== null ? (

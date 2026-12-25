@@ -6,8 +6,8 @@
  * src/shell/screenServices.ts (the data layer, store, likes, library copy, For you service and the one toast host).
  *
  * Kept for the page load (as Home): the controller (its list and place), the preview pool and the sound state, the gallery
- * caches and the card actions. The list's place on Back is kept by the windowed list itself (createListRestore, id
- * "feed:<sort>|<mode>"); the controller's own saved place (FeedPlace) serves a reload.
+ * caches and the card actions. The Feed's place has ONE store, the controller's saved place (FeedPlace, Platform.kv); the
+ * windowed list reads and writes it through an adapter (Back, reload, close-reopen alike).
  *
  * Not in the thin version (later pieces; their props stay unset): the filter window and saved filters (FD-11, FD-14L: the
  * filter button only logs), the Never show window (FY-06: its menu row is left out), the full-screen pager (IN-01: a click
@@ -25,6 +25,7 @@
 import * as React from "react";
 import { useHistory } from "react-router-dom";
 import type { FeedItem, ItemKey } from "../core/api";
+import { galleryDisplayTitle } from "../core/galleryTitle";
 import { isConnectivityError } from "../core/errors";
 import { ForYouLearning, learningOf } from "../engine/api";
 import type { FeedFilterMode } from "../engine/api";
@@ -32,6 +33,7 @@ import type { FoldSurface } from "../foryou/api";
 import { useNeverChooser } from "../foryou/NeverPicker";
 import type { ChooseNever } from "../foryou/NeverPicker";
 import { createPreviewPool } from "../player/pool";
+import { directStreamUrlOf } from "../player/streams";
 import { bindUserGesture, createSoundState } from "../player/sound";
 import type { PreviewPool, SoundState } from "../player/api";
 import { feedVideoTarget, stashHref } from "../home/itemOpen";
@@ -42,6 +44,7 @@ import { feedSortValue } from "./sortValue";
 import { withOpenInNewTab } from "../ui/cardMenus";
 import { Menu } from "../ui/Menu";
 import { LikeButton } from "../ui/LikeButton";
+import { useSaveSlot } from "../ui/useSaveSlot";
 import { Fold } from "../ui/Fold";
 import type { InfoSheetProps, LinkChipsProps, ListEndProps, MenuItemSpec, PressInfo } from "../ui/props";
 import { resolveText, text } from "../ui/text";
@@ -50,9 +53,9 @@ import type { ScreenServices } from "../shell/screenServices";
 import { ScreenToast } from "../shell/ScreenToast";
 import { ScreenFrame } from "../shell/ScreenFrame";
 import { TOASTY_ROUTES } from "../shell/routeTable";
-import type { FeedController, FeedViewState } from "./api";
+import type { FeedController, FeedPlace, FeedViewState } from "./api";
 import { FEED_SORTS } from "./api";
-import { createFeedController, feedViewSort } from "./controller";
+import { createFeedController, feedPlaceTailOk, feedViewSort } from "./controller";
 import { createFeedActions, feedCardMenu, feedFoldStateOf } from "./actions";
 import type { FeedActions } from "./api";
 import { useFeedPreviews } from "./previews";
@@ -60,7 +63,9 @@ import { FEED_WIDTH_STEPS_PX, FeedList, FeedListHold, createFeedCardElements, fe
 import type { FeedCardElements, FeedCardSlotContext } from "./FeedList";
 import { FeedToolbar } from "./Toolbar";
 import { keepFocusClear } from "../ui/keepFocusClear";
-import { FeedEmptyBlock, FeedErrorBlock, FeedFirstLoadSkeleton, FeedOfflineBlock } from "./FeedStates";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
+import { usePaneKey } from "../ui/usePaneKey";
+import { FeedEmptyBlock, FeedErrorBlock, FeedFirstLoadSkeleton, FeedOfflineBlock, FeedSlowBlock } from "./FeedStates";
 import { SceneCard } from "./SceneCard";
 import { CardHeaderRow, NotForMeButton, metaOf } from "./CardParts";
 import type { SceneHeaderProps } from "./CardParts";
@@ -69,6 +74,7 @@ import { GalleryCard, useGalleryPictures } from "./GalleryCard";
 import {
   createCollageCache, createPreparedGalleries, GALLERY_PREP_CAP_MS, galleryPicturesFor, prepGalleryOf, prepareFeedGalleriesWithin,
 } from "./galleryPrep";
+import { FEED_SLOW_WAIT_MS } from "./constants";
 import type { CollageCache, PrepGallery, PreparedGalleries, PreparedPicture, ReadGalleryImages } from "./galleryPrep";
 import { effectiveBatchSize, feedGridSizes, galleryBadgeCount, resolvedGridSize } from "./albumLayout";
 import type { FeedCardShape } from "./cardHeight";
@@ -92,6 +98,7 @@ import { feedFiltersBadgeCount, feedFiltersConstrained } from "./api";
 import { USE_PLUGIN_VIEWER } from "../viewer/flag";
 import { isViewerCovering, onViewerCovering } from "../viewer";
 import { setGridContext } from "../viewer/gridContext";
+import { markListRead } from "../ui/listsRead";
 import { viewerController } from "../viewer/open";
 import type { ViewerOrigin } from "../viewer/open";
 import { openGalleryInViewer, rectOf, reportListRestored } from "../home/viewerOpen";
@@ -136,6 +143,7 @@ ensureScreensStylesheet();
 
 function feedSession(): FeedSession {
   if (session !== null) return session;
+  markListRead("feed");
   const s = screenServices();
   const controller = createFeedController({
     platform: s.platform, online: s.online, stash: s.stash, backend: s.backend, index: s.index, store: s.store,
@@ -216,10 +224,7 @@ function titleOf(item: FeedItem): string {
     return item.scene.files.length > 0 ? item.scene.files[0].basename : item.post.title;
   }
   if (item.gallery !== null) {
-    const t = item.gallery.title;
-    if (t !== null && t !== "") return t;
-    if (item.gallery.files.length > 0) return item.gallery.files[0].basename;
-    return item.gallery.folder ? item.gallery.folder.path.split(/[\\/]/).pop() ?? item.post.title : item.post.title;
+    return galleryDisplayTitle(item.gallery);
   }
   return item.post.title;
 }
@@ -476,6 +481,27 @@ function FoldedCard(props: { readonly h: FeedSession; readonly item: FeedItem; r
   return <Fold componentId="C-F54" fold={st.fold}>{props.children}</Fold>;
 }
 
+/** The playing strip's numbers (app: _PlayingStrip, feed_scene_overlays.dart): the playing card's own video element, its position over its length
+ *  (the real file's, V5), read at the element's timeupdate (about 4 a second) while the card plays. Null when the card does not play or the length is unknown. */
+function usePlayingProgress(containerFor: () => HTMLElement | null, playing: boolean): { fraction: number; leftSec: number; markers: ReadonlyArray<number> } | null {
+  const [p, setP] = React.useState<{ fraction: number; leftSec: number; markers: ReadonlyArray<number> } | null>(null);
+  React.useEffect(() => {
+    if (!playing) { setP(null); return undefined; }
+    const v = containerFor()?.querySelector("video") ?? null;
+    if (v === null) return undefined;
+    const read = (): void => {
+      const d = v.duration;
+      if (!Number.isFinite(d) || d <= 0) return;
+      const t = Math.min(d, Math.max(0, v.currentTime));
+      setP((prev) => (prev !== null && Math.abs(prev.fraction - t / d) < 0.001 ? prev : { fraction: t / d, leftSec: d - t, markers: [] }));
+    };
+    v.addEventListener("timeupdate", read);
+    read();
+    return () => v.removeEventListener("timeupdate", read);
+  }, [containerFor, playing]);
+  return playing ? p : null;
+}
+
 function SceneSlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotContext; readonly d: CardDeps }): React.ReactElement {
   const { item, ctx, d } = props;
   const key = item.post.key;
@@ -494,7 +520,11 @@ function SceneSlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotC
   const rightClick = React.useRef(false);
   const card = previews.stateOf(key);
   const muted = card !== null ? card.muted : true;
+  const containerOf = React.useCallback(() => d.h.elements.containerFor(key), [d.h, key]);
+  const progress = usePlayingProgress(containerOf, sceneMediaState(card) === "playing");
   const scene = item.scene;
+  // P5b: the Save button (video cards only: this slot is a scene's). The card's own group links tell it the saved state before the server is asked.
+  const save = useSaveSlot(item.post.id, (scene as { groups?: ReadonlyArray<{ group: { id: string } }> } | null | undefined)?.groups?.map((g) => g.group.id) ?? []);
   const file = scene && scene.files.length > 0 ? scene.files[0] : null;
   const media = (
     <SceneMedia
@@ -504,7 +534,7 @@ function SceneSlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotC
       studioId={item.post.studio ? item.post.studio.id : null}
       resolution={file !== null && file.height > 0 ? file.height + "p" : null}
       durationSec={file !== null ? file.duration : item.post.duration}
-      progress={null}
+      progress={progress}
       muted={muted}
       soundBlocked={d.h.sound.view().blocked}
       containerRef={ctx.mediaRef}
@@ -523,6 +553,7 @@ function SceneSlot(props: { readonly item: FeedItem; readonly ctx: FeedCardSlotC
         meh={d.view.meh.has(key)}
         onLike={() => d.h.actions.toggleLike(item, watchedOf(d.h, item))}
         onMeh={() => d.h.actions.toggleMeh(item)}
+        save={save}
       />
       </FoldedCard>
     </div>
@@ -612,6 +643,12 @@ interface MenuState {
 const LEFT_AT = new Map<string, number>();
 /** "At the top": the page scrolled this many pixels or fewer. */
 const AT_TOP_PX = 4;
+/** The saved place the list is given at its mount: none when there is none, and none for a place at index 0 that is AT THE TOP
+ *  (leftAtPx: the page's scroll when the Feed was left, 0 when unknown; at most AT_TOP_PX px counts as the top). */
+export function feedPlaceToTake(p: FeedPlace | null, leftAtPx: number): FeedPlace | null {
+  if (p === null) return null;
+  return p.index > 0 || leftAtPx > AT_TOP_PX ? p : null;
+}
 
 const COLUMNS_KEY = "toasty.feed.columns";
 function readColumnsChoice(kv: { getString(k: string): string | null }): 1 | 2 {
@@ -861,10 +898,13 @@ export default function Feed(): React.ReactElement {
       mediaFor: (key) => {
         const it = itemsRef.current.get(key);
         if (it === undefined || it.post.type !== "scene") return null;
-        const src = s.stash.mediaUrl(it.scene ? it.scene.paths.preview : it.post.previewUrl);
+        // Owner 2026-12-08, as the app (feed_previews.dart: _source = originalSource): the card plays the scene's ORIGINAL file, muted and
+        // looping, from the start; never Stash's preview clip and never a converted stream (no fallback address; previews.ts, rule V5).
+        // The card holds no sceneStreams list, so the Direct stream's address is made from the card's own addresses (directStreamUrlOf).
+        const shot = s.stash.mediaUrl(it.scene ? it.scene.paths.screenshot : it.post.screenshotUrl);
+        const src = s.stash.mediaUrl(it.post.streamUrl)
+          ?? directStreamUrlOf(shot ?? s.stash.mediaUrl(it.scene ? it.scene.paths.preview : it.post.previewUrl));
         if (src === null) return null;
-        // Owner 2026-11-15: while scrolling a card plays ONLY the preview clip, never the scene's real file (no fallback
-        // to paths.stream). A missing, failing or slow preview leaves the card on its still picture (previews.ts, rule V5).
         return { src, fallbackSrc: null, startSec: 0 };
       },
       containerFor: (key) => h.elements.containerFor(key),
@@ -933,6 +973,14 @@ export default function Feed(): React.ReactElement {
   const shownItems = React.useMemo(() => (cut === view.items.length ? view.items : view.items.slice(0, cut)), [view.items, cut]);
   const listItems = React.useMemo(() => shownItems.map((it) => ({ key: it.post.key, isScene: it.post.type === "scene" })), [shownItems]);
   const held = cut < view.items.length;
+  // The controller's restore index goes to the list only when enough of the SHOWN list (it can be cut at a gallery card still being prepared)
+  // follows that card to put it at the top: else the page is too short, the browser clamps the scroll and the card stays low when the rest arrives.
+  const listRestoreIndex = view.restoreIndex !== null && !feedPlaceTailOk(shownItems.length, view.restoreIndex, view.exhausted && !held) ? null : view.restoreIndex;
+  // The keys the list holds now (a part of the controller's list while a gallery card is still being prepared): a saved place is brought back by the list only when its card is one of these.
+  const withheldRef = React.useRef(false);
+  withheldRef.current = view.restoreIndex !== null && listRestoreIndex === null;
+  const listKeysRef = React.useRef(listItems);
+  listKeysRef.current = listItems;
 
   const galleryMediaHeightPx = React.useCallback((key: ItemKey, cardW: number): number | null => {
     const it = itemsRef.current.get(key);
@@ -1127,11 +1175,17 @@ export default function Feed(): React.ReactElement {
     const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setMenu({ item, index, anchor: info_.at ?? active, rightClick });
   }, []);
+  // The greyed rows follow a change of the connection while the menu is open.
+  const [isOnline, setIsOnline] = React.useState<boolean>(() => s.online.isOnline());
+  React.useEffect(() => {
+    setIsOnline(s.online.isOnline());
+    return s.online.subscribe((on) => setIsOnline(on));
+  }, [s.online]);
   const menuItems = React.useMemo<MenuItemSpec[]>(() => {
     if (menu === null) return [];
-    const rows = feedCardMenu(h.actions, menu.item, menu.index);
+    const rows = feedCardMenu(h.actions, menu.item, menu.index, !isOnline);
     return menu.rightClick ? withOpenInNewTab(rows, new URL(hrefOfItem(menu.item), document.baseURI).toString()) : rows;
-  }, [menu, h]);
+  }, [menu, h, isOnline]);
 
   // ---- the place: the controller's (a reload) and the windowed list's (Back) ----
   const sort = feedViewSort(view);
@@ -1147,13 +1201,41 @@ export default function Feed(): React.ReactElement {
   // A layout effect: its cleanup runs before the page's content is taken out, so the scroll position is still the reader's
   // (a passive effect's cleanup runs after the page shrank and the browser moved the scroll to the top).
   React.useLayoutEffect(() => () => { LEFT_AT.set(listIdRef.current, window.scrollY); }, []);
+  // ONE place store: the controller's (Platform.kv, written by onPlace as the reader scrolls, and by the list on leaving). The windowed
+  // list's own store (toasty.listPlace.feed:...) is not used by the Feed: this adapter hands the list the controller's place at its mount
+  // and holds the controller's saves until the list has brought it back (a first paint at the top must not overwrite it).
+  const placeSpoke = React.useRef(false);
   const restore = React.useMemo(() => ({
-    store: { ...s.restore, take: (id: string) => {
-      const p = s.restore.take(id);
-      return p !== null && (p.index > 0 || (LEFT_AT.get(id) ?? 0) > AT_TOP_PX) ? p : null;
-    } },
+    store: {
+      // The list's own save (on leaving and at pagehide) names the list's anchor card, which can be the card ABOVE the reader's (the anchor
+      // of a card a few px below the bar is the row before it), and it would overwrite the card onPlace stored as the reader scrolled (the
+      // first card in view). Once onPlace has spoken in this mount it is the one writer.
+      save: (_id: string, p: { index: number; key: string | null }) => {
+        if (placeSpoke.current) return;
+        c.saveScrollIndex({ index: p.index + c.view().droppedHead, key: p.key });
+      },
+      take: (id: string) => {
+        c.releasePlace(); // a hold of an earlier mount that was never released
+        const p = feedPlaceToTake(c.savedPlace(), LEFT_AT.get(id) ?? 0);
+        if (p === null) return null;
+        // A card that is not in the list yet (the first paint is a part of the list, and the list itself is cut at a gallery card that is still
+        // being prepared): the list is not told an index (it would put the reader on whatever card sits there); the controller waits for the
+        // card, then tells the list to scroll to it.
+        // Also a card with fewer than FEED_PLACE_TAIL cards after it: the page is too short to put it at the top and the browser's clamp would
+        // leave it low for good, so the list is told once more cards are read.
+        const at = p.key === null ? 0 : listKeysRef.current.findIndex((i) => i.key === p.key);
+        const v = c.view();
+        const ended = v.exhausted && listKeysRef.current.length >= v.items.length; // the list on screen is the whole list
+        if (p.key !== null && (at < 0 || !feedPlaceTailOk(listKeysRef.current.length, at, ended)) && !ended) {
+          c.awaitPlace(p);
+          return null;
+        }
+        c.holdPlace();
+        return p;
+      },
+    },
     listId,
-  }), [s, listId]);
+  }), [c, listId]);
   // IV-18 (the viewer's host, H3): a reload on a viewer address opens the viewer once the list has taken its saved place. The windowed
   // list takes it in a layout effect when it mounts; this is a NORMAL effect, which runs after it. Also reported when the Feed shows a
   // state instead of a list (nothing to restore), so the host never waits its 1500 ms for it.
@@ -1161,7 +1243,25 @@ export default function Feed(): React.ReactElement {
   React.useEffect(() => {
     if (listDrawn) reportListRestored(router.location.pathname);
   }, [listDrawn, router]);
+  // The reader's own input ends a wait for a saved place (never moved by a place coming late).
+  React.useEffect(() => {
+    // An index the Feed is withholding from a cut or short list is dropped with the wait: a later growth must not jump a reader who has moved.
+    const end = (): void => c.releasePlace(withheldRef.current);
+    window.addEventListener("wheel", end, { passive: true });
+    window.addEventListener("keydown", end);
+    window.addEventListener("mousedown", end);
+    window.addEventListener("pointerdown", end); // touch and pen presses (a mouse press fires both: releasing twice is harmless)
+    window.addEventListener("touchstart", end, { passive: true });
+    return () => {
+      window.removeEventListener("wheel", end);
+      window.removeEventListener("keydown", end);
+      window.removeEventListener("mousedown", end);
+      window.removeEventListener("pointerdown", end);
+      window.removeEventListener("touchstart", end);
+    };
+  }, [c]);
   const onPlace = React.useCallback((index: number, key: ItemKey | null) => {
+    placeSpoke.current = true;
     c.saveScrollIndex({ index: index + c.view().droppedHead, key });
   }, [c]);
 
@@ -1190,13 +1290,28 @@ export default function Feed(): React.ReactElement {
   // ---- the body: states or the list ----
   const phase = view.phase;
   const offline = view.failure !== null && isConnectivityError(view.failure);
+  // Only placeholders for 8 s: the words and a Retry replace the skeleton (the cards replace them whenever they come).
+  const waitingFirst = (phase === "starting" || phase === "loading" || phase === "building") && view.items.length === 0;
+  const [slowWait, setSlowWait] = React.useState(false);
+  React.useEffect(() => {
+    if (!waitingFirst) { setSlowWait(false); return undefined; }
+    const t = s.platform.scheduler.setTimeout(() => setSlowWait(true), FEED_SLOW_WAIT_MS);
+    return () => s.platform.scheduler.clearTimeout(t);
+  }, [waitingFirst, s]);
   let body: React.ReactNode;
-  if ((phase === "idle" || phase === "starting" || phase === "loading" || phase === "building") && view.items.length === 0
+  let bodyKey = "content"; // the state shown: a change crossfades (PaneCrossfade, 150 ms); more cards or a refresh of the same list never do
+  if (waitingFirst && slowWait) {
+    bodyKey = "slow";
+    body = <FeedListHold><FeedSlowBlock onRetry={() => void c.refresh()} /></FeedListHold>;
+  } else if ((phase === "idle" || phase === "starting" || phase === "loading" || phase === "building") && view.items.length === 0
     || (phase === "ready" && shownItems.length === 0 && held)) {
+    bodyKey = "loading";
     body = <FeedFirstLoadSkeleton columns={columns} />;
   } else if (phase === "error" && view.items.length === 0) {
+    bodyKey = "error";
     body = <FeedListHold>{offline ? <FeedOfflineBlock /> : <FeedErrorBlock failure={view.failure} onReload={() => void c.retry()} />}</FeedListHold>;
   } else if (phase === "empty" || (phase === "ready" && view.items.length === 0 && view.exhausted)) {
+    bodyKey = "empty";
     body = (
       <FeedListHold>
         <FeedEmptyBlock constrained={feedFiltersConstrained(view.filters)} onClearFilters={clearFilters} />
@@ -1209,7 +1324,7 @@ export default function Feed(): React.ReactElement {
         columns={columns}
         maxCardPx={maxCardPx}
         generation={view.generation}
-        restoreIndex={view.restoreIndex}
+        restoreIndex={listRestoreIndex}
         droppedHead={view.droppedHead}
         end={endOf(view, held)}
         renderCard={() => null}
@@ -1234,6 +1349,7 @@ export default function Feed(): React.ReactElement {
     );
   }
 
+  const paneKey = usePaneKey(bodyKey);
   const paused = sort === "smart" && learningOf(view.settings) === ForYouLearning.paused;
 
   return (
@@ -1245,6 +1361,7 @@ export default function Feed(): React.ReactElement {
           sortForm={widthPx >= 600 || widthPx === 0 ? "labelled" : "icon"}
           badge={feedFiltersBadgeCount(view.filters)}
           disabled={phase === "idle" || phase === "starting"}
+          refreshDisabled={phase === "idle"}
           paused={paused}
           onMode={(m: FeedFilterMode) => c.setMode(m)}
           onSort={() => { setSortAnchor(document.querySelector<HTMLElement>('.ts-feed-toolbar [data-component="C-F05"]')); setSortOpen(true); }}
@@ -1263,7 +1380,7 @@ export default function Feed(): React.ReactElement {
           onRefresh={onRefresh}
           refreshing={refreshing}
         />
-        {body}
+        <PaneCrossfade contentKey={paneKey}>{body}</PaneCrossfade>
       </div>
       <SortSheet open={sortOpen} sorts={FEED_SORTS} current={sort} onSelect={(x) => c.setSort(x)}
         onDismiss={() => setSortOpen(false)} overlays={overlays} anchor={sortAnchor}

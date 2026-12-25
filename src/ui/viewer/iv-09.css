@@ -1,0 +1,13 @@
+/* IV-09: the zoom layer (C-IV04, C-IV05). The photo's transform is written by src/viewer/zoomController.ts straight to .ts-iv8__zoom (transform only,
+   never layout); the layer carries data-zoomed while the photo is zoomed and data-panning during a drag. Cursor: grab, grabbing (IV-073). */
+.ts-iv19[data-zoomed] .ts-iv-pager__page[data-current] { cursor: grab; }
+.ts-iv19[data-panning], .ts-iv19[data-panning] .ts-iv-pager__page[data-current] { cursor: grabbing; }
+.ts-iv19[data-panning] { user-select: none; -webkit-user-select: none; }
+
+/* the zoom cluster: minus, the percent (a press fits the photo) and plus; at the bottom start (C-IV04), only while zoomed; the kit's glass on media */
+.ts-iv__zoom { position: absolute; z-index: 4; inset-inline-start: var(--ts-space-4); bottom: var(--ts-space-4); width: max-content; display: flex; align-items: center; gap: 2px;
+  padding: 2px; border-radius: 999px; background: var(--ts-media-pill); color: var(--ts-media-ink); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.ts-iv__zoom-btn { min-width: var(--ts-touch, 48px); min-height: var(--ts-touch, 48px); padding: 0 12px; border: 0; border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 1.125rem; line-height: 1; cursor: pointer; }
+.ts-iv__zoom-btn:hover { background: var(--ts-media-hover-layer); }
+.ts-iv__zoom-btn:focus-visible { outline: var(--ts-focus-ring-w, 2px) solid var(--ts-media-accent); outline-offset: -2px; }
+.ts-iv__zoom-pct { font-size: 0.875rem; min-width: 4rem; font-variant-numeric: tabular-nums; }

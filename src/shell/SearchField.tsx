@@ -22,12 +22,13 @@ import { searchHref, searchRouteOf } from "../search/address";
 import { bindSearchSlash } from "./searchKey";
 import { noteUserSearch, releaseUserSearchUnless } from "../search/suggest/intent";
 import type { SuggestHandle, SuggestProps, SuggestState } from "../search/suggest/Suggest";
+import { loadOrReload } from "../ui/staleChunk";
 
 // SG-01: the suggestion panel is loaded on the field's first focus (never at start-up; budget). It is a module of the screens side.
 type SuggestModule = { default: (p: SuggestProps) => React.ReactElement | null };
 let suggestLoad: Promise<SuggestModule> | null = null;
 function loadSuggest(): Promise<SuggestModule> {
-  if (suggestLoad === null) suggestLoad = import("../search/suggest/Suggest").then((m) => m as unknown as SuggestModule, (e) => { suggestLoad = null; throw e; });
+  if (suggestLoad === null) suggestLoad = loadOrReload(() => import("../search/suggest/Suggest")).then((m) => m as unknown as SuggestModule, (e) => { suggestLoad = null; throw e; });
   return suggestLoad;
 }
 

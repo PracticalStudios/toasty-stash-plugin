@@ -5,12 +5,12 @@
    - the live layer is transparent until the video has a frame (is-playing / is-handed-off on the frame), then fades in over the picture; the picture is never taken away;
    - the overlay rules are scoped to the frame (.ts-feed-media >) so the gallery card's studio line (fd-08.css) keeps its own;
    - added: the C-W04 hint beside the mute toggle (the prototype draws no hint; the component row asks for one when the browser blocks sound). */
-.ts-feed-media { position: relative; display: block; width: 100%; aspect-ratio: var(--ts-feed-aspect, 16 / 9); overflow: hidden; border-radius: var(--ts-radius-lg); background: var(--ts-media-bg); color: var(--ts-media-ink); isolation: isolate; }
+.ts-feed-media { position: relative; display: block; width: 100%; aspect-ratio: var(--ts-feed-aspect, 16 / 9); overflow: hidden; border-radius: var(--ts-radius-lg); color: var(--ts-media-ink); isolation: isolate; }
 .ts-feed-media__pic { position: absolute; inset: 0; display: block; }
 .ts-feed-media__pic > .ts-thumb { position: absolute; inset: 0; width: 100%; height: 100%; aspect-ratio: auto; border-radius: 0; }
-/* the app's feed card is MediaImage(bestFit: true) (feed_scene_card.dart:392): the whole picture inside the frame, the empty sides the page's colour (as the Home card); the clip below is fitted whole the same way */
-.ts-feed-media { background: var(--ts-wall); }
-.ts-feed-media__pic > .ts-thumb--fit { background: var(--ts-wall); }
+/* the app's feed card is MediaImage(bestFit: true) (feed_scene_card.dart:392): the whole picture inside the frame, the empty sides the fixed dark media backdrop (as the Home card); the clip below is fitted whole the same way */
+.ts-feed-media { background: var(--ts-media-backdrop); }
+.ts-feed-media__pic > .ts-thumb--fit { background: var(--ts-media-backdrop); }
 .ts-feed-media__live { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; pointer-events: none; transition: opacity var(--ts-dur-poster-fade) var(--ts-ease-sheet); }
 .ts-feed-media__live > video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; background: transparent; }
 .ts-feed-media.is-playing > .ts-feed-media__live, .ts-feed-media.is-handed-off > .ts-feed-media__live { opacity: 1; }

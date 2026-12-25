@@ -4,7 +4,7 @@
    --toasty-strip-h for the mount; it is drawn only while body.toasty-active is on (the mount's rule hides .toasty-shell otherwise).
    Loads on every Stash page, so it holds only these rules. */
 body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-nav-top-min, 3rem)); }
-.ts-strip { --ts-shell-top: max(var(--ts-header-h), var(--ts-nav-top-min)); display: grid; position: fixed; top: var(--toasty-top-offset, 0px); left: 0; right: 0; z-index: calc(var(--ts-z-nav) + 1);
+.ts-strip { container-type: inline-size; --ts-shell-top: max(var(--ts-header-h), var(--ts-nav-top-min)); display: grid; position: fixed; top: var(--toasty-top-offset, 0px); left: 0; right: 0; z-index: calc(var(--ts-z-nav) + 1);
   grid-template-columns: minmax(max-content, 1fr) minmax(20em /* typed: FIELD_MIN_EM (TopStrip.tsx), the field never gets narrower in the wide form; the strip switches to the narrow form first */, 640px /* typed: the search field is 640 dp wide on desktop; no token */) minmax(max-content, 1fr);
   align-items: center; gap: var(--ts-space-4); min-height: var(--ts-shell-top); box-sizing: border-box; padding: 0 var(--ts-space-3); background: var(--ts-wall); color: var(--ts-text); }
 .ts-strip__start { display: flex; align-items: center; gap: var(--ts-space-1); min-width: 0; }
@@ -31,34 +31,24 @@ body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-na
 .ts-strip__find, .ts-strip .ts-search__back { display: none; }
 .ts-strip.is-narrow { grid-template-columns: max-content minmax(0, 1fr) max-content; gap: var(--ts-space-2); }
 .ts-strip.is-narrow .ts-logo__name, .ts-strip.is-compact .ts-logo__name { display: none; }
-.ts-strip.is-narrow .ts-strip__middle { display: flex; justify-content: flex-end; }
-.ts-strip.is-narrow .ts-strip__find { display: inline-flex; }
-.ts-strip.is-narrow .ts-search { display: none; }
-.ts-strip.is-narrow.is-searching { grid-template-columns: minmax(0, 1fr); }
-.ts-strip.is-narrow.is-searching .ts-strip__start, .ts-strip.is-narrow.is-searching .ts-strip__end, .ts-strip.is-narrow.is-searching .ts-strip__find { display: none; }
-.ts-strip.is-narrow.is-searching .ts-strip__middle { display: block; }
-.ts-strip.is-narrow.is-searching .ts-search { display: flex; align-items: center; gap: var(--ts-space-1); }
-.ts-strip.is-narrow.is-searching .ts-search__back { display: inline-flex; flex: none; }
-.ts-strip.is-narrow.is-searching .ts-search__field { flex: 1 1 0; min-width: 0; }
+.ts-strip:is(.is-narrow, .is-folded) .ts-strip__find { display: inline-flex; }
+.ts-strip:is(.is-narrow, .is-folded) .ts-search { display: none; }
+.ts-strip.is-narrow.is-searching { grid-template-columns: minmax(0, 1fr);
+  & :is(.ts-strip__start, .ts-strip__end, .ts-strip__find) { display: none; }
+  & .ts-strip__middle { display: block; }
+  & .ts-search { display: flex; align-items: center; gap: var(--ts-space-1); }
+  & .ts-search__back { display: inline-flex; flex: none; }
+  & .ts-search__field { flex: 1 1 0; min-width: 0; } }
 
-.ts-strip__middle { display: flex; justify-content: flex-end; }
-.ts-strip.is-narrow .ts-strip__find { display: inline-flex; }
-.ts-strip.is-narrow .ts-search { display: none; }
-.ts-strip.is-narrow.is-searching { grid-template-columns: minmax(0, 1fr); }
-.ts-strip.is-narrow.is-searching .ts-strip__start, .ts-strip.is-narrow.is-searching .ts-strip__end, .ts-strip.is-narrow.is-searching .ts-strip__find { display: none; }
-.ts-strip.is-narrow.is-searching .ts-strip__middle { display: block; }
-.ts-strip.is-narrow.is-searching .ts-search { display: flex; align-items: center; gap: var(--ts-space-1); }
-.ts-strip.is-narrow.is-searching .ts-search__back { display: inline-flex; flex: none; }
-.ts-strip.is-narrow.is-searching .ts-search__field { flex: 1 1 0; min-width: 0; }
-
-.ts-strip__middle { display: flex; align-items: center; }
+.ts-strip__middle { display: flex; align-items: center; justify-content: flex-end; }
+/* Large text in a narrow window: the strip's buttons grow with the text but the window does not, so the search icon lay over the logo (420 px, 200 %). The strip is a size container, in em of its own text: the New button keeps only its icon below 17.7 em of room (plus 20 px of gaps), and with that button the logo mark goes below 15.4 em (Home stays in the panel). */
+@container (max-width: calc(17.7em + 20px)) { .ts-strip__end .ts-btn > span:last-child { display: none; } }
+@container (max-width: calc(15.4em + 20px)) { .ts-strip:has(.ts-strip__end .ts-btn) .ts-logo { display: none; } }
 
 /* strip, folded form (class is-folded, set by TopStrip.tsx on Stash's own pages when the strip is not narrow): the search is the magnifier at the end of the middle,
    beside New and the gear (the app's whole-library search is a magnifier at the end of the header); a press opens the field in place (is-searching), at most 30 em, growing
    to the left. Stash's own box is never touched. */
 .ts-strip.is-folded { grid-template-columns: max-content minmax(0, 1fr) max-content; }
-.ts-strip.is-folded .ts-strip__find { display: inline-flex; }
-.ts-strip.is-folded .ts-search { display: none; }
 .ts-strip.is-folded.is-searching .ts-strip__find { display: none; }
 .ts-strip.is-folded.is-searching .ts-search { display: block; width: min(100%, 30rem); transform-origin: right center; }
 /* The unfold is keyed to a class of the field's own (TopStrip.tsx sets it while the folded field is open), not to the strip's classes: the strip's fit() takes those
@@ -82,3 +72,5 @@ body.toasty-active { --toasty-strip-h: max(var(--ts-header-h, 48px), var(--ts-na
    window (below 576 px) Stash moves its bar to the bottom and sticks the button at 7 px from the top. With our strip on top (48 px, or 96 px at
    200 % text) the button slid under the strip (measured: top 65 px under a 96 px strip; top 7 px at 440 px). It now sticks 7 px below our strip. */
 body.toasty-active .sidebar-toggle-button { top: calc(var(--toasty-top-offset, 0px) + var(--toasty-strip-h, 0px) + 7px); }
+/* the strip, the panel and the rail scale their icons and touch size with the text size (200 % text, REFINE-A 9), the same floors in px */
+.ts-strip, .ts-side, .ts-rail { --ts-icon-sm: 1.25rem; --ts-icon-md: 1.5rem; --ts-icon-nav: 1.375rem; --ts-touch: 3rem; }

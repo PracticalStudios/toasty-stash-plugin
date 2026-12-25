@@ -6,3 +6,9 @@ export const FEED_WINDOW_ITEMS = 200;
 
 /** Platform.kv key of the Feed's place; one per Feed list signature (mode, sort, filters). */
 export const FEED_PLACE_KEY_PREFIX = "toasty.feed.place.";
+
+/** Platform.kv key of the Feed's cold cache (the controller writes and reads it; the first-visit peek reads it). */
+export const FEED_COLD_CACHE_KEY = "toasty.feed.coldCache";
+
+/** The first load shows words and Retry instead of the skeleton after this long with no card. */
+export const FEED_SLOW_WAIT_MS = 8000;

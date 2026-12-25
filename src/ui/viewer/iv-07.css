@@ -27,3 +27,5 @@
 /* at an end of the list the button is dimmed; it stays focusable and its press shows the end toast */
 .ts-iv-pager[data-at-start] .ts-iv-pager__prev, .ts-iv-pager[data-at-end] .ts-iv-pager__next { opacity: var(--ts-disabled-opacity); }
 @media (prefers-reduced-motion: reduce) { .ts-iv-pager .ts-iv-pager__prev, .ts-iv-pager .ts-iv-pager__next { transition: none; } }
+
+/* Owner 2026-11-19 (item 1): with the details pane beside the photo the layer narrows the stage (iv-19.css), so the edge buttons stay at the photo's edges */

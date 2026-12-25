@@ -7,7 +7,7 @@
 .ts-iv19 { position: fixed; inset: 0; z-index: var(--ts-z-sheet); box-sizing: border-box; overflow: hidden; outline: none;
   background: var(--ts-wall); color: var(--ts-text); font-family: var(--ts-font);
   opacity: 0; transform: scale(0.96); transform-origin: center center;
-  transition: opacity var(--iv19-ms, 400ms) var(--ts-ease-sheet), transform var(--iv19-ms, 400ms) var(--ts-ease-sheet); }
+  transition: opacity var(--iv19-ms, var(--ts-dur-pop)) var(--ts-ease-sheet), transform var(--iv19-ms, var(--ts-dur-pop)) var(--ts-ease-sheet); }
 .ts-iv19:focus, .ts-iv19:focus-visible { outline: none; }
 /* The clear click-barrier of a window (--ts-z-scrim) would sit UNDER this layer (--ts-z-sheet), so a click outside the Options window
    reached the grid (closed the viewer, or opened the photo under the pointer). While the layer is up the barrier sits just under the
@@ -15,7 +15,7 @@
 body:has(.ts-iv19) .ts-window-barrier { z-index: var(--ts-z-window); }
 .ts-iv19[data-in="true"] { opacity: 1; transform: none; }
 /* the card pop: the layer starts as the card's rectangle and grows; a close that stays on the opened photo shrinks back into it */
-.ts-iv19[data-fly="card"] { transition-timing-function: cubic-bezier(0.2, 0.6, 0.1, 1); }
+.ts-iv19[data-fly="card"] { transition-timing-function: var(--ts-ease-open); }
 .ts-iv19[data-fly="card"][data-in="false"] { transform: translate(var(--iv19-dx, 0px), var(--iv19-dy, 0px)) scale(var(--iv19-s, 0.96)); }
 /* a close that did not stay on the opened photo only fades (IV-015) */
 .ts-iv19[data-fly="fade"] { transform: none; }
@@ -24,17 +24,16 @@ body:has(.ts-iv19) .ts-window-barrier { z-index: var(--ts-z-window); }
 
 /* the stage: the pager fills it; the pager draws its own absolute box */
 .ts-iv19__stage { position: absolute; inset: 0; }
+/* Owner 2026-11-19 (item 1, review D2): while the details pane is beside the photo (from 840 px) the photo takes the space left of the pane
+   (the pane is --ivo-pane, 440 px) with the pane's own 320 ms; below that the pane covers the photo (the layer sets data-side only when it is beside) */
+.ts-iv19[data-side][data-overlay="shown"] .ts-iv19__stage { inset-inline-end: var(--ivo-pane, 440px); }
+/* the push is one transform on the photo's page (src/viewer/pushFlight.ts, the pane's 320 ms); the stage is final at once. The photo starts as wide as the
+   old stage was, so while the flight runs (the layer carries data-push) the pager and its strip let it show past their new edge. */
+.ts-iv19[data-push] .ts-iv-pager, .ts-iv19[data-push] .ts-iv-pager__strip { overflow: clip; overflow-clip-margin: var(--ivo-pane, 440px); }
 /* the list's states: the spinner, or "No images here" */
 .ts-iv19__state { position: absolute; inset: 0; display: grid; place-items: center; }
 .ts-iv19__state[data-state="error"] { cursor: pointer; }
 
 /* the focus sentinels (IV-F07): tabbable and invisible */
 .ts-iv19__sentinel { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
-
-/* the close button: always visible, at the start corner (the overlay's own pin takes its place while the overlay is shown) */
-.ts-iv19 .ts-iv19__close { position: absolute; z-index: 4; top: 16px; inset-inline-start: 16px; width: 48px; height: 48px; border-radius: 50%; display: grid; place-items: center;
-  background: var(--ts-media-pill); color: var(--ts-media-ink); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ts-media-ink) 22%, transparent);
-  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); transition: background var(--ts-dur-micro), opacity var(--ts-dur-chrome-fade) ease; }
-.ts-iv19 .ts-iv19__close .ts-icon { width: 24px; height: 24px; }
-@media (hover: hover) { .ts-iv19 .ts-iv19__close:hover { background: var(--ts-media-pill-hover); } }
-.ts-iv19[data-overlay="shown"] .ts-iv19__close, .ts-iv19[data-overlay="exiting"] .ts-iv19__close { visibility: hidden; }
+/* the close button is the top bar's (iv-20.css): at the end of the bar, always visible */

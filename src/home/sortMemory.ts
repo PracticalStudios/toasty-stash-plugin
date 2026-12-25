@@ -28,14 +28,16 @@ function pickOf(v: unknown): HomeSortPick | null {
   return { key: o.k, direction: o.d === "asc" ? "asc" : "desc" };
 }
 
-/** The remembered picks of the given chip identities (one read of the store). */
-export function readSortMemory(stableKeys: ReadonlyArray<string>): ReadonlyMap<string, HomeSortPick> {
+/** The remembered picks of the given chip identities (one read of the store). `accepts` (when given) turns a pick down for a chip that
+ *  no longer allows it (a remembered For you pick on a row that does not offer it): that pick is left out. */
+export function readSortMemory(stableKeys: ReadonlyArray<string>,
+  accepts?: (stableKey: string, pick: HomeSortPick) => boolean): ReadonlyMap<string, HomeSortPick> {
   const all = readAll();
   const out = new Map<string, HomeSortPick>();
   for (const k of stableKeys) {
     if (!Object.prototype.hasOwnProperty.call(all, k)) continue;
     const p = pickOf(all[k]);
-    if (p !== null) out.set(k, p);
+    if (p !== null && (accepts === undefined || accepts(k, p))) out.set(k, p);
   }
   return out;
 }

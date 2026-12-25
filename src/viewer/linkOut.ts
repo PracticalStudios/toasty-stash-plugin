@@ -14,6 +14,8 @@
  *     H3). Older entries with `image=` exist only below an entry a reload left or under a foreign push.
  *  L3 `target` is a router path (Stash's page "/performers/12/images", the plugin's "/plugins/toasty/gallery/5"); the
  *     targets themselves are IV-10's and GV-04/GV-05's.
+ *  L5 When the router is already on `target` once the viewer is closed (a viewer opened over the very page it links to), nothing is pushed:
+ *     a push would leave two entries with one address (a dead Back step). The promise resolves true.
  *  L4 Without an attached host (no router) nothing happens; the returned promise resolves false.
  */
 
@@ -27,6 +29,8 @@ export async function linkOut(target: string, controller: ViewerController = vie
   controller.close();
   await env.overlays.whenSettled();
   if (controller.isOpen()) return false; // L2: a new open cancelled this close
+  const here = env.router.location;
+  if (here.pathname + here.search === target) return true; // L5: already there (the viewer was opened over that very page): no second entry
   env.router.push(target);
   return true;
 }

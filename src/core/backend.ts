@@ -50,6 +50,10 @@ export const BACKEND_TIMEOUTS = {
   task: 30_000,
 } as const;
 const PING_PAUSE_MS = 1_000;
+/** A first ping that failed at once (inside PING_FAST_FAIL_MS: Python is missing or the plugin does not start, not a Stash that is still
+ *  starting) is repeated after this shorter pause, so a missing backend is known within about half a second, not 1.4 s. */
+const PING_FAST_FAIL_MS = 400;
+const PING_PAUSE_FAST_MS = 250;
 /** The add-on's poll limits for a task (BACKEND-CONTRACT 1.4): poll every 2 s, give up following after 30 minutes of RUNNING. */
 export const JOB_POLL_MS = 2_000;
 export const JOB_FOLLOW_LIMIT_MS = 30 * 60 * 1000;
@@ -369,15 +373,32 @@ export function createBackendClient(gql: GqlClient, platform: Platform, session?
 
   /** The detection in flight that later callers without a signal or a time limit join (detect below), or null. */
   let detecting: Promise<BackendState> | null = null;
+  /** The last `status` answer and when it came; handed to a read made within STATUS_REUSE_MS. */
+  let recentStatus: { readonly at: number; readonly value: { index: IndexStatus; task: TaskStatus } } | null = null;
+  const STATUS_REUSE_MS = 400;
   /** One detection (BACKEND-CONTRACT 1.5 rules 1 and 2). */
+  /** The first ping of the running detection failed (an answer that is not ok, or no answer within its limit): the backend is known not to answer yet,
+   *  though the state stays "unknown" until the second ping has also failed (a screen may then show its "can't reach" state; the listeners are told). */
+  let firstPingFailed = false;
+  let firstPingTimedOut = false;
   async function detectOnce(opts?: RequestOptions): Promise<BackendState> {
+    firstPingFailed = false;
+    firstPingTimedOut = false;
     const settle = (info: PingInfo): void => {
       setState(info.contract < CONTRACT || info.min_client_contract > CONTRACT ? "old" : "ready");
     };
+    const startedMs = platform.clock.nowMs();
     const first = await call("ping", {}, BACKEND_TIMEOUTS.ping, opts, { contract: false });
     if (first.ok) { settle(pingInfoOf(first.value)); return state; }
     if (first.error.kind === "cancelled") return state;
-    if (!(await sleep(platform, PING_PAUSE_MS, opts?.signal))) return state;
+    // A first ping that only ran out of time may still be answered by a slow but healthy backend: the screens keep their loading look
+    // until the second ping has also failed (state "unavailable"). An answer that is an error (the program is absent) is known failed now.
+    firstPingFailed = first.error.kind !== "timeout";
+    firstPingTimedOut = first.error.kind === "timeout";
+    // Told only while the state is still "unknown": a later detection that starts from "unavailable" announces nothing (no state changed).
+    if (state === "unknown") for (const l of [...listeners]) l(state);
+    const failedAtOnce = first.error.kind !== "timeout" && platform.clock.nowMs() - startedMs < PING_FAST_FAIL_MS;
+    if (!(await sleep(platform, failedAtOnce ? PING_PAUSE_FAST_MS : PING_PAUSE_MS, opts?.signal))) return state;
     const second = await call("ping", {}, BACKEND_TIMEOUTS.pingRetry, { ...opts, timeoutMs: BACKEND_TIMEOUTS.pingRetry }, { contract: false });
     if (second.ok) { settle(pingInfoOf(second.value)); return state; }
     if (second.error.kind === "cancelled") return state;
@@ -388,6 +409,8 @@ export function createBackendClient(gql: GqlClient, platform: Platform, session?
 
   const client: BackendClient = {
     state: () => state,
+    firstPingFailed: () => firstPingFailed && state === "unknown",
+    firstPingTimedOut: () => firstPingTimedOut && state === "unknown",
     subscribe(listener: (s: BackendState) => void): Unsubscribe {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
@@ -417,6 +440,10 @@ export function createBackendClient(gql: GqlClient, platform: Platform, session?
     },
 
     async status(opts) {
+      // The end of a build reads `status` from three places within a moment (the job's outcome, the index's final read, the For you aggregates
+      // check): an answer younger than STATUS_REUSE_MS is handed to the later ones. The job's outcome read never reuses (it needs the record).
+      const at = platform.clock.nowMs();
+      if (recentStatus !== null && at - recentStatus.at >= 0 && at - recentStatus.at < STATUS_REUSE_MS) return ok(recentStatus.value);
       const r = await call("status", {}, BACKEND_TIMEOUTS.status, opts, { retryBusy: true });
       if (!r.ok) return fail(r.error);
       const idx = r.value.index as IndexStatus;
@@ -433,7 +460,9 @@ export function createBackendClient(gql: GqlClient, platform: Platform, session?
       }
       if (records.length === 0) { const last = taskResultOf(t.last_result); if (last !== null) records.push(last); }
       const task: TaskStatus = { lease_held: t.lease_held === true, last_result: records[0] ?? null, recent_results: records };
-      return ok({ index, task });
+      const value = { index, task };
+      recentStatus = { at: platform.clock.nowMs(), value };
+      return ok(value);
     },
 
     async initSession(q, opts) {
@@ -631,6 +660,7 @@ export function createBackendClient(gql: GqlClient, platform: Platform, session?
           // followed through status only (N3b): no outcome reading, "ended without a result" is never concluded
           return ok({ status, error, gaveUp: false, outcome: { kind: "idle" } });
         }
+        recentStatus = null;
         const st = await client.status(opts?.signal ? { signal: opts.signal } : undefined);
         if (!st.ok) return fail(st.error);
         const mine = st.value.task.recent_results.find((x) => x.run_id === job.runId);

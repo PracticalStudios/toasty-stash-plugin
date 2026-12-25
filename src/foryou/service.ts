@@ -36,7 +36,7 @@ import type {
   Unsubscribe,
 } from "../core/api";
 import { fail, ok, toastyError } from "../core/errors";
-import type { SceneCardFields } from "../core/contract";
+import type { GalleryCardFields, SceneCardFields } from "../core/contract";
 import { hiddenItemsOf, NeverShowList } from "../engine/feedback";
 import {
   consumerInPlayer,
@@ -63,10 +63,11 @@ import { rankFeedPage } from "../engine/selection";
 import { generateSessionSeed, startSession } from "../engine/session";
 import { FeedAlgorithmState } from "../engine/state";
 import type { FeedSettings } from "../engine/settings";
+import { homeRowSettings } from "./settings";
 import type { ForYouScope, ForYouService, ForYouServiceDeps, PageRequest } from "./api";
 import { forYouIndexLanded, forYouPlainPage, forYouPlainPick } from "./plainPick";
 import type { ForYouBuiltProgress } from "./plainPick";
-import { ForYouCardCache, ForYouPoolReads } from "./pool";
+import { feedPostOfGallery, feedPostOfScene, ForYouCardCache, ForYouPoolReads } from "./pool";
 import type { ForYouCandidateType } from "./pool";
 import {
   cancelledError,
@@ -136,6 +137,13 @@ interface Inputs {
   readonly aggregatesPending: boolean;
 }
 
+/** How long one session start waits for the plugin's backend (its library copy and the store's first read) before it ranks without them: the
+ *  page then comes from the server's own order, and the backend's late answer is used by the next load or refresh, never to reorder a page
+ *  that is already shown. The pictures never wait on the backend longer than this. */
+export const FORYOU_BACKEND_WAIT_MS = 1500;
+/** Most posts kept in lateServed while the saved state has not arrived (a store that never answers must not grow it for the whole session). */
+export const FORYOU_LATE_SERVED_MAX = 500;
+
 function backendUsable(s: BackendState): boolean {
   return s === "ready" || s === "unknown";
 }
@@ -173,9 +181,27 @@ async function readAutoInputs(gql: ForYouServiceDeps["stash"]["gql"], favorites:
   return { favorites: fav.count, oCountShare: o === null || played === null ? null : played === 0 ? 0 : o / played };
 }
 
+/** Runs of Home rows sorted by For you kept at once. The controller keeps a list for every row (at least HOME_KEPT_ROW_LISTS parked ones, or one per row when there are more rows), so this is
+ *  larger than any usual front page; past it the least recently USED run goes and its row, when asked again, starts a new draw. */
+const ROW_RUNS_KEPT = 32;
+
+/** A run is the consumer's; a Home row has its own run per row (its scope), so a parked row keeps its pool, shown set and page. */
+function runKeyOf(consumer: ForYouConsumer, scope: ForYouScope): string {
+  return consumer === "homeRow"
+    ? consumer + ":" + JSON.stringify([scope.rowKey ?? null, scope.kind ?? null, scope.q ?? null, scope.sceneFilter, scope.galleryFilter ?? null])
+    : consumer;
+}
+
+function trimRowRuns(runs: Map<string, ForYouRun>): void {
+  const keys = [...runs.keys()].filter((k) => k.startsWith("homeRow:"));
+  for (let i = 0; i < keys.length - ROW_RUNS_KEPT; i++) runs.delete(keys[i] as string);
+}
+
+const NO_KEYS: ReadonlySet<string> = new Set<string>();
+
 class EngineForYouService implements ForYouService {
   readonly session = new ForYouSession();
-  private readonly runs = new Map<ForYouConsumer, ForYouRun>();
+  private readonly runs = new Map<string, ForYouRun>();
   private readonly cards = new ForYouCardCache();
   private readonly reads: ForYouPoolReads;
   private inputs: Promise<Inputs> | null = null;
@@ -192,6 +218,13 @@ class EngineForYouService implements ForYouService {
   /** The latest session start ranked with no saved state (the store had not read it and could not): the first state
    *  the store reports afterwards re-states the session (F0 safety net). */
   private builtWithoutState = false;
+  /** The posts served while the session had no saved state (key to post), kept until the saved state arrives (subscribeBlocked). */
+  private readonly lateServed = new Map<string, FeedPost>();
+  /** After a status read timed out (hung backend) no page asks it again until the next session start (one wait, not one per page). */
+  private statusSlow = false;
+  /** An initSession answer that came after its cap won (a restate): the next restate uses it when its own read fails or is late. */
+  private lateInit: InitSession | null = null;
+  private readonly blockedListeners = new Set<(keys: ReadonlySet<string>) => void>();
 
   constructor(private readonly deps: ForYouServiceDeps) {
     this.reads = new ForYouPoolReads(deps.stash, deps.backend, this.cards);
@@ -208,9 +241,10 @@ class EngineForYouService implements ForYouService {
     // F0 safety net: the saved state arrived after a session was built without it (the app awaits it, so this cannot
     // happen there): the next page re-reads it, so never-show, hidden and learned entries apply from then on.
     deps.store.subscribe(() => {
-      if (this.builtWithoutState && deps.store.feedState() !== null) {
+      if ((this.builtWithoutState || this.lateServed.size > 0) && deps.store.feedState() !== null) {
         this.builtWithoutState = false;
         this.restate();
+        this.announceBlocked();
       }
     });
   }
@@ -230,6 +264,51 @@ class EngineForYouService implements ForYouService {
 
   nextScoped(consumer: ForYouConsumer, req: PageRequest & { readonly scope: ForYouScope }): Promise<Result<FeedItem[]>> {
     return this.page(consumer, req, null, req.scope);
+  }
+
+  /** Home's own saved page painted cards this service did not serve: while the saved state is missing they are kept like served posts,
+   *  so the late state removes the blocked ones from that row too. */
+  noteShownCards(cards: ReadonlyArray<{ readonly kind: string; readonly card: unknown }>): void {
+    if (this.deps.store.feedState() !== null) return;
+    for (const c of cards) {
+      try {
+        if (c.kind === "scene") this.rememberLate(feedPostOfScene(c.card as SceneCardFields));
+        else if (c.kind === "gallery") this.rememberLate(feedPostOfGallery(c.card as GalleryCardFields));
+      } catch (e) { this.deps.platform.log.warn("foryou: a shown card could not be noted", e); }
+    }
+  }
+
+  private rememberLate(post: FeedPost): void {
+    this.lateServed.delete(post.key);
+    this.lateServed.set(post.key, post);
+    while (this.lateServed.size > FORYOU_LATE_SERVED_MAX) {
+      const oldest = this.lateServed.keys().next();
+      if (oldest.done === true) break;
+      this.lateServed.delete(oldest.value);
+    }
+  }
+
+  subscribeBlocked(listener: (keys: ReadonlySet<string>) => void): Unsubscribe {
+    this.blockedListeners.add(listener);
+    return () => {
+      this.blockedListeners.delete(listener);
+    };
+  }
+
+  /** The saved state came after pages were served without it: tell the screens which of those posts it hides or blocks. */
+  private announceBlocked(): void {
+    const served = [...this.lateServed.values()];
+    this.lateServed.clear();
+    const state = this.deps.store.feedState() as unknown as FeedAlgorithmState | null;
+    if (state === null || served.length === 0) return;
+    const hidden = new Set<string>(hiddenItemsOf(state));
+    const never = NeverShowList.savedIn(state);
+    const keys = new Set<string>();
+    for (const p of served) if (hidden.has(p.key) || never.blocks(p)) keys.add(p.key);
+    if (keys.size === 0) return;
+    for (const l of [...this.blockedListeners]) {
+      try { l(keys); } catch (e) { this.deps.platform.log.warn("foryou: a blocked-keys listener threw", e); }
+    }
   }
 
   avoid(consumer: ForYouConsumer, keys: Iterable<string>): void {
@@ -309,17 +388,23 @@ class EngineForYouService implements ForYouService {
   ): Promise<Result<FeedItem[]>> {
     const random = this.deps.platform.random;
     const clock = this.deps.platform.clock;
-    let run = this.runs.get(consumer);
+    const runKey = runKeyOf(consumer, scope);
+    let run = this.runs.get(runKey);
+    if (run !== undefined && consumer === "homeRow") { this.runs.delete(runKey); this.runs.set(runKey, run); } // last use goes last
     // The live settings edit (O-F22): a new revision re-ranks (R81, D85.8): the saved state is read again, the rest
     // of the session start is kept and no index update is asked for.
     const change = this.deps.settings.view();
     const rerank = change.revision !== this.seenRevision;
+    const hadRun = run !== undefined;
     if (restart || run === undefined || !scopeEquals(run.scope, scope)) {
       run = new ForYouRun(generateSessionSeed(random), scope);
-      this.runs.set(consumer, run);
+      this.runs.delete(runKey);
+      this.runs.set(runKey, run);
+      if (consumer === "homeRow") trimRowRuns(this.runs);
       // The player (and the Feed pager) restarts for every opened scene: a new order, but the session's profile,
       // history and cards stay.
-      if (restart && !consumerInPlayer(consumer) && !rerank) {
+      // (A Home row's FIRST run reuses the session the For you chip started: only a refresh of a run that existed reads the inputs again.)
+      if (restart && !consumerInPlayer(consumer) && !rerank && (consumer !== "homeRow" || hadRun)) {
         this.inputs = null;
         this.cards.clear();
         this.deps.index.refresh("list_restarted");
@@ -349,7 +434,9 @@ class EngineForYouService implements ForYouService {
         inputs = await (this.inputs ??= this.load());
       }
       // The live edit, not the saved state, once an edit was made this run (the save may not have landed).
-      const settings: FeedSettings = change.revision > 0 ? change.feed : inputs.state.settings;
+      const savedSettings: FeedSettings = change.revision > 0 ? change.feed : inputs.state.settings;
+      // A Home row sorted by For you ranks one kind (scene or gallery) with Home's saved settings.
+      const settings: FeedSettings = consumer === "homeRow" && r.scope.kind != null ? homeRowSettings(savedSettings, r.scope.kind) : savedSettings;
       r.plain = consumer === "home" ? this.homePlainDecision(inputs.indexed) : false;
       // Never show (D76.3): blocked candidates are dropped; a draw that was all blocked is remembered and drawn
       // again (at most 3 draws).
@@ -384,7 +471,8 @@ class EngineForYouService implements ForYouService {
               pageSize,
               likes: this.deps.likes.liked(),
               history: inputs.history,
-              others: this.session.othersOf(consumer),
+              // A row of one filter is no screen of its own: no other screen's top picks are pushed down in it.
+              others: consumer === "homeRow" ? NO_KEYS : this.session.othersOf(consumer),
               related,
               favorites: inputs.favorites,
             }),
@@ -392,14 +480,16 @@ class EngineForYouService implements ForYouService {
       const shown = await this.reads.display(winners, signal);
       if (shown.ok) {
         // A timed-out or cancelled caller, or a run replaced meanwhile, must not consume the page.
-        if (!active() || this.runs.get(consumer) !== r) return shown;
+        if (!active() || this.runs.get(runKey) !== r) return shown;
+        if (this.builtWithoutState) for (const i of shown.value) this.rememberLate(i.post);
         const first = r.page === 0;
         r.page++;
         const won = new Set<string>(winners.map((p) => p.key));
         r.remember(won);
         r.removeFromPool(won);
         // Up next and the Feed pager are not screens of their own: their picks do not push other screens' picks down.
-        if (first && !consumerInPlayer(consumer)) {
+        // A Home row sorted by For you records none either (plan 2.1: no top picks of its own).
+        if (first && !consumerInPlayer(consumer) && consumer !== "homeRow") {
           this.session.record(consumer, shown.value.map((i) => i.post.key));
         }
       }
@@ -426,6 +516,12 @@ class EngineForYouService implements ForYouService {
     const min = live.galleryMinImages;
     // A scope (Reels quick filters): only pages the server filtered.
     if (scopeActive(run.scope)) {
+      if (run.scope.kind != null) {
+        // A Home row sorted by For you: its own kind, filter and text; a window of up to 240 matches.
+        return run.scopedPool(skip, ForYouServiceConstants.poolLow, () =>
+          run.one(() => this.reads.fillRow(run, skip, min, signal)),
+        );
+      }
       return run.scopedPool(skip, ForYouServiceConstants.poolLow, () =>
         run.one(() => this.reads.fillPool(run, "scenes", 0, skip, signal)),
       );
@@ -486,13 +582,31 @@ class EngineForYouService implements ForYouService {
     // F0 (foryou_service_inputs.dart:76-79: the app awaits the saved state before ranking): the store's first read is
     // awaited alongside the other session reads. A read that failed ranks without a saved state, as in the app.
     const storeRead = this.storeSettled();
-    let index: InitSession | null = null;
-    if (backendUsable(this.deps.backend.state())) {
-      const r = await this.deps.backend.initSession({ docs: [], perPage: 1 });
-      index = r.ok ? r.value : null;
-    }
-    await storeRead;
+    // The backend part (the library copy and the store's first read) is waited for FORYOU_BACKEND_WAIT_MS at most: a slow, silent or missing
+    // backend must not hold the pictures. After the cap the session ranks without the copy and with the saved state of the local copy; the
+    // late answer is used by the next load or refresh, never to reorder a page that is already shown.
+    const backendPart = (async (): Promise<InitSession | null> => {
+      let got: InitSession | null = null;
+      if (backendUsable(this.deps.backend.state())) {
+        const r = await this.deps.backend.initSession({ docs: [], perPage: 1 });
+        got = r.ok ? r.value : null;
+      }
+      await storeRead;
+      return got;
+    })();
+    const sch = this.deps.platform.scheduler;
+    const waited = await new Promise<{ done: true; value: InitSession | null } | { done: false }>((res) => {
+      const t = sch.setTimeout(() => res({ done: false }), FORYOU_BACKEND_WAIT_MS);
+      backendPart.then((value) => { sch.clearTimeout(t); res({ done: true, value }); }, (e: unknown) => {
+        sch.clearTimeout(t);
+        this.deps.platform.log.warn("foryou: the session read failed unexpectedly; ranking without the library copy", e);
+        res({ done: true, value: null });
+      });
+    });
+    const index: InitSession | null = waited.done ? waited.value : null;
+    if (!waited.done) this.deps.platform.log.warn("foryou: the backend did not answer in time; ranking without the library copy for now");
     this.builtWithoutState = this.deps.store.feedState() === null;
+    this.statusSlow = false;
     const state = this.savedState(null);
     // D58.3: finished (complete) with rows; rows alone are a partial copy.
     const hasRows = index !== null && index.index.exists && index.index.indexed > 0;
@@ -589,12 +703,13 @@ class EngineForYouService implements ForYouService {
       const now = this.deps.platform.clock.nowMs();
       const state = this.savedState(p.state);
       if (p.indexed && backendUsable(this.deps.backend.state())) {
-        const r = await this.deps.backend.initSession({ docs: [], perPage: 1 });
-        // Unreadable now: keep what the session had.
-        if (r.ok) {
-          aggregate = aggregateOf(r.value.precomputed);
-          dbState = DbState.fromJson(r.value.db_state);
-          pending = !r.value.index.aggregates_stored;
+        // Capped like the session start: a slow or hung backend must not hold the next page (the next restate uses a late answer).
+        const got = await this.initSessionCapped();
+        // Unreadable now or late: keep what the session had.
+        if (got !== null) {
+          aggregate = aggregateOf(got.precomputed);
+          dbState = DbState.fromJson(got.db_state);
+          pending = !got.index.aggregates_stored;
         }
       }
       return this.inputsOf({
@@ -612,13 +727,39 @@ class EngineForYouService implements ForYouService {
     })();
   }
 
+  /** One initSession read, waited FORYOU_BACKEND_WAIT_MS at most; null when it failed or is late. A late good answer is kept (lateInit) for the
+   *  next restate, never applied to what is on screen. A stored late answer stands in for a failed or late read. */
+  private async initSessionCapped(): Promise<InitSession | null> {
+    const sch = this.deps.platform.scheduler;
+    const read = this.deps.backend.initSession({ docs: [], perPage: 1 }).then(
+      (r) => (r.ok ? r.value : null),
+      () => null,
+    );
+    const out = await new Promise<{ done: boolean; value: InitSession | null }>((res) => {
+      const t = sch.setTimeout(() => res({ done: false, value: null }), FORYOU_BACKEND_WAIT_MS);
+      void read.then((value) => { sch.clearTimeout(t); res({ done: true, value }); });
+    });
+    if (!out.done) {
+      void read.then((v) => { if (v !== null) this.lateInit = v; });
+    }
+    const late = this.lateInit;
+    if (out.value !== null) { this.lateInit = null; return out.value; }
+    if (late !== null) { this.lateInit = null; return late; }
+    return null;
+  }
+
   /** Whether the writer has stored the aggregates `inputs` ranked without (one status read per page meanwhile). */
   private async aggregatesLanded(inputs: Inputs): Promise<boolean> {
-    if (!inputs.indexed) return false;
-    // As the app's meta read (foryou_service_inputs.dart:241-247): a failed read counts as "not landed".
+    if (!inputs.indexed || this.statusSlow) return false;
+    // As the app's meta read (foryou_service_inputs.dart:241-247): a failed read counts as "not landed". Waited FORYOU_BACKEND_WAIT_MS at most;
+    // after a timeout no page asks again until the next session start.
+    const sch = this.deps.platform.scheduler;
     try {
-      const r = await this.deps.backend.status();
-      return r.ok && r.value.index.aggregates_stored;
+      const read = this.deps.backend.status().then((r) => r.ok && r.value.index.aggregates_stored, () => false);
+      return await new Promise<boolean>((res) => {
+        const t = sch.setTimeout(() => { this.statusSlow = true; res(false); }, FORYOU_BACKEND_WAIT_MS);
+        void read.then((v) => { sch.clearTimeout(t); res(v); });
+      });
     } catch {
       return false;
     }

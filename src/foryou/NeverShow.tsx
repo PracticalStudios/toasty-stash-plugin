@@ -26,7 +26,9 @@ import { classes } from "../ui/Pressable";
 import { resolveText, text } from "../ui/text";
 import { Chip } from "../ui/Chip";
 import { IconButton } from "../ui/IconButton";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
 import { Spinner } from "../ui/Spinner";
+import { SlowNote } from "./SlowNote";
 
 const r = (t: Text): string => resolveText(t);
 
@@ -274,8 +276,10 @@ export function NeverShowPageView(props: NeverShowPageViewProps): React.ReactEle
 
   if (view.loading) {
     return (
+      <PaneCrossfade contentKey="loading">
       <section className={cls} data-component="C-Y31" aria-label={r(text("forYouNeverShow"))}>
         <div className="ts-fys-never__loading">
+          <SlowNote />
           <div className="ts-fys-never__skel" aria-hidden="true">
             {[0, 1, 2].map((g) => (
               <React.Fragment key={g}>
@@ -287,6 +291,7 @@ export function NeverShowPageView(props: NeverShowPageViewProps): React.ReactEle
           <Spinner label={text("homeLoading")} size="sm" />
         </div>
       </section>
+      </PaneCrossfade>
     );
   }
   const remove = (kind: NeverShowKind, entry: NamedRef, button: HTMLElement | null): void => {
@@ -312,10 +317,12 @@ export function NeverShowPageView(props: NeverShowPageViewProps): React.ReactEle
     </section>
   );
   return (
+    <PaneCrossfade contentKey="content">
     <section ref={rootRef} className={cls} data-component="C-Y31" aria-label={r(text("forYouNeverShow"))} tabIndex={-1}>
       <p className="ts-fys-never__intro">{r(text("forYouNeverIntro"))}</p>
       {neverGroups(view.list).map((g) => group(g.kind, g.entries))}
     </section>
+    </PaneCrossfade>
   );
 }
 

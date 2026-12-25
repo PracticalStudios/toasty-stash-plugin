@@ -1,0 +1,47 @@
+/* Reduced motion for the motion lengths declared in tokens-unused.css (TRANSITIONS.md 1.4: every --ts-dur-* motion length is 1 ms). This file sorts after
+   tokens-unused.css, which is how its values win (same selector, later in the screens sheet). Not listed on purpose: the caps and waits (ceiling, reveal-cap, double-open-gate,
+   push-backstop, card-dwell, label-show), the loop ramp (breath-ramp) and the two chevron stagger offsets (delay, step), which are not lengths of a visible change. */
+@media (prefers-reduced-motion: reduce) {
+  body:not(.toasty-theme-off), body.toasty-active,
+  .ts-root {
+    --ts-dur-theater-open: 1ms;
+    --ts-dur-slideshow-fade: 1ms;
+    --ts-dur-press-release-tile: 1ms;
+    --ts-dur-buffering-out: 1ms;
+    --ts-dur-sheet-enter: 1ms;
+    --ts-dur-scrim: 1ms;
+    --ts-dur-top-bar-show: 1ms;
+    --ts-dur-spring-back: 1ms;
+    --ts-dur-dialog-enter: 1ms;
+    --ts-dur-dialog-exit: 1ms;
+    --ts-dur-menu-enter: 1ms;
+    --ts-dur-menu-stagger: 1ms;
+    --ts-dur-overlay-enter: 1ms;
+    --ts-dur-row-expand: 1ms;
+    --ts-dur-search-expand: 1ms;
+    --ts-dur-view-switch: 1ms;
+    --ts-dur-hero-enter: 1ms;
+    --ts-dur-ken-burns: 1ms;
+    --ts-dur-meta-fade: 1ms;
+    --ts-dur-portrait-fullscreen: 1ms;
+    --ts-dur-marker: 1ms;
+    --ts-dur-seek-thumb-scale: 1ms;
+    --ts-dur-sprite-strip: 1ms;
+    --ts-dur-long-press-in: 1ms;
+    --ts-dur-long-press-out: 1ms;
+    --ts-dur-edge-bar: 1ms;
+    --ts-dur-progress-grow: 1ms;
+    --ts-dur-pager: 1ms;
+    --ts-dur-wizard-dots: 1ms;
+    --ts-dur-wizard-scale: 1ms;
+    --ts-dur-state-layer: 1ms;
+    --ts-dur-tab-in: 1ms;
+    --ts-dur-tab-out: 1ms;
+    --ts-dur-replace: 1ms;
+    --ts-dur-settle: 1ms;
+    --ts-dur-scrub-grow: 1ms;
+    --ts-dur-poster-video: 1ms;
+    --ts-dur-seek-appear: 1ms;
+    --ts-dur-seek-chevron-slide: 1ms;
+  }
+}

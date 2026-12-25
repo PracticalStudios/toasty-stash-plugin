@@ -26,6 +26,8 @@ export const WEB_MESSAGES = {
   // Variant (a): data is still saved another way while Python does not answer (the fallback store stays).
   "webNoticeBackendDownSaved": "For you isn't personalized because Toasty Stash's Python program didn't answer. Your likes and settings are kept in Stash's settings for now.",
   // Variant (b): nothing is saved without Python.
+  // The For you loading look, once the first ping got no answer in time and the backend may still be starting.
+  "webForYouBackendSlow": "Toasty Stash is still starting. This can take a moment.",
   "webNoticeBackendDownNotSaved": "Toasty Stash's Python program didn't answer, so For you isn't personalized. Your changes wait in this browser until it answers.",
   // True for every cause (contract 6.7: a new change is refused once 1,000 are waiting). The queue also fills while Python
   // answers but refuses saves, so it does not say "until Python answers".
@@ -73,6 +75,12 @@ export const WEB_MESSAGES = {
   // The theater button while theater is on (design 5: the glyph flips).
   "webWatchDefaultView": "Default view",
 
+  // Play all with suggestions (watch page): the suggestions' heading, the list's open and close, and the name of a list whose page has none.
+  "webPlayAllSuggestions": "Suggestions",
+  "webPlayAllShow": "Show the list",
+  "webPlayAllHide": "Hide the list",
+  "webPlayAllScenes": "Scenes",
+
   // --- Reels (C-W12, C-W13, C-W15, desktop hint of C-R11 to C-R13). Previous and Next are the app's playerPrevious and playerNext. ---
   "webRailLabel": "Reel controls",
   // The Sort by button's name for a sort that has no direction (Random, For you): "Sort by: Random" (the app says "Sort by: Random, Random").
@@ -90,6 +98,12 @@ export const WEB_MESSAGES = {
   "webViewerPrevious": "Previous image",
   "webViewerNext": "Next image",
 
+  // --- The image viewer's top bar (owner 2026-11-19): the two views of a gallery as chips and the sort chip. ---
+  "webViewerViews": "Gallery views",
+  "webViewerViewGrid": "Gallery",
+  "webViewerViewSingle": "Single image",
+  "webViewerSortChip": "Sort",
+
   // --- Navigation (C-N04, C-N05, C-N12). Stash's own entries and sections (Settings, Statistics, Help, Donate, New, Log out,
   // Scenes ... Tags) take their labels from Stash's own language strings at run time: no key of ours copies them
   // (message ids in ref/STRINGS-WEB.md). ---
@@ -101,11 +115,28 @@ export const WEB_MESSAGES = {
   "webNavHome": "Home",
   "webNavReels": "Reels",
   "webNavFeed": "Feed",
+  "webNavForYou": "For you",
+  // A file of ours that a page open before an update asks for is gone (src/ui/staleChunk.ts): the toast and its action.
+  "webReloadToast": "This page needs a reload",
+  "webReloadAction": "Reload",
+  // The Stash login ended while the page was open (src/ui/sessionNotice.ts): the notice and its way to Stash's login page.
+  "webSessionEnded": "You're signed out of Stash",
+  "webSessionSignIn": "Sign in",
+  // An address under /plugins/toasty/ that is none of ours (src/shell/NotFound.tsx): title, line and the way Home.
+  "webNotFoundTitle": "This page doesn't exist",
+  "webNotFoundBody": "The address may be mistyped or out of date.",
+  "webNotFoundHome": "Go to Home",
+  // The side list entry of the Saved screen (Watch later and playlists; the app's playlistSavedTitle), repeated here for the same reason.
+  "webNavSaved": "Saved",
+  // The side list entry of the plugin's own settings screen (owner 2026-11-19); also the screen's tab title.
+  "webSettings": "Toasty settings",
   // The logo's link name; the gear's name while Stash has jobs running ({name} is Stash's own label for Settings).
   "webNavHomeLink": "Toasty Stash, go to Home",
   "webNavTasksRunning": "{name}, tasks running",
   // the last row of a card's right-click menu (cards are real links; prototype notes item 25)
   "webMenuOpenNewTab": "Open in new tab",
+  // the first row of a search result's video menu (the app's wording, D260 Q3)
+  "webPlayFromHere": "Play from here",
   "webPageTitle": "{screen} · Toasty Stash",
 
   // --- Search: the field in the top strip, the results page, the row of links to Stash's list pages (the kind is Stash's
@@ -122,22 +153,33 @@ export const WEB_MESSAGES = {
   "webPluginKeepLookName": "Keep Stash's own look",
   "webPluginKeepLookDesc": "Only Toasty Stash's screens are restyled; Stash's own pages keep their usual look.",
   "webPluginTaskBuildName": "Rebuild Toasty Stash library copy",
-  "webPluginTaskBuildDesc": "Builds Toasty Stash's library copy again from the start (a list of your scenes and galleries that For you and the Feed pick from; no videos are copied). It takes a while on a large library. If Toasty Stash is already working on its library copy, nothing happens; click this task again in a few minutes. The result is on Stash's Settings > Logs page.",
+  "webPluginTaskBuildDesc": "Builds the library copy again. No videos are copied. Result in Settings > Logs.",
   "webPluginTaskUpdateName": "Update Toasty Stash library copy",
-  "webPluginTaskUpdateDesc": "Adds what changed in Stash since the last build or update. Toasty Stash also does this by itself when you open its screens. If Toasty Stash is already working on its library copy, nothing happens; click this task again in a few minutes. The result is on Stash's Settings > Logs page.",
+  "webPluginTaskUpdateDesc": "Adds what changed in Stash since the last update. Result in Settings > Logs.",
   "webPluginTaskVerifyName": "Check Toasty Stash library copy",
-  "webPluginTaskVerifyDesc": "Checks Toasty Stash's library copy against Stash and repairs it. If Toasty Stash is already working on its library copy, nothing happens; click this task again in a few minutes. The result is on Stash's Settings > Logs page.",
+  "webPluginTaskVerifyDesc": "Checks the library copy against Stash and repairs it. Result in Settings > Logs.",
   "webPluginTaskImportPreviewName": "Preview Stash Feed import into Toasty Stash",
-  "webPluginTaskImportPreviewDesc": "Checks the data left by the Stash Feed plugin and lists, for likes, learning and Feed settings, whether each would be imported or skipped, and why; nothing is changed. The list is on Stash's Settings > Logs page.",
+  "webPluginTaskImportPreviewDesc": "Lists what a Stash Feed import would do. Changes nothing. Result in Settings > Logs.",
   "webPluginTaskImportName": "Import Stash Feed data into Toasty Stash",
-  "webPluginTaskImportDesc": "Imports likes, learning and Feed settings from the Stash Feed plugin. Each of the three is imported only if Toasty Stash has none of it yet, and nothing is merged: if you already have one like or one Not for me, no likes are imported, and once you have used the Feed, no learning is imported. The preview task shows what would happen. The result is on Stash's Settings > Logs page.",
+  "webPluginTaskImportDesc": "Imports likes, learning and Feed settings from Stash Feed. Parts you already have are skipped. Result in Settings > Logs.",
   "webPluginTaskReplaceName": "Replace Toasty Stash data with Stash Feed data",
-  "webPluginTaskReplaceDesc": "Replaces your likes, learning and Feed settings with the ones from the Stash Feed plugin, and can't be undone. Hidden cards and Never show lists aren't changed. The result is on Stash's Settings > Logs page.",
+  "webPluginTaskReplaceDesc": "Replaces your likes, learning and Feed settings with Stash Feed's. Can't be undone. Result in Settings > Logs.",
   "webPluginTaskDeleteName": "Delete all Toasty Stash data",
-  "webPluginTaskDeleteDesc": "Deletes all Toasty Stash data (likes, hidden cards, Never show lists, what For you learned, Feed and Reels settings and everything else it saved) and can't be undone. Your Stash library and Toasty Stash's settings in Stash's Settings > Plugins stay. If Toasty Stash is changing its library copy at that moment, nothing is deleted; click this task again in a few minutes. Stash's Settings > Logs page says which happened.",
+  "webPluginTaskDeleteDesc": "Deletes all Toasty Stash data. Your Stash library is not touched. Can't be undone. Nothing is deleted while the library copy is being updated. Result in Settings > Logs.",
 
   // --- Desktop wordings that replace app texts about touch (see the replacement table) ---
   "webReelsFilterChipA11y": "{kind}: {name}. Click to edit.",
+
+  // --- App texts the web words differently (launch look pass, 2026-12-22; src/ui/registerAppText.ts puts them in place of
+  // the app's keys; ref/STRINGS-WEB.md "App texts replaced on the web"). ---
+  "webRetry": "Try again",
+  "webDetails": "Details",
+  "webForYouPausedNote": "Likes and Not for me made while paused count when you resume.",
+  "webForYouResetConfirm": "Sliders, mixes and learned picks reset. Likes, Not for me and hidden cards stay.",
+  "webForYouNeverIntro": "Never shown in For you, Reels, the Feed or Up next. Search and Stash's pages still show them.",
+  "webReelsFilterBlock": "“{name}” applies as one block. Edit it on Stash's Scenes page.",
+  "webFilterUnsupportedNote": "Toasty Stash can't read this saved criterion. It's kept on save but not applied.",
+  "webPlaylistsEmpty": "No playlists yet",
 
   // --- The first-load line (Home, Feed, Reels): the library copy is being built. Counts are grouped. Two texts by build
   // step, as the app's first-load texts. ---
@@ -415,6 +457,13 @@ export const WEB_MESSAGES = {
   "webActCancel": "Cancel",
   "webActUndo": "Undo",
   "webActLoading": "Loading",
+  // --- Deleting a playlist (the app keeps these as constants in delete_playlist_flow.dart:12-20; owner 2026-11-19 playlists). ---
+  "webPlaylistDeleteTitle": "Delete playlist ''{name}''?",
+  "webPlaylistDeleteAction": "Delete playlist",
+  "webPlaylistDeleteBody": "The videos stay in your library.",
+  "webPlaylistDeleteConfirm": "Delete",
+  "webPlaylistDeleted": "Deleted ''{name}''",
+  "webPlaylistDeleteFailed": "Playlist deletion was not confirmed.",
 } as const;
 
 export type WebStringKey = keyof typeof WEB_MESSAGES;
@@ -437,7 +486,10 @@ export interface WebStringParams {
   "webWatchFlashSpeed": { "rate": string };
   "webPageTitle": { "screen": string };
   "webNavTasksRunning": { "name": string };
+  "webPlaylistDeleteTitle": { "name": string };
+  "webPlaylistDeleted": { "name": string };
   "webReelsFilterChipA11y": { "kind": string; "name": string };
+  "webReelsFilterBlock": { "name": string };
   "webSearchSeeAllInStash": { "kind": string };
   "webStatusBuildingVideos": { "done": number; "total": number };
   "webStatusBuildingGalleries": { "done": number; "total": number };

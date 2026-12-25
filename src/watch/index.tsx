@@ -21,20 +21,37 @@ import type { PlayableScene } from "../player/api";
 import { playableSceneOf } from "../player/streams";
 import type { SceneDetailFields } from "../core/contract";
 import type { ToastyError } from "../core/api";
+import { isConnectivityError } from "../core/errors";
 import { createPageVisibility } from "../player/visibility";
 import { ensureScreensStylesheet } from "../shell/screenServices";
 import { ScreenFrame } from "../shell/ScreenFrame";
 import { StateBlock } from "../ui/StateBlock";
 import { Skeleton } from "../ui/Skeleton";
-import { resolveText, text } from "../ui/text";
+import { loadOrReload, resolveText, text, webText } from "../ui/text";
 import { matchRoute } from "../shell/routes";
-import { parseWatchQuery, routerPathOf, watchHref, WATCH_LIST, WATCH_POSTER_STATE } from "./address";
+import { parsePlaylistQuery, parseWatchQuery, routerPathOf, watchHref, WATCH_LIST, WATCH_POSTER_STATE } from "./address";
 import { sceneIdOfPath } from "../sceneopen/address";
 import { DEFAULT_SEAMS } from "../sceneopen/seams";
 import type { Seams } from "../sceneopen/seams";
 import type { SceneCardFields } from "../core/contract";
 import { UpNextFeed, upNextNextOf } from "./upNextFeed";
+import { WatchLoadingNext, loadingNextQuiet, useLoadingNextKey } from "./loadingNext";
+import { useWatchBurst } from "./burst";
 import { forYouUpNextSource } from "./upNextSource";
+import { playlistIdOfList, playlistUpNextSource } from "./playlistSource";
+import type { PlaylistUpNext } from "./playlistSource";
+import { searchListUpNextOf } from "./searchList";
+import type { SearchListUpNext } from "./searchList";
+import { PlayAllList, PlayAllUpNext, suggestionsSource } from "./PlayAll";
+import type { PlayAllEntry } from "./PlayAll";
+import { readSceneIds } from "./listIds";
+import { searchListHref, searchListIds } from "./searchList";
+import { sceneFilterOf } from "../playlists/layout";
+import { topLineKey } from "../search/pageRules";
+import { playlistActions } from "../playlists/index";
+import { displayNameOf } from "../playlists/labels";
+import { playlistById } from "../playlists/types";
+import { hiddenGroupIdsNow } from "./playlistGroups";
 import { UpNextList, useUpNextState } from "./UpNextList";
 import { stashHref } from "../home/itemOpen";
 import { ScreenToast } from "../shell/ScreenToast";
@@ -53,6 +70,7 @@ import type { WatchDescriptionProps } from "./Description";
 import { WatchDetailsPanel } from "./DetailsPanel";
 import { shellOverlayHistory } from "../shell/Drawer";
 import { forgetQueueScene } from "../sceneopen/queue";
+import { sceneGone } from "../sceneopen/queue";
 import { addressHistoryOf } from "../core/history";
 import type { WatchQuery } from "./address";
 import { decideStart, setTInSearch } from "./startPosition";
@@ -67,6 +85,7 @@ import { createWatchBus } from "./bus";
 import { WatchBurstContext, newWatchBurst } from "./burst";
 import { WatchControls } from "./Controls";
 import type { WatchUpNextControl } from "./Controls";
+import { flipBegin } from "../ui/flip";
 import type { WatchCaptionTrack } from "./Stage";
 
 ensureScreensStylesheet();
@@ -147,12 +166,53 @@ function writeSecondToAddress(sec: number): void {
   } catch { /* an address that cannot be rewritten stays as it is */ }
 }
 
-function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery; readonly posterFromCard: string | null; readonly feed: UpNextFeed; readonly seams: Seams }): React.ReactElement {
+/** P8b: writes the playlist fields of the playing video into the address (the shuffle seed, Loop, the place) without touching history or the router,
+ *  so a reload or a second tab keeps the playlist mode. */
+function writePlaylistToAddress(playlist: PlaylistUpNext, sceneId: string): void {
+  try {
+    const u = new URL(window.location.href);
+    const seed = playlist.seed();
+    const pos = playlist.rawIndexOf(sceneId);
+    if (seed !== null) u.searchParams.set("seed", String(seed)); else u.searchParams.delete("seed");
+    if (playlist.loop()) u.searchParams.set("loop", "1"); else u.searchParams.delete("loop");
+    if (pos !== null) u.searchParams.set("pos", String(pos)); else u.searchParams.delete("pos");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search + u.hash);
+  } catch { /* an address that cannot be rewritten stays as it is */ }
+}
+
+/** Waits (ms) before each automatic new read of a scene whose read timed out or found no connection. */
+const SCENE_AUTO_RETRY_MS: ReadonlyArray<number> = [1000, 2500, 5000];
+
+/** What Play all keeps for a visit: the list's ids, the suggestions' feed, and whether the list is open. */
+interface PlayAllState { readonly list: PlayAllList; readonly suggestions: UpNextFeed; readonly open: boolean; readonly toggle: () => void }
+
+function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery; readonly posterFromCard: string | null; readonly feed: UpNextFeed; readonly seams: Seams; readonly playlist?: PlaylistUpNext | null; readonly searchList?: SearchListUpNext | null; readonly listed?: boolean; readonly playAll?: PlayAllState | null }): React.ReactElement {
   const { sceneId, query, posterFromCard, feed, seams } = props;
+  const playlist = props.playlist ?? null;
+  const listed = props.listed === true;
+  const searchList = props.searchList ?? null;
+  const playAll = props.playAll ?? null;
   const router = useHistory();
+  const arrivedByHistory = React.useRef(router.action === "POP"); // the browser's Back / Forward (or a load) brought the page here: a scene left at its end starts again
   const w = React.useMemo(() => watchServices(), []);
   const [load, setLoad] = React.useState<Load>({ phase: "loading" });
   const [attempt, setAttempt] = React.useState(0);
+  // The scene could not be read because the connection is gone (the end of a video moved on to the next scene while offline): the browser coming back online tries again by itself (REFINE-D 7).
+  const offlineFail = load.phase === "error" && load.error !== null && isConnectivityError(load.error);
+  React.useEffect(() => {
+    if (!offlineFail) return undefined;
+    const again = (): void => setAttempt((n) => n + 1);
+    window.addEventListener("online", again);
+    return () => window.removeEventListener("online", again);
+  }, [offlineFail]);
+  // A scene read that timed out (a server that stalls) is tried again by itself, a few times, after a short wait: the page never stays on the error for a
+  // read that a moment later would have answered (Next also stays on that page, below).
+  const autoTries = React.useRef(0);
+  React.useEffect(() => {
+    if (!offlineFail || autoTries.current >= SCENE_AUTO_RETRY_MS.length) return undefined;
+    const t = window.setTimeout(() => { autoTries.current += 1; setAttempt((n) => n + 1); }, SCENE_AUTO_RETRY_MS[autoTries.current]);
+    return () => window.clearTimeout(t);
+  }, [offlineFail, attempt]);
   const handleRef = React.useRef<WatchStageHandle | null>(null);
   const trackingRef = React.useRef<WatchTracking | null>(null);
   const lastPosRef = React.useRef(0);
@@ -167,7 +227,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
       if (!r.ok) { setLoad({ phase: "error", error: r.error }); return; }
       if (r.value === null) { setLoad({ phase: "notFound" }); return; }
       const detail = r.value;
-      void import("../search/suggest/session").then((m) => m.noteSceneOpened(detail), () => undefined); // SG-01: hands the loaded scene to the recent-scenes list (no read)
+      void loadOrReload(() => import("../search/suggest/session")).then((m) => m.noteSceneOpened(detail), () => undefined); // SG-01: hands the loaded scene to the recent-scenes list (no read)
       const scene = playableSceneOf(detail, canPlayType, w.services.stash.mediaUrl);
       // The stage starts with the sound the user chose: wait for the store's first read (at most 1.5 s; at once when it is done), and
       // for the picture that will cover the video (decoded, at most 0.5 s), so the cover never shows its black ground (never black).
@@ -187,14 +247,14 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   const baseRef = React.useRef<SceneDetailFields | null>(null);
   baseRef.current = load.phase === "ready" ? load.detail : null;
   const editor = React.useMemo(() => new SceneEditor({
-    sceneId, gql: w.services.gql, mediaUrl: (u) => w.services.stash.mediaUrl(u), toasts: w.services.toasts ?? null, getBase: () => baseRef.current,
+    sceneId, gql: w.services.gql, hiddenGroupIds: hiddenGroupIdsNow, mediaUrl: (u) => w.services.stash.mediaUrl(u), toasts: w.services.toasts ?? null, getBase: () => baseRef.current,
     getPositionSec: () => (handleRef.current !== null ? handleRef.current.positionSec() : lastPosRef.current),
     // A marker added or removed, a merge: read the scene again and replace only its detail (never the loading phase: the video must not remount).
     onSceneChanged: () => { void w.services.stash.sceneDetail(sceneId).then((r) => { if (r.ok && r.value !== null) { const d = r.value; setLoad((l) => (l.phase === "ready" ? { ...l, detail: d } : l)); } }); },
     // The scene is gone: the next Up next scene plays, else back.
     // The window's own history entry goes first (whenSettled), else it would be popped after the move and bring the deleted scene back.
     onSceneDeleted: () => {
-      const leave = (): void => { const moved = deletedRef.current(); feed.forget(sceneId); forgetQueueScene(sceneId); if (!moved) router.goBack(); };
+      const leave = (): void => { const moved = deletedRef.current(); feed.forget(sceneId); forgetQueueScene(sceneId); playAll?.suggestions.forget(sceneId); if (!moved) router.goBack(); };
       window.setTimeout(() => {
         const h = addressHistoryOf(shellOverlayHistory());
         if (h === null) { leave(); return; }
@@ -231,7 +291,8 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
     void w.services.screenSettings.load().then(() => {
       if (cancelled) return;
       tracking = createWatchTracking({
-        tracker: w.makeTracker(sceneId, ready.scene.durationSec),
+        // A list plays every video from the beginning: the stored resume point stays until the video plays past it.
+        tracker: w.makeTracker(sceneId, ready.scene.durationSec, listed || playlist !== null || searchList !== null ? ready.scene.resumeTimeSec : null),
         positionSec: () => (handleRef.current !== null ? handleRef.current.positionSec() : lastPosRef.current),
         lifecycle: w.platform.lifecycle,
       });
@@ -244,7 +305,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
       trackingRef.current = null;
       if (tracking !== null) tracking.dispose();
     };
-  }, [ready, sceneId, w]);
+  }, [ready, sceneId, w]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- a hidden tab pauses the video and a visible one resumes it (as the Reels do) ----
   React.useEffect(() => {
@@ -264,46 +325,118 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
 
   // ---- Up next (WATCH-04): the feed lives in `Watch` (one per visit); the page reads it ----
   const upState = useUpNextState(feed);
+  // P8b: the playlist header's data: the playlist's name (read once), its place and size (they change as pages are read), the toggles.
+  const [, plTick] = React.useReducer((n: number) => n + 1, 0);
+  const [plName, setPlName] = React.useState<string | null>(null);
+  React.useEffect(() => (playlist === null ? undefined : playlist.subscribe(plTick)), [playlist]);
+  React.useEffect(() => {
+    if (playlist === null) return undefined;
+    let off = false;
+    void playlistActions().layout().then((r) => {
+      if (off || !r.ok) return;
+      const p = playlistById(r.value, playlist.listId);
+      if (p !== null) setPlName(displayNameOf(p));
+    });
+    return () => { off = true; };
+  }, [playlist]);
+  const lastPlace = React.useRef<number | null>(null);
+  const plPlace = playlist === null ? null : (playlist.positionOf(sceneId) ?? lastPlace.current);
+  if (plPlace !== null) lastPlace.current = plPlace;
   const [autoplay, setAutoplay] = React.useState(() => w.autoplay.get());
   React.useEffect(() => { setAutoplay(w.autoplay.get()); return w.autoplay.subscribe(setAutoplay); }, [w]);
   // The scene's own list: read once its detail is here (a scene the visit moved to was started at the move: nothing happens then).
-  React.useEffect(() => { if (load.phase === "ready") feed.start(load.detail); }, [load, feed]);
-  /** Opens another video in this page: the entry is REPLACED (the app replaces the player's location, player_screen_controls.dart
-   *  _showPlayingLocation), the poster of the card goes along in the location state, the page scrolls to the top. */
-  const openScene = React.useCallback((id: string, opts: { readonly poster: string | null; readonly ask: boolean }): void => {
-    router.replace(routerPathOf(watchHref(id, { list: WATCH_LIST.upNext, askResume: opts.ask })), watchOpenState(opts.poster));
+  // A Back / Forward brought this page: until its scene has loaded and the feed has started it, the feed's rows are about the scene left (ordered lists: no Next target).
+  React.useLayoutEffect(() => { if (arrivedByHistory.current) feed.arrive(sceneId); }, [feed, sceneId]);
+  React.useEffect(() => { if (load.phase === "ready") feed.start(load.detail, arrivedByHistory.current); }, [load, feed]);
+  // Play all: the suggestions follow the video that plays; a move along the list keeps the shown ones until the new ones are read.
+  React.useEffect(() => {
+    if (load.phase !== "ready" || playAll === null) return;
+    playAll.suggestions.expectQueueMove(load.detail.id);
+    playAll.suggestions.start(load.detail);
+  }, [load, playAll?.suggestions]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Back / Forward to an entry written before a Shuffle or Loop toggle: the playlist's state (the source) wins, so the address follows it (reload, second tab).
+  // The place (`pos`) is written too: after a Shuffle it is not known until the new order's first page is read, so the source's change notice writes it.
+  React.useEffect(() => {
+    if (load.phase !== "ready" || playlist === null) return undefined;
+    const sync = (): void => {
+      const shown = /\/(?:watch|scenes)\/([^/?#]+)/.exec(window.location.pathname);
+      if (shown !== null && shown[1] !== sceneId) return; // another scene's address is on screen: not this page's to write
+      const at = parsePlaylistQuery(window.location.search);
+      const pos = playlist.rawIndexOf(sceneId);
+      if (at.seed !== playlist.seed() || at.loop !== playlist.loop() || (pos !== null && at.pos !== pos)) writePlaylistToAddress(playlist, sceneId);
+    };
+    sync();
+    return playlist.subscribe(sync);
+  }, [load, playlist, sceneId]);
+  /** Opens another video in this page: a new history entry is PUSHED (as YouTube does for Next, Shift+N, an Up next pick and an autoplay advance:
+   *  owner 2026-11-19, Back returns to the previous scene and Forward goes on), or the entry is REPLACED when the scene being left is gone
+   *  (`replace`: a deleted scene must not come back with Back). The poster of the card goes along in the location state, the page scrolls to the top. */
+  const sceneHref = React.useCallback((id: string, askResume: boolean): string => {
+    // P8b: while a playlist plays, every address the page writes keeps the playlist, the place, the shuffle seed and Loop.
+    if (playlist !== null) return watchHref(id, { list: WATCH_LIST.playlist(playlist.listId), askResume, pos: playlist.rawIndexOf(id), seed: playlist.seed(), loop: playlist.loop() });
+    if (searchList !== null) return searchList.hrefOf(id, askResume); // a search list: the words, the place, the sort and the top name stay in the address
+    if (listed) return seams.queue.hrefOf?.(id) ?? ""; // Play all of a Stash list: Stash's own queue address
+    return watchHref(id, { list: WATCH_LIST.upNext, askResume });
+  }, [playlist, searchList, listed, seams]);
+  const openScene = React.useCallback((id: string, opts: { readonly poster: string | null; readonly ask: boolean; readonly replace?: boolean }): void => {
+    if (listed) seams.queue.pick?.(id); // Stash moves its queue, so the list stays in the address
+    else if (opts.replace === true) router.replace(routerPathOf(sceneHref(id, opts.ask)), watchOpenState(opts.poster));
+    else router.push(routerPathOf(sceneHref(id, opts.ask)), watchOpenState(opts.poster));
     try { window.scrollTo(0, 0); } catch { /* no scrolling in this environment */ }
-  }, [router]);
+  }, [router, sceneHref, listed, seams]);
   const posterOf = (c: SceneCardFields | null): string | null => (c !== null && c.paths && c.paths.screenshot ? c.paths.screenshot : null);
-  /** A pick (G-WATCH-037): the card plays now; the resume prompt may ask, as for any card. */
+  /** A pick (G-WATCH-037): the card plays now; the resume prompt may ask, as for any card (a list: every video from the beginning). */
   const pickCard = React.useCallback((card: SceneCardFields): void => {
     const c = feed.take(card.id, sceneId);
     if (c === null) return;
     feed.start(c); // the list moves now, with the card in hand
-    openScene(c.id, { poster: posterOf(c), ask: true });
-  }, [feed, sceneId, openScene]);
+    openScene(c.id, { poster: posterOf(c), ask: !listed && playlist === null && searchList === null });
+  }, [feed, sceneId, openScene, playlist, searchList, listed]);
   /** Next (G-WATCH-036) and the end of a scene with autoplay on: the first Up next scene; never the resume prompt. */
-  const playNext = React.useCallback((): boolean => {
+  const playNext = React.useCallback((replace = false): boolean => {
     if (seams.queue.next()) return true; // the queue seam (SO-23, piece 4) leads while it has a next scene
     const c = feed.advance(sceneId);
     if (c === null) return false;
     feed.start(c);
-    openScene(c.id, { poster: posterOf(c), ask: false });
+    openScene(c.id, { poster: posterOf(c), ask: false, replace });
     return true;
   }, [feed, sceneId, openScene, seams]);
-  deletedRef.current = playNext;
+  deletedRef.current = () => playNext(true); // the scene being left is deleted: its entry is replaced
   const playPrevious = React.useCallback((): void => {
     const id = feed.back(sceneId);
     if (id !== null) openScene(id, { poster: posterOf(feed.cardOf(id)), ask: false });
     else seams.queue.previous(); // SO-25: nothing before in this visit: the queue's previous scene (piece 4)
   }, [feed, sceneId, openScene, seams]);
+  /** A Next press (button, Shift+N): the first Up next scene plays at once when it is known; else the press is kept (one) and carried out when the list lands. */
+  const pressNext = React.useCallback((): void => {
+    if (feed.hasNext() || seams.queue.hasNext()) { playNext(); return; }
+    feed.queueNext();
+  }, [feed, seams, playNext]);
+  // The kept press: carried out as soon as a next scene is known (also on the page that mounts for the scene a move led to); never twice.
+  React.useEffect(() => {
+    if (!upState.queued) return;
+    if (feed.hasNext() && feed.takeQueued()) playNext();
+  }, [upState, feed, playNext]);
+  // A press kept on the first scene's loading frame is dropped when that scene fails to load: nothing may jump past an error the user has not seen.
+  React.useEffect(() => {
+    if ((load.phase === "error" || load.phase === "notFound") && upState.queued && !upState.started) feed.takeQueued();
+  }, [load, upState, feed]);
+  // While the page is only a loading frame or an error, Next is this page's own button and key (the controls layer is not there yet).
+  const burstStamps = useWatchBurst();
+  const pressNextOnFrame = React.useCallback((): void => { if (!loadingNextQuiet(burstStamps)) pressNext(); }, [burstStamps, pressNext]);
+  useLoadingNextKey(load.phase !== "ready", pressNextOnFrame);
+  const frameNext = (place: "stage" | "state"): React.ReactElement | null => {
+    const canNext = feed.hasNext() || seams.queue.hasNext() || feed.endless();
+    return canNext ? <WatchLoadingNext place={place} enabled={true} onPress={pressNextOnFrame} /> : null;
+  };
   const advanceRef = React.useRef<() => void>(() => undefined);
   advanceRef.current = (): void => { if (w.autoplay.get()) playNext(); };
-  const nextUp = upNextNextOf(upState.items, upState.playingId);
+  const nextUp = upState.stale === true ? null : upNextNextOf(upState.items, upState.playingId);
   const upNextControl: WatchUpNextControl = {
     hasNext: nextUp !== null || seams.queue.hasNext(), hasPrevious: upState.history.length > 0 || seams.queue.hasPrevious(),
     autoplayAvailable: nextUp !== null || seams.queue.hasNext() || upState.loading, autoplay,
-    onToggleAutoplay: () => w.autoplay.set(!w.autoplay.get()), onNext: () => { playNext(); }, onPrevious: playPrevious,
+    canQueue: nextUp === null && !seams.queue.hasNext() && feed.endless(),
+    onToggleAutoplay: () => w.autoplay.set(!w.autoplay.get()), onNext: () => { pressNext(); }, onPrevious: playPrevious,
     onSkipEnds: () => {
       if (trackingRef.current !== null) trackingRef.current.onEvent({ type: "ended" });
       playNext();
@@ -313,7 +446,12 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   // P5: theater (T and the button), remembered in the plugin's store
   const [theaterOn, setTheaterOn] = React.useState(() => (w.theater !== undefined ? w.theater.get() : false));
   React.useEffect(() => { if (w.theater === undefined) return undefined; setTheaterOn(w.theater.get()); return w.theater.subscribe(setTheaterOn); }, [w]);
-  const theaterControl = w.theater !== undefined ? { on: theaterOn, onToggle: () => { if (w.theater !== undefined) w.theater.set(!w.theater.get()); } } : undefined;
+  // P1: the stage's rect is remembered just before the choice flips, so the shell can morph the stage from it (not in full screen: the page is frozen there)
+  const theaterControl = w.theater !== undefined ? { on: theaterOn, onToggle: () => {
+    if (w.theater === undefined) return;
+    flipBegin(document.fullscreenElement === null ? document.querySelector<HTMLElement>(".ts-watch__page .ts-watch-stage") : null);
+    w.theater.set(!w.theater.get());
+  } } : undefined;
 
   const bus = React.useMemo(() => createWatchBus(), []);
   const onEvent = React.useCallback((e: WatchStageEvent): void => {
@@ -332,8 +470,10 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
     // The end of the scene (player_screen_upnext.dart:_onEnded): the end writes went out above; with autoplay on the first Up next scene
     // plays at once (no countdown card, no resume prompt); with autoplay off, or nothing next, the scene stays ended ("Play again").
     // P2-F1 (ruling: Loop wins): with Loop on, "ended" (a converted stream reports it before its restart) never moves to the next scene.
-    if (e.type === "ended" && !watchVisitLoop() && !(seams.bridge.loopHandlesEnd?.() ?? false)) advanceRef.current(); // SO-18: a marker loop that reaches the end takes it (the bridge seeks back), before autoplay
-  }, [bus, seams]);
+    // The address already names another scene (a move to it was made and Stash is still reading it): this video's end moves nothing on, or the list
+    // would pass over that scene.
+    if (e.type === "ended" && !watchVisitLoop() && !(seams.bridge.loopHandlesEnd?.() ?? false) && (sceneIdOfPath(routerPathOf(window.location.href)) ?? sceneId) === sceneId) advanceRef.current(); // SO-18: a marker loop that reaches the end takes it (the bridge seeks back), before autoplay
+  }, [bus, seams, sceneId]);
   const onHandle = React.useCallback((h: WatchStageHandle | null): void => { handleRef.current = h; }, []);
   const getHandle = React.useCallback((): WatchStageHandle | null => handleRef.current, []);
 
@@ -363,11 +503,51 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
 
   const hrefOfEntity = (kind: "performer" | "studio") => (id: string): string => stashHref(kind, id);
   const openEntity = (kind: "performer" | "studio") => (id: string): void => router.push(routerPathOf(stashHref(kind, id)));
+  const openPerformer = (id: string): void => router.push(routerPathOf(stashHref("performer", id)));
+  /** Up next while a list plays (PlayAll.tsx): in the page, and in the full screen panel. */
+  const playAllUpNext = (state: PlayAllState, panel: boolean): React.ReactElement => {
+    const list = state.list;
+    const seed = playlist === null ? null : playlist.seed();
+    const top = searchList === null ? null : searchList.address.top;
+    const name = playlist !== null ? plName ?? ""
+      : top !== null && top.name ? resolveText(text(topLineKey(top.kind), { name: top.name }))
+        : (listed ? seams.queue.listName?.() : "") || resolveText(webText("webPlayAllScenes"));
+    const head = playlist !== null ? {
+      name, position: plPlace, total: playlist.total(),
+      toggles: {
+        loop: playlist.loop(), shuffle: seed !== null,
+        onLoop: () => { playlist.setLoop(!playlist.loop()); feed.reread(); writePlaylistToAddress(playlist, sceneId); },
+        onShuffle: () => { playlist.setShuffle(playlist.seed() === null, sceneId); feed.reread(); writePlaylistToAddress(playlist, sceneId); },
+      },
+    } : { name, position: null, total: null, toggles: null }; // a search or Stash list: PlayAll.tsx counts its ids
+    const hrefOfRow = (e: PlayAllEntry): string => {
+      if (playlist !== null) return watchHref(e.id, { list: WATCH_LIST.playlist(playlist.listId), askResume: false, pos: e.pos, seed: playlist.seed(), loop: playlist.loop() });
+      if (searchList !== null) return searchListHref(e.id, searchList.address, e.pos, false);
+      return sceneHref(e.id, false);
+    };
+    const onRow = (e: PlayAllEntry, shown: number, poster: string | null): void => {
+      (playlist !== null ? playlist : searchList !== null ? searchList.source : null)?.jump(e.id, e.pos, shown);
+      feed.jumpTo(e.id);
+      openScene(e.id, { poster, ask: false });
+    };
+    const suggestionHref = (c: SceneCardFields): string => watchHref(c.id, { list: WATCH_LIST.upNext, askResume: true });
+    // A suggestion opens like any other video: a new entry without the list (Back returns to the list's video and its list).
+    const pickSuggestion = (c: SceneCardFields): void => {
+      feed.dropQueued(); // a Next kept while a pressed row loads belongs to the list
+      router.push(routerPathOf(suggestionHref(c)), watchOpenState(posterOf(c)));
+      try { window.scrollTo(0, 0); } catch { /* no scrolling in this environment */ }
+    };
+    return (
+      <PlayAllUpNext panel={panel} split={!panel} list={list} seed={seed} first={playlist === null ? null : playlist.firstId()} gone={sceneGone} head={head}
+        playingId={sceneId} state={upState} onRetryNext={() => feed.retry()} hrefOfNext={(c) => sceneHref(c.id, true)} onPickNext={pickCard}
+        suggestions={state.suggestions} hrefOfSuggestion={suggestionHref} onPickSuggestion={pickSuggestion}
+        hrefOfRow={hrefOfRow} onRow={onRow} onOpenPerformer={openPerformer} open={state.open} onToggle={state.toggle} />
+    );
+  };
   const upNext = (
-    <WatchUpNext sceneId={sceneId} list={query.list}>
+    <WatchUpNext sceneId={sceneId} list={query.list} bare={playAll !== null}>
       {seams.queue.block({ sceneId })}
-      <UpNextList feed={feed} hrefOf={(c) => watchHref(c.id, { askResume: true, list: WATCH_LIST.upNext })} onPick={pickCard} split={true}
-        onOpenPerformer={(id) => router.push(routerPathOf(stashHref("performer", id)))} />
+      {playAll !== null ? playAllUpNext(playAll, false) : <UpNextList feed={feed} hrefOf={(c) => sceneHref(c.id, true)} onPick={pickCard} split={true} onOpenPerformer={openPerformer} />}
     </WatchUpNext>
   );
 
@@ -386,6 +566,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
           <React.Fragment>
             <div className="ts-watch-stage-wrap"><div className="ts-watch-stage">
               {cardPoster !== null ? <img className="ts-watch-video" src={cardPoster} alt="" data-testid="watch-loading-poster" /> : <Skeleton shape="block" />}
+              {frameNext("stage")}
             </div></div>
             <div className="ts-watch__info">
               <WatchFactsSkeleton />
@@ -411,12 +592,13 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
   if (load.phase === "error") {
     return (
       <div className="ts-watch__state" data-testid="watch-error">
-        <StateBlock kind="error" title={text("sceneErrorTitle")} body={text("sceneErrorBody")} error={load.error}
+        <StateBlock kind={offlineFail ? "offline" : "error"} title={text("sceneErrorTitle")} body={text(offlineFail ? "homeErrorBody" : "sceneErrorBody")} error={load.error}
           action={{ text: text("playerRetry"), onPress: () => setAttempt((n) => n + 1) }} />
+        {frameNext("state")}
       </div>
     );
   }
-  const start = decideStart(query, load.scene);
+  const start = decideStart(query, load.scene, undefined, undefined, arrivedByHistory.current);
   const captions = watchCaptionTracks(load.detail, w.services.stash.mediaUrl);
   const st = w.services.screenSettings.get();
   const detail = editor.apply(load.detail);
@@ -435,10 +617,7 @@ function WatchPage(props: { readonly sceneId: string; readonly query: WatchQuery
                 frameRate={detail.files.length > 0 ? detail.files[0].frame_rate : null} toasts={w.services.toasts}
                 captionLanguage={captions.length > 0 ? captions[0].language : undefined}
                 rowExtra={seams.controlRowExtra()}
-                upNextPanel={(
-                  <UpNextList feed={feed} hrefOf={(c) => watchHref(c.id, { askResume: true, list: WATCH_LIST.upNext })} onPick={pickCard}
-                    onOpenPerformer={(id) => router.push(routerPathOf(stashHref("performer", id)))} />
-                )}
+                upNextPanel={playAll !== null ? playAllUpNext(playAll, true) : <UpNextList feed={feed} hrefOf={(c) => sceneHref(c.id, true)} onPick={pickCard} onOpenPerformer={openPerformer} />}
                 topBar={(
                   <WatchTopBar title={watchTitleOf(detail)} subtitle={watchTopSubtitleOf(detail)} studio={detail.studio ? { id: detail.studio.id, name: detail.studio.name } : null} actions={(
                     <React.Fragment>
@@ -486,14 +665,47 @@ export interface WatchSceneProps {
  *  stay) and the page of the scene. Fed by its caller (the route's screen below, or the takeover of Stash's scene route). */
 export function WatchScene(props: WatchSceneProps): React.ReactElement {
   const { sceneId, query, poster, seams } = props;
-  const feed = React.useMemo(() => new UpNextFeed(forYouUpNextSource(watchServices().services.forYou)), []);
+  // P8b: a playlist address (list=playlist:<id>, with pos, seed, loop) makes Up next the playlist; any other address keeps For you. The source is made
+  // once per playlist: a move inside the playlist keeps the same id, so the visit goes on; another playlist (or none) starts a new feed.
+  const listId = playlistIdOfList(query.list);
+  const playlist = React.useMemo(
+    () => (listId === null ? null : playlistUpNextSource(watchServices().services.gql, listId, parsePlaylistQuery(window.location.search))),
+    [listId]);
+  // Stage 1 of the search results page: `list=search:<words>` with `pos` (Play all) makes Up next the search results in the shown order.
+  const searchList = React.useMemo(
+    () => (playlist !== null ? null : searchListUpNextOf(watchServices().services.gql, window.location.search)),
+    [playlist, query.list]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Play all of a Stash list: the list itself (src/sceneopen/queue.ts).
+  const fromStash = seams.queue.listed?.() === true;
+  const stashList = React.useMemo(() => (playlist !== null || searchList !== null || !fromStash ? null : seams.queue.listSource?.() ?? null), [playlist, searchList, seams, fromStash]);
+  const feed = React.useMemo(() => new UpNextFeed(playlist !== null ? playlist : searchList !== null ? searchList.source : stashList ?? forYouUpNextSource(watchServices().services.forYou)), [playlist, searchList, stashList]);
   React.useEffect(() => () => feed.dispose(), [feed]);
+  // Play all with suggestions: only while a list plays (a saved playlist, a search list, Stash's Play).
+  const listSource = React.useMemo(() => {
+    const gql = watchServices().services.gql;
+    if (playlist !== null) {
+      return new PlayAllList((seed) => readSceneIds(gql, { sort: seed === null ? "group_scene_number" : "random_" + String(Math.trunc(seed)), direction: "ASC" }, sceneFilterOf(playlist.listId), true));
+    }
+    if (searchList !== null) return new PlayAllList(() => searchListIds(gql, searchList.address));
+    const read = stashList === null ? null : seams.queue.listRead?.() ?? null;
+    return read === null ? null : new PlayAllList(read);
+  }, [playlist, searchList, stashList, seams]);
+  const suggestions = React.useMemo(() => {
+    if (listSource === null) return null;
+    const count = (): Promise<number | null> => watchServices().services.gql.request("CountScenes", { filter: { page: 1, per_page: 1 }, scene_filter: {} })
+      .then((r) => (r.ok ? r.value.findScenes.count : null));
+    return new UpNextFeed(suggestionsSource(forYouUpNextSource(watchServices().services.forYou), () => listSource.read(null), count));
+  }, [listSource]);
+  React.useEffect(() => () => suggestions?.dispose(), [suggestions]);
+  const [openFor, setOpenFor] = React.useState<PlayAllList | null>(null); // closed at the start of every list
+  const playAll = listSource === null || suggestions === null ? null
+    : { list: listSource, suggestions, open: openFor === listSource, toggle: () => setOpenFor((o) => (o === listSource ? null : listSource)) };
   const burst = React.useMemo(() => newWatchBurst(), []); // the Next / Previous / Up next burst stamps outlive the page's remount for each scene
   React.useEffect(() => () => { resetWatchVisitRate(); resetWatchVisitLoop(); }, []); // W2-6: the speed (and P7's loop choice) is kept for the visit; leaving the page ends it
   return (
     <ScreenFrame screen="watch" className="ts-watch">
       <WatchBurstContext.Provider value={burst}>
-        {sceneId !== "" ? <WatchPage key={sceneId} sceneId={sceneId} query={query} posterFromCard={poster} feed={feed} seams={seams} /> : null}
+        {sceneId !== "" ? <WatchPage key={sceneId} sceneId={sceneId} query={query} posterFromCard={poster} feed={feed} seams={seams} playlist={playlist} searchList={searchList} listed={stashList !== null} playAll={playAll} /> : null}
       </WatchBurstContext.Provider>
     </ScreenFrame>
   );

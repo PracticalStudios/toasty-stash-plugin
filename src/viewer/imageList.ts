@@ -407,8 +407,9 @@ export function sameImageList(a: ImageListRef, b: ImageListRef): boolean {
  * opener without a viewer. Null is also the answer for a reference without an image id.
  */
 export function viewerQueryValues(ref: ImageListRef): { readonly image: string; readonly list: string } | null {
-  if (ref.imageId === null) return null;
   const full = encodeImageList(ref);
+  // A theater (grid) on a gallery whose first photo is not known yet: the token alone (no `image=`), so Back then Forward can reopen it.
+  if (ref.imageId === null) return ref.grid && ref.galleryId !== null && full.length <= IMAGE_LIST_TOKEN_MAX_LENGTH ? { image: "", list: full } : null;
   if (full.length <= IMAGE_LIST_TOKEN_MAX_LENGTH) return { image: ref.imageId, list: full };
   const ids = ref.ids;
   if (ids !== null && ids.length > 1 && ids[ref.index] === ref.imageId) {
@@ -434,6 +435,8 @@ export function readViewerQuery(
   const image = params.get(VIEWER_QUERY_IMAGE);
   const imageId = image !== null && image.length > 0 ? image : null;
   const token = params.get(VIEWER_QUERY_LIST);
-  const list = imageId === null || token === null ? null : parseImageList(token, { imageId, nextSeed: opts.nextSeed });
+  const parsed = token === null ? null : parseImageList(token, { imageId, nextSeed: opts.nextSeed });
+  // without `image=` only a token that records no id either (the theater's address before its first photo is known, hasViewerImage) is a list
+  const list = imageId === null && parsed !== null && parsed.imageId !== null ? null : parsed;
   return { imageId, list };
 }

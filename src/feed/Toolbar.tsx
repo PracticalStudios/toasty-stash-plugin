@@ -122,7 +122,7 @@ export function FeedToolbar(props: FeedToolbarProps): React.ReactElement {
         </div>
         <div className="ts-feed-toolbar__end">
           <IconButton componentId="C-W11" className="ts-feed-toolbar__refresh" icon="refresh" label={text("browseMenuRefresh")}
-            refreshing={props.refreshing} disabled={props.disabled} onPress={() => { if (!props.refreshing) props.onRefresh(); }} />
+            refreshing={props.refreshing} disabled={props.refreshDisabled ?? props.disabled} onPress={() => { if (!props.refreshing) props.onRefresh(); }} />
           {props.sortForm === "icon" ? <SortControl sort={props.sort} form="icon" onSort={props.onSort} /> : null}
           <FilterControl badge={props.badge} onFilter={props.onFilter} />
           <SettingsControl onSettings={props.onSettings} />

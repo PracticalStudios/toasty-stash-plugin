@@ -17,6 +17,10 @@ import { RemovableChip, SceneAddChip } from "./SceneMore";
 import { WatchEditContext } from "./sceneEditor";
 import { resolveText, text } from "../ui/text";
 import { formatClock } from "./format";
+import { Icon } from "../ui/Icon";
+import { playlistLineOf } from "../playlists/labels";
+import { playlistGroupIds } from "../playlists/types";
+import { usePlaylistLayout } from "./playlistGroups";
 
 const WORDING: InfoWording = {
   mbps: (value) => resolveText(text("sceneFileBitRateValue", { mbps: value })),
@@ -126,7 +130,11 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
   const details = detail.details !== null && detail.details !== undefined ? detail.details.trim() : "";
   const tags = detail.tags ?? [];
   const plays = detail.play_count ?? 0;
-  const groupRefs = (detail.groups ?? []).map((g) => ({ id: typeof g.group.id === "string" && g.group.id !== "" ? g.group.id : null, name: g.group.name, index: g.scene_index !== null && g.scene_index !== undefined ? g.scene_index : null }));
+  // D104 8: playlists are not groups: their links read "In Watch later" / "In {name}" / "In {n} playlists" (the app's identity-strip chip).
+  const layout = usePlaylistLayout();
+  const hiddenGroups = playlistGroupIds(layout);
+  const inLine = playlistLineOf((detail.groups ?? []).map((g) => g.group.id), layout);
+  const groupRefs = (detail.groups ?? []).filter((g) => !hiddenGroups.has(g.group.id)).map((g) => ({ id: typeof g.group.id === "string" && g.group.id !== "" ? g.group.id : null, name: g.group.name, index: g.scene_index !== null && g.scene_index !== undefined ? g.scene_index : null }));
   const director = detail.director !== null && detail.director !== undefined ? detail.director.trim() : "";
   const urls = (detail.urls ?? []).filter((u) => typeof u === "string" && u.trim() !== "");
   const galleries = detail.galleries ?? [];
@@ -216,6 +224,7 @@ export function WatchDescription(props: WatchDescriptionProps): React.ReactEleme
           ))}
         </span>
       ) : null}
+      {inLine !== null ? <span className="ts-wd__inlist" data-testid="watch-desc-playlists"><Icon name="playlist-play" size="xs" /><span>{inLine}</span></span> : null}
     </p>
   );
   const opener = (

@@ -3628,6 +3628,290 @@ export const FALLBACK_SORT_KEYS: Readonly<Record<string, string>> = {
 export const INVALID_SORT_PATTERN = /invalid sort:\s*(\S+)/;
 
 // ---------------------------------------------------------------------------------------------------------------------
+// Playlists / Watch later (D104 of the app: a playlist is a sub-group of the root group "Playlists", tagged "Playlist").
+// Texts are those of StashTV-Flutter/graphql/operations/entities/playlists.graphql (names kept) plus PlaylistScenes (the
+// plugin's card read of one playlist, with the count) and EditDestroyGroup (edit.graphql). Used by: src/playlists/.
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Fragment PlaylistGroupRow on Group. */
+export const PlaylistGroupRowFragment = `fragment PlaylistGroupRow on Group {
+  id
+  name
+  synopsis
+  scene_count
+  tags {
+    id
+  }
+  containing_groups {
+    description
+    group {
+      id
+    }
+  }
+}`;
+export type PlaylistGroupRowFields = {
+  id: string;
+  name: string;
+  synopsis: string | null;
+  scene_count: number;
+  tags: Array<{ id: string }>;
+  containing_groups: Array<{ description: string | null; group: { id: string } }>
+};
+
+/** Fragment PlaylistSceneLinks on Scene. */
+export const PlaylistSceneLinksFragment = `fragment PlaylistSceneLinks on Scene {
+  id
+  groups {
+    scene_index
+    group {
+      id
+    }
+  }
+}`;
+export type PlaylistSceneLinksFields = {
+  id: string;
+  groups: Array<{ scene_index: number | null; group: { id: string } }>
+};
+
+/** The playlist tag by ids (a remembered one) or by a name filter; the description is the marker. Used by: Playlists. */
+export const PlaylistFindTags = `query PlaylistFindTags($tag_filter: TagFilterType, $ids: [ID!]) {
+  findTags(tag_filter: $tag_filter, ids: $ids, filter: {per_page: 20, sort: "id", direction: ASC}) {
+    tags {
+      id
+      name
+      description
+    }
+  }
+}`;
+export interface PlaylistFindTagsVariables {
+  tag_filter?: TagFilterType | null;
+  ids?: Array<string> | null;
+}
+export type PlaylistFindTagsResult = {
+  findTags: {
+    tags: Array<{ id: string; name: string; description: string | null }>
+  }
+};
+
+/** Groups by filter or ids, lowest id first (root and playlist discovery). Used by: Playlists. */
+export const PlaylistFindGroups = `query PlaylistFindGroups($group_filter: GroupFilterType, $ids: [ID!], $per_page: Int) {
+  findGroups(group_filter: $group_filter, ids: $ids, filter: {per_page: $per_page, sort: "id", direction: ASC}) {
+    groups {
+      ...PlaylistGroupRow
+    }
+  }
+}
+${PlaylistGroupRowFragment}`;
+export interface PlaylistFindGroupsVariables {
+  group_filter?: GroupFilterType | null;
+  ids?: Array<string> | null;
+  per_page?: number | null;
+}
+export type PlaylistFindGroupsResult = {
+  findGroups: {
+    groups: Array<PlaylistGroupRowFields>
+  }
+};
+
+/** The root group with its playlists in the root's own order. Used by: Playlists. */
+export const PlaylistRoot = `query PlaylistRoot($id: ID!) {
+  findGroup(id: $id) {
+    ...PlaylistGroupRow
+    sub_groups {
+      description
+      group {
+        ...PlaylistGroupRow
+      }
+    }
+  }
+}
+${PlaylistGroupRowFragment}`;
+export interface PlaylistRootVariables {
+  id: string;
+}
+export type PlaylistRootResult = {
+  findGroup: (PlaylistGroupRowFields & {
+    sub_groups: Array<{ description: string | null; group: PlaylistGroupRowFields }>
+  }) | null
+};
+
+/** The current group links of some scenes (a save writes the scene's whole group list). Used by: Playlists. */
+export const PlaylistSceneGroups = `query PlaylistSceneGroups($ids: [ID!], $per_page: Int) {
+  findScenes(ids: $ids, filter: {per_page: $per_page}) {
+    scenes {
+      ...PlaylistSceneLinks
+    }
+  }
+}
+${PlaylistSceneLinksFragment}`;
+export interface PlaylistSceneGroupsVariables {
+  ids?: Array<string> | null;
+  per_page?: number | null;
+}
+export type PlaylistSceneGroupsResult = {
+  findScenes: {
+    scenes: Array<PlaylistSceneLinksFields>
+  }
+};
+
+/** The scene with the highest number in a playlist (empty numbers sort last in DESC) and the playlist's size. Used by: Playlists. */
+export const PlaylistLastIndex = `query PlaylistLastIndex($scene_filter: SceneFilterType) {
+  findScenes(scene_filter: $scene_filter, filter: {per_page: 1, sort: "group_scene_number", direction: DESC}) {
+    count
+    scenes {
+      ...PlaylistSceneLinks
+    }
+  }
+}
+${PlaylistSceneLinksFragment}`;
+export interface PlaylistLastIndexVariables {
+  scene_filter?: SceneFilterType | null;
+}
+export type PlaylistLastIndexResult = {
+  findScenes: {
+    count: number;
+    scenes: Array<PlaylistSceneLinksFields>
+  }
+};
+
+/** The scenes of a playlist in playlist order with their link numbers and play facts (remove watched, merge). Used by: Playlists. */
+export const PlaylistWatched = `query PlaylistWatched($scene_filter: SceneFilterType, $page: Int, $per_page: Int) {
+  findScenes(scene_filter: $scene_filter, filter: {page: $page, per_page: $per_page, sort: "group_scene_number", direction: ASC}) {
+    count
+    scenes {
+      ...PlaylistSceneLinks
+      play_count
+      resume_time
+    }
+  }
+}
+${PlaylistSceneLinksFragment}`;
+export interface PlaylistWatchedVariables {
+  scene_filter?: SceneFilterType | null;
+  page?: number | null;
+  per_page?: number | null;
+}
+export type PlaylistWatchedResult = {
+  findScenes: {
+    count: number;
+    scenes: Array<PlaylistSceneLinksFields & { play_count: number | null; resume_time: number | null }>
+  }
+};
+
+/** One page of a playlist's videos as cards, with the playlist's size (the playlist page, Up next). The sort is group_scene_number or random_<seed>. Used by: Playlists. */
+export const PlaylistScenes = `query PlaylistScenes($filter: FindFilterType, $scene_filter: SceneFilterType) {
+  findScenes(filter: $filter, scene_filter: $scene_filter) {
+    count
+    scenes {
+      ...SceneCard
+    }
+  }
+}
+${SceneCardFragment}
+${StudioRefFragment}
+${PerformerRefFragment}`;
+export interface PlaylistScenesVariables {
+  filter?: FindFilterType | null;
+  scene_filter?: SceneFilterType | null;
+}
+export type PlaylistScenesResult = {
+  findScenes: {
+    count: number;
+    scenes: Array<SceneCardFields>
+  }
+};
+
+/** Create the playlist tag. Used by: Playlists. */
+export const PlaylistTagCreate = `mutation PlaylistTagCreate($input: TagCreateInput!) {
+  tagCreate(input: $input) {
+    id
+    name
+  }
+}`;
+export interface PlaylistTagCreateVariables {
+  input: { name: string; description?: string | null; ignore_auto_tag?: boolean | null };
+}
+export type PlaylistTagCreateResult = {
+  tagCreate: {
+    id: string;
+    name: string
+  } | null
+};
+
+/** Create the root group or a playlist (a sub-group with containing_groups). Used by: Playlists. */
+export const PlaylistGroupCreate = `mutation PlaylistGroupCreate($input: GroupCreateInput!) {
+  groupCreate(input: $input) {
+    ...PlaylistGroupRow
+  }
+}
+${PlaylistGroupRowFragment}`;
+export interface PlaylistGroupCreateVariables {
+  input: {
+    name: string;
+    synopsis?: string | null;
+    tag_ids?: Array<string> | null;
+    containing_groups?: Array<{ group_id: string; description?: string | null; order?: number | null }> | null;
+  };
+}
+export type PlaylistGroupCreateResult = {
+  groupCreate: PlaylistGroupRowFields | null
+};
+
+/** Put the Playlist tag back on a group, or link a group into the root. Used by: Playlists. */
+export const PlaylistGroupUpdate = `mutation PlaylistGroupUpdate($input: GroupUpdateInput!) {
+  groupUpdate(input: $input) {
+    id
+  }
+}`;
+export interface PlaylistGroupUpdateVariables {
+  input: {
+    id: string;
+    tag_ids?: Array<string> | null;
+    containing_groups?: Array<{ group_id: string; description?: string | null; order?: number | null }> | null;
+  };
+}
+export type PlaylistGroupUpdateResult = {
+  groupUpdate: {
+    id: string
+  } | null
+};
+
+/** One transaction for any number of scenes (add, remove, renumber): each input carries the scene's whole group list. Used by: Playlists. */
+export const PlaylistScenesUpdate = `mutation PlaylistScenesUpdate($input: [SceneUpdateInput!]!) {
+  scenesUpdate(input: $input) {
+    id
+  }
+}`;
+export interface PlaylistScenesUpdateVariables {
+  input: Array<{ id: string; groups: Array<{ group_id: string; scene_index: number | null }> }>;
+}
+export type PlaylistScenesUpdateResult = {
+  scenesUpdate: Array<{ id: string } | null> | null
+};
+
+/** Move sub-groups inside the root (Watch later goes first). Used by: Playlists. */
+export const PlaylistReorderSubGroups = `mutation PlaylistReorderSubGroups($input: ReorderSubGroupsInput!) {
+  reorderSubGroups(input: $input)
+}`;
+export interface PlaylistReorderSubGroupsVariables {
+  input: { group_id: string; sub_group_ids: Array<string>; insert_at_id: string; insert_after?: boolean | null };
+}
+export type PlaylistReorderSubGroupsResult = {
+  reorderSubGroups: boolean
+};
+
+/** Delete one group (a playlist). No scene or file option: the videos stay. Used by: Playlists (the guarded delete). */
+export const EditDestroyGroup = `mutation EditDestroyGroup($input: GroupDestroyInput!) {
+  groupDestroy(input: $input)
+}`;
+export interface EditDestroyGroupVariables {
+  input: { id: string };
+}
+export type EditDestroyGroupResult = {
+  groupDestroy: boolean
+};
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Registry: name, kind and document of every operation; typed lookup of variables and result by name
 // ---------------------------------------------------------------------------------------------------------------------
 
@@ -3721,6 +4005,19 @@ export const OPERATIONS = {
   PluginConfiguration: { name: 'PluginConfiguration', kind: 'query', document: PluginConfiguration },
   ConfigurePlugin: { name: 'ConfigurePlugin', kind: 'mutation', document: ConfigurePlugin },
   RunPluginOperation: { name: 'RunPluginOperation', kind: 'mutation', document: RunPluginOperation },
+  PlaylistFindTags: { name: 'PlaylistFindTags', kind: 'query', document: PlaylistFindTags },
+  PlaylistFindGroups: { name: 'PlaylistFindGroups', kind: 'query', document: PlaylistFindGroups },
+  PlaylistRoot: { name: 'PlaylistRoot', kind: 'query', document: PlaylistRoot },
+  PlaylistSceneGroups: { name: 'PlaylistSceneGroups', kind: 'query', document: PlaylistSceneGroups },
+  PlaylistLastIndex: { name: 'PlaylistLastIndex', kind: 'query', document: PlaylistLastIndex },
+  PlaylistWatched: { name: 'PlaylistWatched', kind: 'query', document: PlaylistWatched },
+  PlaylistScenes: { name: 'PlaylistScenes', kind: 'query', document: PlaylistScenes },
+  PlaylistTagCreate: { name: 'PlaylistTagCreate', kind: 'mutation', document: PlaylistTagCreate },
+  PlaylistGroupCreate: { name: 'PlaylistGroupCreate', kind: 'mutation', document: PlaylistGroupCreate },
+  PlaylistGroupUpdate: { name: 'PlaylistGroupUpdate', kind: 'mutation', document: PlaylistGroupUpdate },
+  PlaylistScenesUpdate: { name: 'PlaylistScenesUpdate', kind: 'mutation', document: PlaylistScenesUpdate },
+  PlaylistReorderSubGroups: { name: 'PlaylistReorderSubGroups', kind: 'mutation', document: PlaylistReorderSubGroups },
+  EditDestroyGroup: { name: 'EditDestroyGroup', kind: 'mutation', document: EditDestroyGroup },
 } as const satisfies Record<string, OperationInfo>;
 
 export interface OperationTypes {
@@ -3812,6 +4109,19 @@ export interface OperationTypes {
   PluginConfiguration: { variables: PluginConfigurationVariables; result: PluginConfigurationResult };
   ConfigurePlugin: { variables: ConfigurePluginVariables; result: ConfigurePluginResult };
   RunPluginOperation: { variables: RunPluginOperationVariables; result: RunPluginOperationResult };
+  PlaylistFindTags: { variables: PlaylistFindTagsVariables; result: PlaylistFindTagsResult };
+  PlaylistFindGroups: { variables: PlaylistFindGroupsVariables; result: PlaylistFindGroupsResult };
+  PlaylistRoot: { variables: PlaylistRootVariables; result: PlaylistRootResult };
+  PlaylistSceneGroups: { variables: PlaylistSceneGroupsVariables; result: PlaylistSceneGroupsResult };
+  PlaylistLastIndex: { variables: PlaylistLastIndexVariables; result: PlaylistLastIndexResult };
+  PlaylistWatched: { variables: PlaylistWatchedVariables; result: PlaylistWatchedResult };
+  PlaylistScenes: { variables: PlaylistScenesVariables; result: PlaylistScenesResult };
+  PlaylistTagCreate: { variables: PlaylistTagCreateVariables; result: PlaylistTagCreateResult };
+  PlaylistGroupCreate: { variables: PlaylistGroupCreateVariables; result: PlaylistGroupCreateResult };
+  PlaylistGroupUpdate: { variables: PlaylistGroupUpdateVariables; result: PlaylistGroupUpdateResult };
+  PlaylistScenesUpdate: { variables: PlaylistScenesUpdateVariables; result: PlaylistScenesUpdateResult };
+  PlaylistReorderSubGroups: { variables: PlaylistReorderSubGroupsVariables; result: PlaylistReorderSubGroupsResult };
+  EditDestroyGroup: { variables: EditDestroyGroupVariables; result: EditDestroyGroupResult };
 }
 export type OperationName = keyof OperationTypes;
-export const WRITE_OPERATIONS: ReadonlyArray<OperationName> = ['FrontPageConfigureUi', 'SettingsConfigureUiSetting', 'SaveFilter', 'DestroySavedFilter', 'SceneUpdateRating', 'SceneSaveActivity', 'SceneAddPlay', 'SceneAddO', 'SceneDeleteO', 'SceneResetO', 'SceneAddOAt', 'GalleryUpdateRating', 'GalleryUpdateTags', 'GalleryUpdatePerformers', 'GallerySetCover', 'GalleryResetCover', 'GalleryAddImages', 'GalleryRemoveImages', 'GalleryChapterCreate', 'GalleryChapterUpdate', 'GalleryChapterDestroy', 'ImageUpdateRating', 'ImageIncrementO', 'ImageDecrementO', 'ImageResetO', 'ImageUpdateTags', 'ImageUpdatePerformers', 'PerformerUpdateFavorite', 'StudioUpdateFavorite', 'TagUpdateFavorite', 'PerformerUpdateRating', 'StudioUpdateRating', 'GroupUpdateRating', 'RunPluginTask', 'ConfigurePlugin', 'RunPluginOperation'];
+export const WRITE_OPERATIONS: ReadonlyArray<OperationName> = ['FrontPageConfigureUi', 'SettingsConfigureUiSetting', 'SaveFilter', 'DestroySavedFilter', 'SceneUpdateRating', 'SceneSaveActivity', 'SceneAddPlay', 'SceneAddO', 'SceneDeleteO', 'SceneResetO', 'SceneAddOAt', 'GalleryUpdateRating', 'GalleryUpdateTags', 'GalleryUpdatePerformers', 'GallerySetCover', 'GalleryResetCover', 'GalleryAddImages', 'GalleryRemoveImages', 'GalleryChapterCreate', 'GalleryChapterUpdate', 'GalleryChapterDestroy', 'ImageUpdateRating', 'ImageIncrementO', 'ImageDecrementO', 'ImageResetO', 'ImageUpdateTags', 'ImageUpdatePerformers', 'PerformerUpdateFavorite', 'StudioUpdateFavorite', 'TagUpdateFavorite', 'PerformerUpdateRating', 'StudioUpdateRating', 'GroupUpdateRating', 'RunPluginTask', 'ConfigurePlugin', 'RunPluginOperation', 'PlaylistTagCreate', 'PlaylistGroupCreate', 'PlaylistGroupUpdate', 'PlaylistScenesUpdate', 'PlaylistReorderSubGroups', 'EditDestroyGroup'];

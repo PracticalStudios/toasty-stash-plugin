@@ -12,7 +12,7 @@ import { REELS_INITIAL_SORT } from "./constants";
 import { REELS_LENGTH_PRESETS, REELS_RECENT_CHOICES, reelsPicksFromStored, reelsPicksToStored } from "./picks";
 
 export const REELS_PREFS_DEFAULT_VOLUME = 1;
-export const REELS_PREFS_MIN_VOLUME = 0.05;
+export const REELS_PREFS_MIN_VOLUME = 0.01;
 /** ReelsPrefs.allScenesName. */
 export const REELS_PREFS_ALL_SCENES_NAME = "All Scenes";
 
@@ -73,7 +73,7 @@ function migrateQuickFilters(picks: ReelsPicks, on: ReadonlySet<QuickFilter>, sh
  *  - No `reels_sort`: Random ascending (the start default). A key present: an unknown or missing direction is ascending
  *    ("asc" / "desc", the document's form; "ASC" / "DESC" as the app wrote them are read too); `random_<n>` keeps its seed.
  *  - loop and auto-advance default true, fill screen false, muted false; a non-boolean reads as the default.
- *  - volume: a finite number clamped to 0.05..1, else 1. */
+ *  - volume: a finite number clamped to 0.01..1, else 1. */
 export function readReelsPrefs(doc: ReelsPrefsDoc): ReelsPrefs {
   const d = doc as unknown as Readonly<Record<string, unknown>>;
   const sortKey = d.reels_sort;
@@ -108,33 +108,60 @@ export function reelsPrefsIsLegacyNameOnly(p: ReelsPrefs): boolean {
 /** RS7: ReelsPrefs.toStored as one per-key edit of reels_prefs. The sort is stored as its option key (`random`, never
  *  `random_<seed>`) with its direction in the document's form ("asc" / "desc"); a null value removes the key; the old
  *  quick filter and pin keys are written as null. */
-export function reelsPrefsEdit(p: ReelsPrefs, id: string, at: number):
+export function reelsPrefsEdit(p: ReelsPrefs, id: string, at: number, only?: ReadonlySet<ReelsPrefKey>):
   PrefsEditEntry & { readonly doc: "reels_prefs" } {
-  return {
-    target: "prefs",
-    doc: "reels_prefs",
-    id,
-    at,
-    set: {
-      reels_sort: p.sort.key,
-      reels_sort_dir: p.sort.direction,
-      reels_loop: p.loop,
-      reels_auto_advance: p.autoAdvance,
-      reels_fill_screen: p.fillScreen,
-      reels_filter_name: p.filterName,
-      reels_filter_id: p.filterId,
-      reels_filter_criteria: p.filterCriteriaJson,
-      reels_quick_filters: null,
-      reels_quick_hidden: null,
-      reels_quick_defaults: null,
-      reels_quick_short_seconds: null,
-      reels_quick_recent_days: null,
-      reels_picks: reelsPicksToStored(p.picks),
-      reels_pinned_filters: null,
-      reels_volume: p.volume,
-      reels_muted: p.muted,
-    },
+  const all: Record<string, unknown> = {
+    reels_sort: p.sort.key,
+    reels_sort_dir: p.sort.direction,
+    reels_loop: p.loop,
+    reels_auto_advance: p.autoAdvance,
+    reels_fill_screen: p.fillScreen,
+    reels_filter_name: p.filterName,
+    reels_filter_id: p.filterId,
+    reels_filter_criteria: p.filterCriteriaJson,
+    reels_quick_filters: null,
+    reels_quick_hidden: null,
+    reels_quick_defaults: null,
+    reels_quick_short_seconds: null,
+    reels_quick_recent_days: null,
+    reels_picks: reelsPicksToStored(p.picks),
+    reels_pinned_filters: null,
+    reels_volume: p.volume,
+    reels_muted: p.muted,
   };
+  if (only === undefined) return { target: "prefs", doc: "reels_prefs", id, at, set: all };
+  // Per key (like src/settings/prefs.ts): only what this screen changed, so a value another screen or tab saved meanwhile
+  // (Loop in the settings, a sort chosen after this tab's start) is never written back from this tab's older copy. The
+  // old quick-filter and pin keys go (null) with any write: the screen no longer reads them.
+  const set: Record<string, unknown> = {};
+  for (const k of Object.keys(all)) {
+    if (all[k] === null && OLD_KEYS.includes(k)) set[k] = null;
+    else if (KEY_GROUP[k] !== undefined && only.has(KEY_GROUP[k])) set[k] = all[k];
+  }
+  return { target: "prefs", doc: "reels_prefs", id, at, set };
+}
+
+/** The screen's own settings, by group: a sort is two stored keys (option and direction), a filter three. */
+export type ReelsPrefKey = "sort" | "loop" | "autoAdvance" | "fillScreen" | "filter" | "picks" | "volume" | "muted";
+const KEY_GROUP: Readonly<Record<string, ReelsPrefKey>> = {
+  reels_sort: "sort", reels_sort_dir: "sort", reels_loop: "loop", reels_auto_advance: "autoAdvance",
+  reels_fill_screen: "fillScreen", reels_filter_name: "filter", reels_filter_id: "filter",
+  reels_filter_criteria: "filter", reels_picks: "picks", reels_volume: "volume", reels_muted: "muted",
+};
+
+/** The settings that differ between two copies of the preferences (what a screen changed since `before`). */
+export function reelsPrefsChangedKeys(before: ReelsPrefs, after: ReelsPrefs): Set<ReelsPrefKey> {
+  const out = new Set<ReelsPrefKey>();
+  if (before.sort.key !== after.sort.key || before.sort.direction !== after.sort.direction) out.add("sort");
+  if (before.loop !== after.loop) out.add("loop");
+  if (before.autoAdvance !== after.autoAdvance) out.add("autoAdvance");
+  if (before.fillScreen !== after.fillScreen) out.add("fillScreen");
+  if (before.filterName !== after.filterName || before.filterId !== after.filterId
+    || before.filterCriteriaJson !== after.filterCriteriaJson) out.add("filter");
+  if (JSON.stringify(reelsPicksToStored(before.picks)) !== JSON.stringify(reelsPicksToStored(after.picks))) out.add("picks");
+  if (before.volume !== after.volume) out.add("volume");
+  if (before.muted !== after.muted) out.add("muted");
+  return out;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

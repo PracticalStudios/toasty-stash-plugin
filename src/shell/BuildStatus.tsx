@@ -8,7 +8,8 @@
 //   - the bar, an out-of-flow 3 px line on the strip's bottom edge (a portal into the strip, position absolute).
 // State comes from firstLoadLineOf (src/core/firstLoadLine.ts, unchanged rules) and buildProgressOf; the 300 ms appear gate, the
 // 500 ms minimum, the 5 s ready hold, the never-backward fraction and the 15 s throttle of observe() are kept here.
-// It starts nothing: observe() only looks; "Try again" calls index.refresh("pull") on a press and nowhere else.
+// It looks (observe()); the FIRST look of a page load, when the copy is not known to be finished, also asks refresh("page_open") (a finished copy is only observed), so a screen that
+// never asked itself (Reels, For you, Search, Settings, Saved) still starts the first build. "Try again" calls refresh("pull") on a press.
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import type { LibraryIndex, Scheduler } from "../core/api";
@@ -115,6 +116,7 @@ function noteBackend(backend: string): void {
 interface Snap { readonly line: FirstLoadLine; readonly texts: BuildTexts | null }
 
 const lastObserve = new WeakMap<LibraryIndex, number>();
+const starters = new WeakSet<LibraryIndex>();
 
 /** The forms of the text, widest first (INDEX-PROGRESS-DESIGN A1.2); sh-05.build.css draws each by `data-form`. */
 export const BUILD_FORMS = ["full", "count", "line", "short", "button", "none"] as const;
@@ -208,7 +210,12 @@ function BuildStatusInner(props: BuildStatusProps & { pf: { index: LibraryIndex;
     const last = lastObserve.get(index);
     if (last !== undefined && now - last < OBSERVE_EVERY_MS) return;
     lastObserve.set(index, now);
-    index.observe();
+    // The first look of a page load also starts the first copy when none exists (Reels, For you, Search, Settings and Saved open it
+    // like Home and Feed do); the pipeline joins a build another screen already started, so it is one build.
+    // A copy already known to be finished is only observed: the screens that want an update ask for it themselves.
+    const v = index.view();
+    const finished = v.copyDone || v.status?.complete === true;
+    if (!finished && !starters.has(index)) { starters.add(index); index.refresh("page_open"); } else index.observe();
   }, [index, path]);
 
   // Appear: the state lasts 300 ms first (and the stylesheet is there).

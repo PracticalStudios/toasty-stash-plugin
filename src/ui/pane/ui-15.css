@@ -1,0 +1,13 @@
+/* UI-15: PaneCrossfade (src/ui/PaneCrossfade.tsx), the plugin's StashPaneCrossfade (app: lib/ui/foundation/pane_crossfade.dart:40-60).
+   The new content (.ts-pane__current) is opaque from its first frame, underneath; the old content (.ts-pane__leaving) is laid over
+   it, fades 1 to 0 linearly over --ts-dur-pane-fade (150 ms) and ignores the pointer; the component then drops it. Cost: one
+   extra opacity layer for 150 ms. Reduced motion: the leaving node is not drawn (the component also never creates it). */
+.ts-pane { position: relative; }
+.ts-pane--expand { width: 100%; height: 100%; }
+.ts-pane__leaving { position: absolute; inset: 0 0 auto 0; pointer-events: none;
+  animation: ts-pane-out var(--ts-dur-pane-fade) linear both; }
+/* the leaving copy is clipped to the new content's box while it fades, so it never holds the page or a scroll container taller than the new content (scroll clamps as without the fade) */
+.ts-pane:not(.ts-pane--expand):has(> .ts-pane__leaving) { overflow: clip; overflow-clip-margin: 12px; }
+.ts-pane--expand > .ts-pane__leaving { inset: 0; overflow: hidden; }
+@keyframes ts-pane-out { from { opacity: 1; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .ts-pane__leaving { display: none; } }

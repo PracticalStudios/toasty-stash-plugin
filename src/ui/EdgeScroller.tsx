@@ -43,13 +43,22 @@ export function EdgeScroller(props: EdgeScrollerViewProps): React.ReactElement {
     if (rowRef) rowRef.current = el;
   }, [rowRef]);
 
+  // The state as last set, read without scheduling anything: a measure that finds the same answer sets no state at all. (A
+  // functional setState that returns the old value still queues an update while the component has one pending, and each
+  // such update made in a layout effect counts toward React's limit of nested updates: during a window drag on Stash
+  // 0.32.0 the owner's redraws added up to error #185, "Maximum update depth exceeded", thrown here.)
+  const shown = React.useRef(hidden);
+  shown.current = hidden;
   const measure = React.useCallback(() => {
     const el = row.current;
     if (el === null) return;
     const offset = Math.abs(el.scrollLeft);
     const before = offset > 1;
     const after = Math.ceil(offset + el.clientWidth) < el.scrollWidth - 1;
-    setHidden((old) => (old.before === before && old.after === after ? old : { before, after }));
+    const old = shown.current;
+    if (old.before === before && old.after === after) return;
+    shown.current = { before, after };
+    setHidden(shown.current);
   }, []);
 
   // Measure after every render of the owner (items came or went), then when the row scrolls, is resized or its items change.

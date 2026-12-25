@@ -9,7 +9,7 @@
 // never black. Buffering shows the app's ring after its 300 ms delay (the ring's CSS delay, src/ui/states/ui-06.css; app:
 // BufferingIndicator after 300 ms, player_stage.dart:290-300). An error keeps the picture and shows the kit's plain line (the quiet
 // retry and the failure line of D150 are built: see FAILURES below). FAILURES (the app's rule, D150 / D189 / D193): an attempt that gives no
-// media data within WATCH_LOAD_LIMIT_MS, or whose original cannot be fetched (network error, 404, empty answer: no other stream is tried), is stopped
+// media data within WATCH_LOAD_LIMIT_MS, or whose original cannot be fetched (network error, empty answer: no other stream is tried; a 404 or 410 shows the plain error at once), is stopped
 // (source removed, nothing can play), the loading look STAYS, and the original is tried again after 5, 15, 30, 60 s (the last repeats), up to
 // WATCH_RETRY_LIMIT times; only then the plain error with "Try again" (which starts fresh and gives dead transcodes another chance). A stall never
 // switches streams. The only fall-back is the FORMAT fall-back (a decode error, or a format error proven by a one-byte probe of the original), each
@@ -511,7 +511,7 @@ export function WatchStage(props: WatchStageProps): React.ReactElement {
     };
     /** Did the original deliver media bytes? (Range 0-0: a 404, any HTTP failure, a network error, an empty answer, or an HTML / JSON answer such as a login page says no.
      *  Called for the original only, never for a transcode: it would start ffmpeg.) */
-    const probeOriginal = async (url: string): Promise<boolean> => {
+    const probeOriginal = async (url: string): Promise<"media" | "missing" | "none"> => {
       stopProbe();
       const ctrl = new AbortController();
       const timer = window.setTimeout(() => ctrl.abort(), WATCH_PROBE_LIMIT_MS);
@@ -525,8 +525,9 @@ export function WatchStage(props: WatchStageProps): React.ReactElement {
           got = !c.done && c.value !== undefined && c.value.length > 0;
         }
         ctrl.abort();
-        return got;
-      } catch { return false; } finally { window.clearTimeout(timer); }
+        if (got) return "media";
+        return r.status === 404 || r.status === 410 ? "missing" : "none"; // refine-fix-1 item 1: a missing file is not transient
+      } catch { return "none"; } finally { window.clearTimeout(timer); }
     };
     const stopProbe = (): void => { if (probeEnd !== null) { const f = probeEnd; probeEnd = null; f(); } };
     // Firefox's loop on an empty 200 fires no event the stage can count (measured: no loadstart, no error, one "progress" per 350 ms, thousands
@@ -591,9 +592,11 @@ export function WatchStage(props: WatchStageProps): React.ReactElement {
       if (code === 3) { markFailed(index); moveOn(); return; } // MEDIA_ERR_DECODE: data arrived and cannot be decoded
       if (code === 1 || code === 2) { failAttempt(); return; } // aborted / network: the Direct stream alone is retried quietly (S-06)
       // Code 4 (no supported source) is what a 404 and an undecodable file both give: ask the original for one byte to tell them apart.
-      void probeOriginal(currentUrl).then((delivered) => {
+      void probeOriginal(currentUrl).then((answer) => {
         if (gone || stopped || serial !== loadSerial) return;
-        if (delivered) { markFailed(index); moveOn(); } else failAttempt();
+        if (answer === "media") { markFailed(index); moveOn(); }
+        else if (answer === "missing") { rememberPlace(); finalFail(); } // 404 / 410: the file is gone, the plain error shows at once (no 470 s of quiet retries)
+        else failAttempt();
       });
     };
     const events: ReadonlyArray<readonly [string, () => void]> = [

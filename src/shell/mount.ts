@@ -16,9 +16,11 @@
  *      2. Stash's markup is what this code knows (exactly one `#root > nav.navbar`, and `#root > .main`);
  *      3. nothing of ours has failed on this page load.
  *    Otherwise the class is off: Stash's bar shows, our shell is display:none, the page is Stash's own.
- *  - Failure is sticky for the page load: when body.toasty-active disappears without us removing it (a SafeBoundary
- *    of a screen or of the shell tripped), the shell stays off until the next full load (no half-hidden bar coming
- *    back on the next navigation). The boundary that tripped wrote the one log line.
+ *  - Failure is NOT sticky (owner 2026-12-08: a resize must never take the plugin down): a boundary that trips, a check
+ *    that throws, Stash's markup or entries not as we know them, our body class removed by someone else: the part hides
+ *    FOR NOW (Stash's bar back, the theme stays) and comes back by itself (retryLater: the next navigation, resize or
+ *    2 s, bounded; evaluate on every commit and on changes of #root's children). Only a start-up failure (boot.ts, our
+ *    stylesheet not loading) turns the plugin off for the page load (markShellFailed).
  *  - The plugin setting keepStashTopBar (Stash's Settings > Plugins) keeps Stash's bar: body.toasty-keep-bar, and
  *    --toasty-top-offset is set to the bar's height so our top strip can sit below it.
  *
@@ -40,7 +42,7 @@ import { SIDE_MIN_KEY, onViewingPage, sideRoomFor } from "./Drawer";
 export const PLUGIN_ID = "toasty-stash";
 export const ACTIVE_CLASS = "toasty-active";
 /** On <body>: leave Stash's own pages unthemed. The theme (src/ui/theme/th-01.shell.css) applies by default, from our stylesheet
- *  alone; only the turn-off path (markShellFailed) and SafeBoundary set this, and nothing ever removes it. */
+ *  alone; the turn-off path (markShellFailed, a start-up failure only) and the setting leaveStashPagesUnthemed set it. */
 export const THEME_OFF_CLASS = "toasty-theme-off";
 export const KEEP_BAR_CLASS = "toasty-keep-bar";
 export const SHELL_CLASS = "toasty-shell";
@@ -72,7 +74,8 @@ function revealWhenDrawn(): void {
       const p = window.location.pathname;
       const ours = !!matchRoute(p.startsWith(base) ? "/" + p.slice(base.length) : p);
       const css = document.querySelector('link[data-toasty="screens-css"]') as HTMLLinkElement | null;
-      if (!ours || (document.querySelector("#root > .main .ts-root") && css && css.sheet) || Date.now() - t0 > SHOWN_WAIT_MS) {
+      const lk = document.querySelector('link[data-toasty="looks-css"]') as HTMLLinkElement | null; // a chosen look's sheet still arriving holds the page
+      if (!(lk && !lk.sheet) && (!ours || (document.querySelector("#root > .main .ts-root") && css && css.sheet)) || Date.now() - t0 > SHOWN_WAIT_MS) {
         b.classList.add(SHOWN_CLASS);
         return;
       }
@@ -135,6 +138,42 @@ const state = {
   markupTimer: 0 as ReturnType<typeof setTimeout> | 0,
   markupLogged: false,
 };
+
+// Self-recovery (owner 2026-12-08: a resize must never take the plugin down). No failure after start-up turns the plugin
+// off for the page load: a failing part is hidden FOR NOW and comes back by itself. Module-level lets (start-up size budget).
+/** Hidden for now by a check or a failure of ours: the next "on" (setActive) logs the recovery once. */
+let held = false;
+/** The boundaries of ours that are down and wait for the retry below (one that unmounted meanwhile ignores the retry). */
+const down = new Set<SafeBoundary>();
+/** Retries since `triesAt` (at most 3 per 30 s, reset by a navigation: afterApp); re-adds of our body class (at most 5 per page load: after that a removal hides until our next commit). */
+let tries = 0;
+let triesAt = 0;
+let fights = 0;
+let lastPath = "";
+let retryTimer: ReturnType<typeof setTimeout> | undefined;
+
+/** Hidden for now (never for the page load): one log line per switch-off. */
+export function holdShell(why: string, e?: unknown): void {
+  if (!held) console.warn("[toasty] " + why + "; hidden for now", e ?? "");
+  held = true;
+}
+
+/** A boundary of ours is down: every SafeBoundary draws again after `ms` (2 s; a resize or a navigation comes sooner).
+ *  Bounded: at most 3 retries in 30 s, then only a navigation tries again (a part that throws on every draw costs nothing). */
+function retryLater(ms = 2000): void {
+  clearTimeout(retryTimer);
+  retryTimer = setTimeout(() => {
+    if (Date.now() - triesAt > 30000) {
+      triesAt = Date.now();
+      tries = 0;
+    }
+    if (!down.size || tries++ > 2) return;
+    console.info("[toasty] retry");
+    const now = [...down]; // cleared first: a boundary that trips again during its redraw (React 17 draws at once) stays in the set
+    down.clear();
+    now.forEach((c) => c.setState({ failed: false }));
+  }, ms);
+}
 
 const failureListeners = new Set<() => void>();
 /** Listeners of the on/off state (useShellActive: the tab icon and title of the frame follow it). */
@@ -273,18 +312,19 @@ export function shellFailed(): boolean {
 
 /**
  * Every SafeBoundary of ours (shell, every screen: the build wraps them in the SAME shared module, CONVENTIONS "One
- * copy") reports here when it trips, also before our shell is on screen. The skeleton's file is not edited: its
- * componentDidCatch is wrapped at run time; the boundary still removes the class and writes its own one log line.
+ * copy") reports here when it trips (SafeBoundary.caught), also before our shell is on screen; the boundary writes its
+ * own one log line. Hidden for now, never for the page load: the shell's own boundary takes our navigation out (Stash's
+ * bar back, the theme stays); a screen's boundary blanks only that screen. Both are drawn again by retryLater.
  */
 function hookBoundaries(): void {
-  const proto = SafeBoundary.prototype as unknown as { componentDidCatch?: (e: unknown, i?: unknown) => void; __toastyHooked?: boolean };
-  if (proto.__toastyHooked) return;
-  const original = proto.componentDidCatch;
-  proto.componentDidCatch = function (this: unknown, error: unknown, info?: unknown) {
-    markShellFailed();
-    if (typeof original === "function") original.call(this, error, info);
+  SafeBoundary.caught = (c) => {
+    if (c.props.shell) {
+      setActive(false, false);
+      held = true;
+    }
+    down.add(c);
+    retryLater();
   };
-  proto.__toastyHooked = true;
 }
 
 /** For tests: the state of this page load. */
@@ -344,6 +384,10 @@ function setActive(on: boolean, keep: boolean): void {
     if (b.classList.contains(KEEP_BAR_CLASS) !== keep) b.classList.toggle(KEEP_BAR_CLASS, keep);
     const was = state.active;
     state.active = true;
+    if (held) {
+      held = false;
+      console.info("[toasty] back");
+    }
     if (!b.classList.contains(ACTIVE_CLASS)) b.classList.add(ACTIVE_CLASS);
     if (!was) {
       notifyActive();
@@ -364,7 +408,7 @@ function setActive(on: boolean, keep: boolean): void {
 export function stashMarkup(doc: Document = document): "ok" | "loading" | "unknown" {
   const bars = doc.querySelectorAll(STASH_BAR_SELECTOR).length;
   const main = doc.querySelector(STASH_MAIN_SELECTOR) !== null;
-  if (bars === 1 && main) return "ok";
+  if (bars > 0 && main) return "ok"; // an extra bar (another plugin's) is not an unknown layout: the first is Stash's
   return bars === 0 && !main ? "loading" : "unknown";
 }
 
@@ -372,6 +416,7 @@ function noteMarkup(m: "ok" | "loading" | "unknown"): void {
   if (m === "ok") {
     if (state.markupTimer) clearTimeout(state.markupTimer);
     state.markupTimer = 0;
+    state.markupLogged = false;
     return;
   }
   if (state.markupLogged || state.markupTimer) return;
@@ -379,13 +424,12 @@ function noteMarkup(m: "ok" | "loading" | "unknown"): void {
     state.markupTimer = 0;
     if (state.markupLogged || stashMarkup() === "ok") return;
     state.markupLogged = true;
-    // A layout this code does not know (not Stash's own loading screen, which may simply be slow): the plugin turns off
-    // for the page load, so nothing of ours stays in the page (the line below is the one line).
-    if (stashMarkup() === "unknown") markShellFailed();
-    console.warn(
-      `[toasty] Stash's page is not laid out as this plugin expects (${STASH_BAR_SELECTOR} x` +
+    // A layout this code does not know (not Stash's own loading screen, which may simply be slow): our navigation stays
+    // out (evaluate keeps the class off) until Stash's page is as we know it again (#root's children are watched).
+    holdShell(
+      `Stash's page is not laid out as this plugin expects (${STASH_BAR_SELECTOR} x` +
         `${document.querySelectorAll(STASH_BAR_SELECTOR).length}, ${STASH_MAIN_SELECTOR} ` +
-        `${document.querySelector(STASH_MAIN_SELECTOR) ? "found" : "missing"}); Stash's own top bar stays`,
+        `${document.querySelector(STASH_MAIN_SELECTOR) ? "found" : "missing"})`,
     );
   }, MARKUP_LOG_DELAY_MS);
 }
@@ -403,8 +447,8 @@ function evaluate(root: HTMLElement | null, keep: boolean): void {
     noteMarkup(markup);
     setActive(navReady && cssOk && markup === "ok", keep);
   } catch (e) {
-    markShellFailed();
-    console.error("[toasty] shell check failed; Stash's own top bar stays", e);
+    holdShell("shell check failed", e);
+    setActive(false, false); // hidden for now: the next commit or change checks again (a throw here reaches a boundary, which retries)
   }
 }
 
@@ -424,13 +468,20 @@ const useConfigurationOrNone: UseConfiguration = (() => {
   return () => ({});
 })();
 
-export function keepStashTopBarOf(plugins: unknown): boolean {
+function pluginSwitchOf(plugins: unknown, key: string): boolean {
   if (!plugins || typeof plugins !== "object") return false;
   const mine = (plugins as Record<string, unknown>)[PLUGIN_ID];
   if (!mine || typeof mine !== "object") return false;
-  const v = (mine as Record<string, unknown>).keepStashTopBar;
+  const v = (mine as Record<string, unknown>)[key];
   return v === true || v === "true";
 }
+export function keepStashTopBarOf(plugins: unknown): boolean {
+  return pluginSwitchOf(plugins, "keepStashTopBar");
+}
+
+/** The plugin setting leaveStashPagesUnthemed: on Stash's own pages (not ours) the theme is off, as after a failure. Only this switch adds and removes the class. */
+let leaveApplied = false;
+try { leaveApplied = document.body.classList.contains(THEME_OFF_CLASS); } catch { /* no page yet */ } // the entry script puts it on a cold load of a Stash page, from the start-up hint
 
 // ---------------------------------------------------------------------------------------------------------------------
 // ShellRoot: drawn next to Stash's App element on every page
@@ -444,6 +495,7 @@ function ShellRoot(): React.ReactElement | null {
   pathRef.current = location.pathname;
   const conf = useConfigurationOrNone();
   const keep = keepStashTopBarOf(conf?.data?.configuration?.plugins);
+  const leave = pluginSwitchOf(conf?.data?.configuration?.plugins, "leaveStashPagesUnthemed");
   const [, setTick] = React.useState(0);
   const ref = React.useRef<HTMLDivElement>(null);
   const keepRef = React.useRef(keep);
@@ -474,6 +526,10 @@ function ShellRoot(): React.ReactElement | null {
   // After every commit: decide the classes.
   React.useEffect(() => {
     evaluate(ref.current, keep);
+    const want = leave && !route; // Stash's own pages only: our screens keep their look
+    if (want !== leaveApplied && !state.failed) { leaveApplied = want; body()?.classList.toggle(THEME_OFF_CLASS, want); }
+    // The start-up hint (toasty.look) carries the switch as ";u" so the next cold load starts right; kept in step once the configuration is known.
+    if (conf?.data?.configuration) try { const k = "toasty.look", h = localStorage.getItem(k) || "d:toasty"; if (/;u/.test(h) !== leave) localStorage.setItem(k, h.replace(";u", "") + (leave ? ";u" : "")); } catch { /* a courtesy */ }
   });
 
   // Our subtree changing (a chrome drawing its navigation later) and someone else removing the class (a boundary).
@@ -483,9 +539,16 @@ function ShellRoot(): React.ReactElement | null {
     if (!root || !b || typeof MutationObserver === "undefined") return;
     const sub = new MutationObserver(() => evaluate(ref.current, keepRef.current));
     sub.observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: [NAV_READY_ATTR] });
+    const sr = document.getElementById("root"); // Stash's bar or page area coming back after an unknown layout
+    if (sr) sub.observe(sr, { childList: true });
     const cls = new MutationObserver(() => {
       if (state.active && !b.classList.contains(ACTIVE_CLASS)) {
-        markShellFailed(); // backup of hookBoundaries: our class removed by someone else; stay off for this page load
+        // Our class removed by someone else: put it back (one line); after 5 in a row (until a navigation) hide for now.
+        // Put back with one line each time; after 5 it is left off until our next commit puts it back (setActive): no fight loop.
+        if (fights++ < 5) {
+          b.classList.add(ACTIVE_CLASS);
+          console.warn("[toasty] body class restored");
+        }
       }
     });
     cls.observe(b, { attributes: true, attributeFilter: ["class"] });
@@ -525,14 +588,20 @@ function injectStyle(): void {
 /** The patch function for App (exported for tests): (...args, stashElement) -> Stash's element with our shell appended. */
 export function afterApp(...args: unknown[]): unknown {
   const stashElement = args[args.length - 1];
-  if (state.failed) return stashElement; // off for this page load: Stash's own element, no line (m1)
+  if (state.failed) return stashElement; // off for this page load (a start-up failure only): Stash's own element, no line (m1)
   try {
+    // A navigation: the retries start over, and a boundary of ours that is down is drawn again.
+    if (location.pathname !== lastPath) {
+      lastPath = location.pathname;
+      tries = 0;
+      if (down.size) retryLater(0);
+    }
     // Our part is APPENDED as the last child of Stash's own root element, so every child of Stash keeps its type and
     // index and is updated in place, never remounted, also when App was first drawn before this patch existed (boot.js
     // arrives after the entry script). Measured on 7790 (0.31.1, App's root is a fragment): wrapping Stash's element
     // in a fragment of ours, before or after it, remounted Stash's tree on a direct load of /scenes and the scene list
     // stayed empty. After a failure our part draws nothing (SafeBoundary); the shape never changes.
-    const ours = React.createElement(SafeBoundary, { key: "toasty-shell" }, React.createElement(ShellRoot));
+    const ours = React.createElement(SafeBoundary, { key: "toasty-shell", shell: true }, React.createElement(ShellRoot));
     if (React.isValidElement(stashElement)) {
       const el = stashElement as React.ReactElement<{ children?: React.ReactNode }>;
       const c = el.props.children;
@@ -541,9 +610,7 @@ export function afterApp(...args: unknown[]): unknown {
     }
     return React.createElement(React.Fragment, null, stashElement as React.ReactNode, ours);
   } catch (e) {
-    const first = !state.failed;
-    markShellFailed();
-    if (first) console.error("[toasty] shell not drawn; Stash continues", e); // only the call that sets the failure logs
+    holdShell("shell not drawn", e); // Stash's App draws again on its next render, and so do we
     return stashElement;
   }
 }
@@ -575,7 +642,7 @@ function nudgeIfNotDrawn(): void {
         window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
       }
     } catch (e) {
-      console.error("[toasty] shell could not be drawn on this page; Stash continues", e);
+      console.error("[toasty] shell not drawn", e);
     }
   };
   setTimeout(look, NUDGE_STEP_MS);
@@ -589,6 +656,7 @@ export function mountShell(): void {
   injectStyle();
   reserveSideRoom();
   PluginApi.patch.after("App", afterApp);
+  addEventListener("resize", () => down.size && retryLater(300)); // a boundary of ours that is down is drawn again after a resize
   nudgeIfNotDrawn();
   watchShellStylesheet();
 }
@@ -611,7 +679,7 @@ export function installRejectionGuard(): void {
     try {
       if (stackIsOurs(ev.reason)) {
         ev.preventDefault();
-        console.error("[toasty] a background task failed; Stash continues", ev.reason);
+        console.error("[toasty] a background task failed", ev.reason);
       }
     } catch {
       /* never throw from here */
@@ -626,7 +694,7 @@ export function installRejectionGuard(): void {
         if (seen.has(err)) return;
         seen.add(err);
       }
-      console.error("[toasty] an action of ours failed; Stash continues", err);
+      console.error("[toasty] an action of ours failed", err);
     } catch {
       /* never throw from here */
     }
@@ -719,7 +787,7 @@ export function watchShellStylesheet(): void {
         done = true;
         if (state.failed) return; // already off, and its line written
         markShellFailed();
-        console.error("[toasty] the plugin's stylesheet did not load; Stash's own top bar stays", link.href);
+        console.error("[toasty] stylesheet did not load", link.href);
         return;
       }
       setTimeout(() => judge(false), 500);

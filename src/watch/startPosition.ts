@@ -12,6 +12,7 @@
 // stage's seek / reload with the second the user picked. Nothing else in the page reads the address's `resume`.
 import type { WatchQuery } from "./address";
 import { parseWatchQuery, WATCH_RESUME_ASK } from "./address";
+import { watchResumeChoice } from "./defaults";
 
 export interface WatchStart {
   /** The second the video starts at. */
@@ -20,6 +21,9 @@ export interface WatchStart {
   readonly prompt: { readonly resumeSec: number } | null;
 }
 
+/** An address second this close to the end (seconds left) counts as "left at its end" when the page is reached by Back / Forward. */
+export const WATCH_END_NEAR_SEC = 3;
+
 /** Stash's saved second counts as "partly watched" when it is past the start and before the finished share. */
 export function isPartlyWatched(resumeSec: number | null, durationSec: number | null, clearPercent: number): boolean {
   if (resumeSec === null || !(resumeSec > 0) || !Number.isFinite(resumeSec)) return false;
@@ -27,10 +31,14 @@ export function isPartlyWatched(resumeSec: number | null, durationSec: number | 
   return (resumeSec / durationSec) * 100 < clearPercent;
 }
 
+/** `resume` is the settings screen's "Partly watched videos" (watch/defaults.ts; default "continue", today's behavior): "restart" starts a partly
+ *  watched scene at 0. An explicit `t` always wins. */
 export function decideStart(query: WatchQuery, scene: { readonly resumeTimeSec: number | null; readonly durationSec: number | null },
-  clearPercent: number = 98): WatchStart {
-  if (query.t !== null) return { startSec: query.t, prompt: null };
-  if (query.resume === WATCH_RESUME_ASK && isPartlyWatched(scene.resumeTimeSec, scene.durationSec, clearPercent)) {
+  clearPercent: number = 98, resume: "continue" | "restart" = watchResumeChoice(), historyReturn: boolean = false): WatchStart {
+  // A Back / Forward to a scene left at its end (autoplay moved on from it): it starts again from 0 (as YouTube does for a finished video) instead of
+  // ending at once, which would autoplay away again and drop the Forward entry.
+  if (query.t !== null) return { startSec: historyReturn && scene.durationSec !== null && scene.durationSec > 0 && scene.durationSec - query.t < WATCH_END_NEAR_SEC ? 0 : query.t, prompt: null };
+  if (resume === "continue" && query.resume === WATCH_RESUME_ASK && isPartlyWatched(scene.resumeTimeSec, scene.durationSec, clearPercent)) {
     return { startSec: scene.resumeTimeSec as number, prompt: null };
   }
   return { startSec: 0, prompt: null };
@@ -43,9 +51,9 @@ export function decideStart(query: WatchQuery, scene: { readonly resumeTimeSec: 
  * Stash's saved second when the scene is partly watched). A move the Home player makes itself (Next, Previous, autoplay) is not an address read:
  * its address carries no `resume`, so it starts at 0, as today.
  */
-export function queryOfSceneAddress(search: string): WatchQuery {
+export function queryOfSceneAddress(search: string, fromList: boolean = false): WatchQuery {
   const q = parseWatchQuery(search);
-  return { t: q.t, resume: q.t === null ? WATCH_RESUME_ASK : null, list: null };
+  return { t: q.t, resume: q.t === null && !fromList ? WATCH_RESUME_ASK : null, list: null }; // Play all: every video from the beginning
 }
 
 /** SO-02: the search part of an address with `t` set to the whole second, every other pair left exactly as written (order and encoding kept:

@@ -15,6 +15,8 @@
 import * as React from "react";
 import type { BrowseItem } from "./api";
 import type { ChipListProps, ListEndProps, PositionCounterProps, CenterProps } from "../ui/props";
+import { PaneCrossfade } from "../ui/PaneCrossfade";
+import { usePaneKey } from "../ui/usePaneKey";
 import { StateBlock } from "../ui/StateBlock";
 import { Spinner } from "../ui/Spinner";
 import { resolveText, text } from "../ui/text";
@@ -233,6 +235,7 @@ export function ChipList(props: ChipListProps & ChipListExtras): React.ReactElem
   const counter = React.useRef<CounterHandle | null>(null);
   // A saved place at the list's start, left with the page at its top, is no place (src/home/placeGuard.ts; the For you list's rule).
   const placeRestore = useGuardedPlace(restore);
+  const paneKey = usePaneKey(phase);
 
   // The callbacks the grid gets are stable (the caller's may change on every render): the grid redraws on its own changes.
   const latest = React.useRef(props);
@@ -300,7 +303,7 @@ export function ChipList(props: ChipListProps & ChipListExtras): React.ReactElem
       {refreshing ? (
         <div className="ts-home-list__pull"><Spinner size="sm" label={text("homeLoading")} /></div>
       ) : null}
-      {body}
+      <PaneCrossfade contentKey={paneKey}>{body}</PaneCrossfade>
     </div>
   );
 }

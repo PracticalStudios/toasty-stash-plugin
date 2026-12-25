@@ -8,8 +8,8 @@
   background: var(--ts-raised); color: var(--ts-text); box-shadow: var(--ts-shadow-window); transform-origin: var(--ts-window-origin, 50% 50%); transform: scale(0.96); opacity: 0; visibility: hidden;
   /* M-008 / M-009: AnchoredWindowLook.open 160 ms (anchored_window.dart:42); in on the sheet curve, out on easeOut flipped = this closed state's own
      curve is --ts-ease-out; it grows from --ts-window-origin (set by AnchoredWindow.tsx: the middle of the control, the window's near edge). The close timer
-     of AnchoredWindow.tsx reads this transition's duration, so the two cannot drift. Token wanted: --ts-dur-window 160 ms (= --ts-dur-micro today). */
-  --ts-window-dur: var(--ts-dur-micro);
+     of AnchoredWindow.tsx reads this transition's duration, so the two cannot drift. Token: --ts-dur-window, 160 ms. */
+  --ts-window-dur: var(--ts-dur-window);
   transition: transform var(--ts-window-dur) var(--ts-ease-out), opacity var(--ts-window-dur) var(--ts-ease-out), visibility 0s var(--ts-window-dur); }
 .ts-window { --ts-fill: var(--ts-fill-raised); --ts-skeleton: var(--ts-fill-strong); }
 .ts-window.is-open { transform: none; opacity: 1; visibility: visible; transition-delay: 0s; transition-timing-function: var(--ts-ease-sheet); }
@@ -41,11 +41,12 @@
 .ts-window-row__sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font: var(--ts-body-sm); color: var(--ts-text-muted); }
 .ts-window-row__end { flex: none; display: inline-flex; align-items: center; gap: var(--ts-space-1); color: var(--ts-text-muted); font: var(--ts-body-md); }
 .ts-window-row__tick { flex: none; width: var(--ts-icon-md); height: var(--ts-icon-md); color: var(--ts-accent); visibility: hidden; }
+[data-ts-light] .ts-window-row__tick { color: var(--ts-link); } /* light looks: the accent is 3.6:1 on the window */
 .ts-window-row__dot { flex: none; width: var(--ts-space-2); height: var(--ts-space-2); border-radius: 50%; background: var(--ts-accent); }
 .ts-window-row.is-selected .ts-window-row__label, .ts-window-row[role="menuitemradio"][aria-checked="true"] .ts-window-row__label { font-weight: var(--ts-weight-semibold); }
 .ts-window-row.is-selected .ts-window-row__tick, .ts-window-row[aria-checked="true"] .ts-window-row__tick { visibility: visible; }
 .ts-window-row.is-active { background: var(--ts-accent-soft); }
-.ts-window-row.is-active .ts-window-row__label { font-weight: var(--ts-weight-semibold); color: var(--ts-text); /* colour audit 9: text on the soft accent is --ts-text (the link token is 4.47:1 on it in the light look); the soft row and the tick carry the accent */ }
+.ts-window-row.is-active .ts-window-row__label { font-weight: var(--ts-weight-semibold); color: var(--ts-link-on-tint); /* amber where it reaches 4.5:1 on the soft row (--ts-link-on-tint), --ts-text in the looks where it does not */ }
 .ts-window-row--danger, .ts-window-row--danger .ts-window-row__lead { color: var(--ts-danger-ink); }
 .ts-window-row--cell { flex-direction: column; justify-content: center; gap: 2px; padding-inline: var(--ts-space-1); text-align: center; font: var(--ts-body-md); }
 .ts-window-row--cell { min-width: 0; }

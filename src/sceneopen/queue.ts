@@ -6,6 +6,9 @@
 // Pure helpers first (no React, no module state), then the module state and the seam.
 import * as React from "react";
 import type { SceneCardFields } from "../core/contract";
+import { ok } from "../core/errors";
+import type { Result } from "../core/api";
+import { idsUpNextSource, readSceneIds } from "../watch/listIds";
 import { QueueBlock, queueCardOf } from "../watch/QueueBlock";
 import { notifyExcludeChanged, notifyQueueMove } from "../watch/upNextFeed";
 import { watchServices } from "../watch/services";
@@ -103,6 +106,8 @@ function sceneIdOfProps(p: StashQueueProps): string {
 const gone = new Set<string>();
 /** A scene was deleted: the queue's Next and Previous never go to it. */
 export function forgetQueueScene(id: string): void { gone.add(id); notifyExcludeChanged(); }
+/** True for a video deleted from the watch page. */
+export function sceneGone(id: string): boolean { return gone.has(id); }
 
 function scenes(): ReadonlyArray<QueuedSceneLike> {
   const all = cur !== null && Array.isArray(cur.queueScenes) ? cur.queueScenes : [];
@@ -117,9 +122,83 @@ function inQueue(): boolean {
   return cur !== null && queueIndexOf(scenes(), curId) >= 0;
 }
 
+// ---- Play all (D260): the list Stash's Play was pressed on ----
+
+/** A list: the variables of the list query that was on screen at the press (as JSON), and its playable ids once read. Play is Stash's button or its
+ *  menu's Play (src/shell/boot.ts records them); Play random, a selection and a card's link are not a list. The list lives in the history entry
+ *  (reload, Back, Forward, Stash's moves) and in the links of its cards (`tsl`, for a new tab). Stash's own queue is not used: it is read by page
+ *  number from the address, which leaves out a detail page's filter, and it moves under a list sorted by watch state. */
+interface PlayList { readonly v: string; /** The name of the page Play was pressed on; "" when it has none. */ readonly title: string; ids?: ReadonlyArray<string>; reading?: Promise<Result<ReadonlyArray<string>>> }
+let list: PlayList | null = null;
+let listFor = "";
+function listed(): boolean { return list !== null; }
+
+interface ListState { readonly toastyName?: string; readonly toastyVars?: unknown; readonly toastyIds?: ReadonlyArray<string> }
+
+/** The name in a browser title of Stash ("Name | Studios | Stash", "Scenes | Stash"); "" when it has none. */
+function nameOfTitle(title: string): string {
+  const parts = title.split(" | ");
+  return parts.length < 2 ? "" : parts.slice(0, parts.length > 2 ? -2 : -1).join(" | ");
+}
+
+/** The list of the scene just reached. */
+function listOf(search: string, action: string, state: unknown, press: { readonly v: unknown; readonly title?: string; readonly to?: string } | undefined): PlayList | null {
+  const kept = state as ListState | null | undefined;
+  if (typeof kept?.toastyVars === "string") return { v: kept.toastyVars, title: kept.toastyName ?? "", ids: kept.toastyIds };
+  const q = new URLSearchParams(search);
+  const linked = q.get("tsl");
+  if (linked !== null) return { v: linked, title: q.get("tsn") ?? "" };
+  if (action === "PUSH") return press !== undefined && (press.to === undefined || press.to === search) && !q.has("qs") ? { v: JSON.stringify(press.v), title: nameOfTitle(press.title ?? "") } : null;
+  return action === "REPLACE" ? list : null; // Stash's own move replaces the entry
+}
+
+/** The list's ids, read once (a failed read is read again on the next call). */
+function idsOf(l: PlayList): Promise<Result<ReadonlyArray<string>>> {
+  if (l.ids !== undefined) return Promise.resolve(ok(l.ids));
+  l.reading ??= Promise.resolve().then(() => {
+    const vars = JSON.parse(l.v) as { filter?: object; scene_filter?: unknown };
+    return readSceneIds(watchServices().services.gql, vars.filter, vars.scene_filter);
+  }).then((r) => {
+    l.reading = undefined;
+    if (r.ok) { l.ids = r.value; stampEntry(); }
+    return r;
+  });
+  return l.reading;
+}
+
+function stampEntry(): void {
+  try {
+    if (list === null) return;
+    const h = (window.history.state ?? {}) as { state?: ListState };
+    if (h.state?.toastyVars === list.v && h.state.toastyIds?.length === list.ids?.length) return;
+    window.history.replaceState({ ...h, state: { ...h.state, toastyVars: list.v, toastyName: list.title, toastyIds: list.ids } }, "");
+  } catch { /* the entry stays without the list */ }
+}
+
+/** Called by the takeover's page on every draw, before the page reads where the video starts. A press is for the next scene reached, taken or not. */
+export function useStashList(location: { readonly search: string; readonly state?: unknown }, action: string, id: string, taken: boolean): boolean {
+  if (id !== "" && listFor !== id) {
+    listFor = id;
+    const w = window as unknown as { __toastyPlayed?: { v: unknown; title?: string; to?: string } };
+    list = listOf(location.search, action, location.state, w.__toastyPlayed);
+    w.__toastyPlayed = undefined;
+    if (list !== null) void idsOf(list); // read at once, before playing changes anything
+  }
+  React.useEffect(() => { if (taken) stampEntry(); });
+  React.useEffect(() => () => { listFor = ""; }, []);
+  return taken && list !== null;
+}
+
+/** The list's video before the playing one (Previous, when this visit played none). */
+function listBefore(): string | null {
+  const ids = (list?.ids ?? []).filter((s) => !gone.has(s));
+  const at = ids.indexOf(curId);
+  return at > 0 ? ids[at - 1] : null;
+}
+
 /** Tests only: forget the props. */
 export function resetQueueForTests(): void {
-  cur = null; curId = ""; lastExcludeKey = "";
+  cur = null; curId = ""; lastExcludeKey = ""; list = null; listFor = "";
 }
 
 function hrefOfQueueScene(sceneId: string): string {
@@ -136,14 +215,14 @@ function moveTo(sceneId: string): void {
 
 const seam: QueueSeam = {
   block({ sceneId }) {
-    const ids = blockScenes().map((s) => String(s.id));
+    const ids = listed() ? [] : blockScenes().map((s) => String(s.id)); // Play all: the list itself is Up next, no block
     if (ids.length === 0) return null;
     return React.createElement(QueueBlock, { sceneId, ids, hrefOf: hrefOfQueueScene, onPick: moveTo });
   },
   /** SO-23: the first block scene while there is one; at the end of the loaded part, Stash's own move (it loads the next page). */
   next() {
     const p = cur;
-    if (p === null || !inQueue()) return false;
+    if (p === null || listed() || !inQueue()) return false;
     const target = blockScenes()[0];
     if (target !== undefined && p.onQueueSceneClicked !== undefined) { notifyQueueMove(String(target.id)); p.onQueueSceneClicked(String(target.id)); return true; }
     if (p.queueHasMoreScenes === true && p.onQueueNext !== undefined) { notifyQueueMove(null); p.onQueueNext(); return true; }
@@ -152,6 +231,12 @@ const seam: QueueSeam = {
   /** SO-25: the queue's previous scene (the page asks only when this visit played none before). */
   previous() {
     const p = cur;
+    if (listed()) {
+      const to = listBefore();
+      if (to === null) return false;
+      moveTo(to);
+      return true;
+    }
     if (p === null || !inQueue()) return false;
     const before = queueBefore(scenes(), curId);
     if (before !== null && p.onQueueSceneClicked !== undefined) { notifyQueueMove(String(before.id)); p.onQueueSceneClicked(String(before.id)); return true; }
@@ -160,18 +245,31 @@ const seam: QueueSeam = {
     return false;
   },
   hasNext() {
-    return cur !== null && inQueue() && (blockScenes().length > 0 || cur.queueHasMoreScenes === true);
+    return !listed() && cur !== null && inQueue() && (blockScenes().length > 0 || cur.queueHasMoreScenes === true);
   },
   hasPrevious() {
+    if (listed()) return listBefore() !== null;
     return cur !== null && inQueue() && (queueBefore(scenes(), curId) !== null || (queueIndexOf(scenes(), curId) === 0 && typeof cur.queueStart === "number" && cur.queueStart > 1));
   },
   nextCard(): SceneCardFields | null {
-    const first = blockScenes()[0];
+    const first = listed() ? undefined : blockScenes()[0];
     return first === undefined ? null : queueCardOf(String(first.id));
   },
   excludeIds() {
-    return blockScenes().map((s) => String(s.id));
+    return listed() ? [] : blockScenes().map((s) => String(s.id));
   },
+  listed,
+  listSource() {
+    const l = list;
+    return l === null ? null : idsUpNextSource(() => idsOf(l));
+  },
+  listRead() {
+    const l = list;
+    return l === null ? null : () => idsOf(l);
+  },
+  listName: () => list?.title ?? "",
+  pick: moveTo,
+  hrefOf: (sceneId) => stashHref("scene", sceneId) + "?tsl=" + encodeURIComponent(list?.v ?? "") + (list?.title ? "&tsn=" + encodeURIComponent(list.title) : "") + "&autoplay=true&continue=true",
 };
 
 /** SO-26: one switch. The Home player's Autoplay choice sets Stash's "continue" state (when the page mounts and whenever it changes); a change of

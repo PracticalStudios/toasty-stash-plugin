@@ -19,6 +19,7 @@ import { Logo } from "./Logo";
 import { Gear, settingsItemOf, useStashJobsRunning } from "./Gear";
 import { SearchField } from "./SearchField";
 import type { BuildStatusProps } from "./BuildStatus";
+import { loadOrReload } from "../ui/staleChunk";
 
 /** The room the search field must keep in the wide form, in the strip's own text size (prototype shell.js FIELD_MIN_EM:
  *  measured there: the placeholder needs 9.4 em, plus 9.6 em of padding, hint and button). */
@@ -116,7 +117,7 @@ export function useStripFit(onForm?: (f: TopStripProps["form"]) => void, initial
     const cs = getComputedStyle(el);
     const gap = parseFloat(cs.columnGap) || 0;
     const em = parseFloat(cs.fontSize) || 16;
-    const pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    const pad = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0); // a real number (NaN would read every form as fitting)
     const probe = parseFloat(getComputedStyle(el, "::after").width); // the sheet's 12.5rem in px; NaN or 0 when the sheet is not applied
     if (probe > 0 && probe < Infinity) lastR.current = probe;
     const R = was.withRoom ? lastR.current : 0;
@@ -338,7 +339,7 @@ let loadFailed = false;
 function LazyBuild(p: BuildStatusProps): React.ReactElement | null {
   const [C, setC] = React.useState<React.ComponentType<BuildStatusProps> | null>(null);
   React.useEffect(() => {
-    if (!loadFailed) void import("./BuildStatus").then((m) => setC(() => m.BuildStatus), (e) => { loadFailed = true; console.error("[toasty] the build indicator did not load; the strip stays as it is", e); });
+    if (!loadFailed) void loadOrReload(() => import("./BuildStatus")).then((m) => setC(() => m.BuildStatus), (e) => { loadFailed = true; console.error("[toasty] the build indicator did not load; the strip stays as it is", e); });
   }, []);
   return C ? <C {...p} /> : null;
 }

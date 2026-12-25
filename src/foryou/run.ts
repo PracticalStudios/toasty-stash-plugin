@@ -22,6 +22,10 @@ export const ForYouServiceConstants = {
   serverGalleryPage: 40,
   /** Pool size under which the no-index path reads another server page (and the scoped pool's target). */
   poolLow: 60,
+  /** A Home row sorted by For you: the window ranked, read as two parallel server pages of serverScenePage (owner plan 2.3). */
+  rowWindowReads: 2,
+  /** A Home row sorted by For you: further reads in one ask while the pool is still empty (so at most 1 + this, the first being the 2-page window). */
+  rowEmptyRefills: 2,
   /** A page that takes longer is reported as failed (kind "timeout"); Retry asks again. */
   pageTimeoutMs: 30_000,
   /** Never show: at most this many draws when every candidate of a draw was blocked. */
@@ -40,6 +44,7 @@ export const ForYouServiceConstants = {
 
 /** Active when the scene filter is non-empty or ids are given (ids alone = the Favorites scope). */
 export function scopeActive(s: ForYouScope): boolean {
+  if (s.kind !== undefined && s.kind !== null) return true; // a Home row: scoped even with no criteria (its own kind, text and filter)
   const f = s.sceneFilter;
   return (f !== null && Object.keys(f as object).length > 0) || s.ids !== null;
 }
@@ -49,10 +54,12 @@ export function scopeMatchesNothing(s: ForYouScope): boolean {
   return s.ids !== null && s.ids.length === 0;
 }
 
-/** Equal when sceneFilter and ids encode to the same JSON (Dart jsonEncode; key order matters, as in Dart). */
+/** Equal when sceneFilter, ids, kind, text, gallery filter and row identity encode to the same JSON (Dart jsonEncode; key order matters, as in Dart). */
 export function scopeEquals(a: ForYouScope, b: ForYouScope): boolean {
   if (a === b) return true;
-  return JSON.stringify(a.sceneFilter) === JSON.stringify(b.sceneFilter) && JSON.stringify(a.ids) === JSON.stringify(b.ids);
+  return JSON.stringify(a.sceneFilter) === JSON.stringify(b.sceneFilter) && JSON.stringify(a.ids) === JSON.stringify(b.ids)
+    && (a.kind ?? null) === (b.kind ?? null) && (a.q ?? null) === (b.q ?? null) && (a.rowKey ?? null) === (b.rowKey ?? null)
+    && JSON.stringify(a.galleryFilter ?? null) === JSON.stringify(b.galleryFilter ?? null);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -142,6 +149,8 @@ export class ForYouRun {
   pool: FeedPost[] = [];
   scenePage = 0;
   galleryPage = 0;
+  /** A Home row's two-page window was asked once for this run; a failed page is then asked again alone (never two pages again). */
+  windowTried = false;
   scenesDone = false;
   galleriesDone = false;
   /** The refill in flight, if any (N3): a later refill waits for it, so two reads of one kind never share a page. */
@@ -193,7 +202,12 @@ export class ForYouRun {
   ): Promise<Result<FeedPost[]>> {
     if (scopeMatchesNothing(this.scope)) return { ok: true, value: [] };
     this.removeFromPool(skip);
-    for (let i = 0; i < ForYouServiceConstants.scopedReads && !this.scenesDone && this.pool.length < low; i++) {
+    const kindDone = (): boolean => (this.scope.kind === "gallery" ? this.galleriesDone : this.scenesDone);
+    // A Home row (scope.kind): the first fill asks for the window (fillRow reads two pages once); more fills happen only while the pool is
+    // still EMPTY, at most rowEmptyRefills more (a high gallery minimum can empty a page), so one ask never chains 8 sequential reads.
+    const row = this.scope.kind !== undefined && this.scope.kind !== null;
+    const limit = row ? 1 + ForYouServiceConstants.rowEmptyRefills : ForYouServiceConstants.scopedReads;
+    for (let i = 0; i < limit && !kindDone() && (i === 0 || !row ? this.pool.length < low : this.pool.length === 0); i++) {
       const f = await fill();
       if (f !== null && this.pool.length === 0) return { ok: false, error: f };
       if (f !== null) break;

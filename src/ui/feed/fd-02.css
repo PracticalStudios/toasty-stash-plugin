@@ -26,6 +26,19 @@
    takes more than the row and its buttons wrap onto a second line (right-aligned), so the page never scrolls sideways; at normal widths it is one line as before */
 .ts-feed-toolbar__end { flex: none; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; min-width: 0; max-width: 100%; }
 .ts-feed-toolbar__sort--labelled .ts-btn__label { white-space: nowrap; }
+/* A 420 px window: 388 px inside the side padding, 373 px when the page has a classic scrollbar (15 px). The mode control (212 px) and four 48 px buttons
+   (192 px) do not fit one row, so the buttons took a second row (95 px bar). With 40 px buttons (desktop pointer: the glyph stays 24 px, the disc is
+   smaller), no gap after the strip and the group pulled 4 px past the card edge (the disc has 8 px of air around its glyph) they fit the mode row, as in the
+   app. A window or text size where they still do not fit keeps the wrap above.
+   The switch follows the bar's OWN width, not the window's (a window threshold was a cliff: 441 to 459 px with a classic scrollbar was
+   two rows again). The bar is a size container; the mode control (212 px) and four 48 px buttons (192 px) need 404 px, so below 410 px of
+   inner width the compact group is used (needs about 368 px): one row from the narrowest bar that can hold it, at any window width and
+   with or without a classic scrollbar. */
+.ts-feed-toolbar__inner { container-type: inline-size; container-name: ts-feed-bar; }
+@container ts-feed-bar (max-width: 410px) {
+  .ts-feed-toolbar__end { --ts-touch: 40px; margin-inline-end: -4px; }
+  .ts-feed-toolbar__strip { padding-inline-end: 0; }
+}
 @media (min-width: 600px) {
   .ts-feed-toolbar { --ts-feed-bar-pad: var(--ts-gutter-roomy); }
   .ts-feed-toolbar__lane { --ts-feed-bar-pad: var(--ts-gutter-roomy); }
